@@ -114,6 +114,8 @@ def draw(data, out):
     tag = f"{title} · {len(rows)} 题"
     text(1005, 890, tag, 33, navy, "msyhbd", 420, "rt")
     text(72, 899, "SKILLS", 44, navy, "arialbi")
+    if data.get("skill"):
+        text(72, 939, "指定 " + data["skill"], 21, navy, "msyhbd", 890)
     d.line((254, 919, 624, 919), "#c7c4bd", 3)
     for i, t in enumerate(groups or ["未检测到调用"]):
         text(72, 978 + 66 * i, t, 39, navy, "segoeuib" if groups else "msyhbd", 936)

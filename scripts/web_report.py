@@ -6,6 +6,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import native
 import model_catalog
 import papers
+import skill_choice
+import review
 
 BASE = Path(__file__).resolve().parent.parent
 FORMS = {k: 2 * n for k, n in papers.COUNTS.items()}
@@ -34,6 +36,7 @@ def detect():
 def explain(line):
     text = line.lower()
     for term, msg in [
+        ("selected skill unavailable", "指定的 Skill 在当前客户端不可用或重名，请更换或切回自主选择。"),
         ("quota", "请检查客户端登录、额度和模型可用性。"),
         ("missing executable", "本机缺少运行依赖，请让 Agent 查看检查结果。"),
         ("permission", "客户端拒绝了工具权限。该轮未计分，请保留日志。"),
@@ -51,7 +54,8 @@ def explain(line):
 
 
 class Run:
-    def __init__(self, base=BASE):
+    def __init__(self, base=BASE, skills=()):
+        self.skills = frozenset(skills)
         self.base = base
         self.lock = threading.RLock()
         self.clients = detect()
@@ -106,7 +110,7 @@ class Run:
             if self.state.get("busy"):
                 raise ValueError("已经有评测正在运行")
             if (
-                set(data) != {"form", "agent", "model", "effort", "ticket"}
+                set(data) - {"skill"} != {"form", "agent", "model", "effort", "ticket"}
                 or not all(type(v) is str for v in data.values())
                 or data["ticket"] != self.ticket
             ):
@@ -114,6 +118,9 @@ class Run:
             agent, form, model, effort = [
                 data[k] for k in ("agent", "form", "model", "effort")
             ]
+            skill = data.get("skill", "")
+            if skill and (not skill_choice.valid(skill) or skill not in self.skills):
+                raise ValueError("请从本机清单选择 Skill")
             if agent not in self.clients or form not in FORMS:
                 raise ValueError("选择可用的客户端和试卷")
             if not any(
@@ -155,8 +162,11 @@ class Run:
                 job,
                 "--recent-audit",
             ]
+            if skill:
+                cmd.extend(["--skill", skill])
             self.ticket = secrets.token_hex(16)
             self.state = dict(
+                skill=skill,
                 id=job,
                 agent=agent,
                 model=model,
@@ -293,7 +303,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src "
+            "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'self'; media-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src "
             + ("'unsafe-inline'" if self.path == self.server.prefix else "'none'"),
         )
         if filename:
@@ -310,12 +320,68 @@ class Handler(BaseHTTPRequestHandler):
         s.last = time.monotonic()
         return self.path[len(s.prefix) :]
 
+    def review_file(self, index, folder, name):
+        # Only generated pages and numbered assets. Never resolve user filenames.
+        if not re.fullmatch(r"review-[a-z0-9_]{8}", folder):
+            return self.send(404, {})
+        page = re.fullmatch(r"q[0-9]+[.]html", name)
+        asset = re.fullmatch(r"q[0-9]+-(off|on)-[0-9]+([.][a-z0-9]+)", name)
+        if not page and not (asset and asset[2] in {*review.MEDIA, ".bin"}):
+            return self.send(404, {})
+        parent = index.parent.resolve()
+        f = parent / folder / name
+        if not f.is_file() or f.resolve() != f or f.stat().st_nlink != 1:
+            return self.send(404, {})
+        if page:
+            return self.send(200, f.read_bytes(), FILES["index.html"])
+        size = f.stat().st_size
+        start, end = 0, size - 1
+        match = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+        if match:
+            start = int(match[1])
+            if match[2]:
+                end = min(end, int(match[2]))
+            if start > end:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.end_headers()
+                return
+        self.send_response(206 if match else 200)
+        if match:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Type", review.MEDIA.get(f.suffix, "application/octet-stream"))
+        if f.suffix == ".bin":
+            self.send_header("Content-Disposition", "attachment")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Cache-Control", "no-store")
+        left = end - start + 1
+        self.send_header("Content-Length", str(left))
+        self.end_headers()
+        try:
+            with f.open("rb") as stream:
+                stream.seek(start)
+                while left:
+                    data = stream.read(min(left, 262144))
+                    if not data:
+                        break
+                    self.wfile.write(data)
+                    left -= len(data)
+        except (ConnectionError, TimeoutError):
+            pass
+
     def do_GET(self):
         path = self.route()
         if path == "":
             return self.send(200, self.server.page, FILES["index.html"])
         if path == "state":
             return self.send(200, self.server.run.snapshot())
+        if path and path.count("/") == 2:
+            job, folder, name = path.split("/")
+            index = self.server.run.files.get(job, {}).get("index.html")
+            if index:
+                return self.review_file(index, folder, name)
         if path and path.count("/") == 1:
             job, name = path.split("/")
             f = self.server.run.files.get(job, {}).get(name)
@@ -367,7 +433,9 @@ def make_server(page, run=None):
 
 
 def serve(folder):
-    with make_server((folder / "index.html").read_bytes()) as server:
+    audit = json.loads((folder / "audit.json").read_bytes())
+    run = Run(skills=skill_choice.choices(audit["rows"]))
+    with make_server((folder / "index.html").read_bytes(), run) as server:
         server.timeout = 2
         marker = folder / "session.url.txt"
         marker.write_text(server.link, "ascii")

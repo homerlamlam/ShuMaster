@@ -5,7 +5,9 @@ const forms={
  pro:['专业测评',30,'原版 30 题综合对照','1 小时 40 分','1,172 万','77–310 分钟 · 809–5,201 万']}
 const papers=__PAPERS__,topic=$('topic')
 const videoTier=id=>id.startsWith('video-')
-const videoText={'video-screen':'去静音、混音与宣传片合成','video-quick':'增加机位切换、转场与变速','video-pro':'增加分轨、遮挡、套底与分屏','video-all':'覆盖全部视频任务，含局部修复与抠像'}
+const skillBox=$('skill')
+for(const name of __SKILLS__)add(skillBox,'option',name).value=name
+const videoText={'video-screen':'去静音、字幕返修和录屏脱敏','video-quick':'5 道实战题与 5 道技术题','video-pro':'增加分轨、裁切、遮挡与套底','video-all':'覆盖全部 35 道视频题'}
 add(topic,'option','视频剪辑 · 4 档').value='video'
 for(const [id,paper] of Object.entries(papers)){
  const n=paper.chosen.length
@@ -20,7 +22,7 @@ const familyBox=$('family'),modelBox=$('model'),levelBox=$('effort'),clientBox=$
 const levels={default:'客户端默认',none:'关闭',minimal:'最低',low:'低',medium:'中',high:'高',xhigh:'极高',max:'最高',ultra:'超高',persistent:'持续'}
 function lock(active){
  for(const e of buttons)e.disabled=active||syncing||!modelBox.value
- topic.disabled=!!snapshot?.busy||posting
+ topic.disabled=skillBox.disabled=!!snapshot?.busy||posting
  for(const e of [familyBox,clientBox,modelBox,levelBox])e.disabled=live&&(active||syncing)
  $('syncModels').disabled=!live||!snapshot||snapshot.busy||posting||syncing
 }
@@ -136,7 +138,9 @@ for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
    add(parent,'summary','查看 '+n+' 道题目')
   }else card.classList.add('special')
   const list=add(parent,'ol')
-  for(const label of papers[id].labels)add(list,'li',label)
+  papers[id].labels.forEach((label,i)=>{
+   add(list,'li',papers[id].chosen[i].startsWith('field-')?'实战 · '+label:label)
+  })
  }
  const metrics=add(card,'div','','metrics')
  for(const [label,v] of (minutes?[['串行参考',minutes],['预计 Token',tokens]]:[['两组作答',2*n+' 次'],['耗时与用量','暂无实测']])){
@@ -148,10 +152,11 @@ for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
   const {agent,entry}=selected()
   if(!entry||syncing||!available.includes(agent))return
   const [model,effort]=entry.options[levelBox.value]
-  request={form:id,agent,model,effort,ticket:snapshot.ticket}
+  request={form:id,agent,model,effort,skill:skillBox.value,ticket:snapshot.ticket}
   $('confirmTitle').textContent=title+' · '+n+' 题'
-  $('chosen').textContent=[entry.label,levelBox.selectedOptions[0].textContent,clients[agent]].join(' / ')
+  $('chosen').textContent=[entry.label,levelBox.selectedOptions[0].textContent,clients[agent],request.skill?'指定 Skill · '+request.skill:'模型自主选择 Skill'].join(' / ')
   $('cost').textContent='双探针通过后最多 5 路并发，共 '+2*n+' 次作答。停止后，已启动的作答仍可能消耗额度。'+(minutes?'历史串行参考 '+minutes+'，约 '+tokens+' Token。':'暂无可靠的耗时和 Token 估计。')+(['pro','all','finance'].includes(id)?'含联网取数题。':'')+(['pro','all','energy'].includes(id)?'含长时间求解题，可能超时。':'')
+  if(request.skill)$('cost').textContent+=' 开启组每题指定同一个 Skill。探针未找到唯一匹配时，正式作答前停止。'
   $('confirmRun').showModal()
  }
  if(range)add($('ranges'),'p',title+'　'+range+' Token')
@@ -164,10 +169,12 @@ function showTopic(){
   card.hidden=all?(id in papers && id!=='all'):topic.value==='video'?!videoTier(id):id!==topic.value
  }
  $('costNote').hidden=!all
- $('topicNote').textContent=all?'前三套为综合卷。选「全题库」覆盖所有类型，或点击「体检类型」选择专项。':topic.value==='video'?'四档逐级包含前一档。每题开关各答一次，均为独立新作答。短卷尚未经过独立模型回测。':'专项卷只筛选题目，仍对比整套 Skill 的开启与关闭。'
+ $('topicNote').textContent=all?'前三套为综合卷。选「全题库」覆盖所有类型，或点击「体检类型」选择专项。':topic.value==='video'?'四档逐级嵌套，实战题按交付质量连续计分。每题开关各答一次，均为独立新作答。短卷尚未经过独立模型回测。':'专项卷只筛选题目，仍对比整套 Skill 的开启与关闭。'
 }
 topic.onchange=showTopic
+if(['#video','#video-field'].includes(location.hash))topic.value='video'
 showTopic()
+if(topic.value==='video')$('races').scrollIntoView()
 $('back').onclick=()=>$('confirmRun').close()
 async function api(path,body){
  const res=await fetch('./'+path,body?{method:'POST',headers:{'Content-Type':'application/json','X-ShuMaster':'1'},body:JSON.stringify(body)}:{cache:'no-store'})
@@ -176,13 +183,14 @@ async function api(path,body){
  return value
 }
 function render(s){
+ if(s.busy){skillBox.value=s.skill||''}
  if(s.busy&&s.form!==snapshot?.form){topic.value=videoTier(s.form)?'video':s.form in papers?s.form:'all';showTopic()}
  snapshot=s
  if(!clientBox.options.length){setup(s.clients);syncModels()}
  lock(s.busy||!available.length||posting)
  if(s.phase==='idle')return
  $('job').hidden=false
- $('phase').textContent=forms[s.form][0]+' · '+(s.stopping&&s.busy?'等待当前步骤结束':s.phase)
+ $('phase').textContent=forms[s.form][0]+(s.skill?' · 指定 '+s.skill:' · 自主选择')+' · '+(s.stopping&&s.busy?'等待当前步骤结束':s.phase)
  $('stop').hidden=!s.busy||s.stopping
  $('bar').max=s.total;$('bar').value=s.done
  const secs=Math.max(0,Math.floor((s.end||Date.now()/1000)-s.start))

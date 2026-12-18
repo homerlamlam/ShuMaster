@@ -3,26 +3,26 @@
   "title": "视频剪辑 · 快速",
   "chosen": [
     "video-silence-remover",
-    "video-sequence",
-    "video-reframe",
     "video-multicam",
     "video-duck",
-    "video-pip",
-    "video-pan",
-    "video-dissolve",
     "video-speed",
-    "video-promo"
+    "video-promo",
+    "field-rough",
+    "field-story",
+    "field-captions",
+    "field-mix",
+    "field-privacy"
   ],
   "labels": [
     "去片头和静音",
-    "按脚本重排片段并同步音频",
-    "横屏转竖屏与主体裁切",
     "双机位切换与主录音锁定",
     "对白闪避与双声道混音",
-    "画中画角落切换",
-    "关键帧横移与方形裁切",
-    "交叉溶解与声音交叠",
     "变速抽帧与保调配音",
-    "方形宣传片与片尾混音"
+    "方形宣传片与片尾混音",
+    "口播精剪与废片剔除",
+    "按旁白选镜与组接",
+    "校对与重排可关闭字幕",
+    "讲解配乐与动态平衡",
+    "移动录屏隐私处理"
   ]
 }

@@ -44,6 +44,7 @@ def load_report(data, label, provider="codex", skillset="original", count=216):
         effort,
         count,
         skillset,
+        data.get("skill") or "auto",
         *[round(m[a]["continuous"], 3) for a in ("off", "on")],
         round(m["continuous"]["delta"], 3),
         round(m["score"]["delta"], 3),
@@ -66,7 +67,8 @@ for path in sys.argv[1:]:
         data = json.loads(z.read("results.json"))
         profile = cfg.get("profile", "pro")
         if (
-            profile not in papers.PROFILES
+            cfg.get("skill", "") != data.get("skill", "")
+            or profile not in papers.PROFILES
             or data["selection"].get("profile", "pro") != profile
         ):
             raise ValueError("Unknown form")
@@ -90,7 +92,7 @@ for path in sys.argv[1:]:
 with open("comparison.csv", "w", newline="", encoding="utf-8-sig") as f:
     writer = csv.writer(f)
     writer.writerow(
-        "run profile provider model effort skill_count skill_set off on delta reward_delta tokens_off tokens_on uncached_plus_output_off uncached_plus_output_on seconds_off seconds_on wall_seconds graded_seconds".split()
+        "run profile provider model effort skill_count skill_set assigned_skill off on delta reward_delta tokens_off tokens_on uncached_plus_output_off uncached_plus_output_on seconds_off seconds_on wall_seconds graded_seconds".split()
     )
     writer.writerows(rows)
 print("comparison.csv", len(rows), "rows")

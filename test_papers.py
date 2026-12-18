@@ -14,7 +14,7 @@ class TopicTests(unittest.TestCase):
     def test_bank(self):
         papers.validate()
         self.assertEqual(len(papers.TOPICS), 9)
-        self.assertEqual(papers.COUNTS["all"], 59)
+        self.assertEqual(papers.COUNTS["all"], 64)
         self.assertEqual(
             papers.read("all")["chosen"][:30], papers.read("pro")["chosen"]
         )
@@ -28,7 +28,7 @@ class TopicTests(unittest.TestCase):
 
     def test_video_tiers(self):
         last = []
-        for tier, n in zip(papers.VIDEO, [3, 10, 20, 30], strict=True):
+        for tier, n in zip(papers.VIDEO, [3, 10, 20, 35], strict=True):
             spec = papers.read(tier)
             self.assertEqual(n, len(spec["chosen"]))
             self.assertEqual(n, len(set(spec["labels"])))
@@ -41,6 +41,8 @@ class TopicTests(unittest.TestCase):
     def test_video_fingerprints(self):
         template = (papers.BASE / "method/video_checks.py").read_text("utf8")
         for task in papers.read("video-all")["chosen"][3:]:
+            if task in papers.FIELD_TASKS:
+                continue
             with self.subTest(task=task):
                 folder = papers.BASE / "source" / task
                 files = sorted((folder / "environment").iterdir())
@@ -98,4 +100,6 @@ class TopicTests(unittest.TestCase):
                 ]
                 self.assertEqual(prompts[0], prompts[1])
                 self.assertIn("edit.mp4", prompts[0])
-                self.assertIn("raw.mp4", prompts[0])
+                if task not in papers.FIELD_TASKS:
+                    self.assertIn("raw.mp4", prompts[0])
+                self.assertNotIn("本题指定使用", prompts[0])

@@ -30,6 +30,10 @@ def verify(out, name, *, source, python):
     import xml.etree.ElementTree as ET
 
     src = source
+    field = name.startswith("field-")
+    if field:
+        import field_bundle
+        engine = field_bundle.verifier(name, src)
     wd = out / "work" / name
     dest = out / "checks" / name
     dest.mkdir(exist_ok=True, parents=True)
@@ -46,6 +50,8 @@ def verify(out, name, *, source, python):
                     key, path.as_posix() + ("/" if key.endswith("/") else "")
                 )
             code = code.replace('"/root"', '"'+wd.as_posix()+'"')
+            if field and f.name == "test_outputs.py":
+                code = engine
             (dest / f.name).write_text(code, encoding="utf8")
         if f.suffix in (".json",".csv"):
             shutil.copyfile(f, dest / f.name)
@@ -116,6 +122,18 @@ def verify(out, name, *, source, python):
         "end": time.time(),
         "verifier": digest(src / "test_outputs.py"),
     }
+    if field:
+        # The single pytest case verifies delivery. Quality is measured independently.
+        properties = ET.parse(log).findall(".//property[@name='field']")
+        if len(properties) != 1 or len(cases) != 1 or cases[0].find("error") is not None:
+            raise RuntimeError("Missing field measurements: " + name)
+        measurement = json.loads(properties[0].attrib["value"])
+        if not 0 <= measurement["points"] <= 100 or not all(
+            0 <= v <= 100 for v in measurement["metrics"].values()
+        ) or bool(measurement["metrics"]) != bool(passed):
+            raise ValueError("Invalid field measurements: " + name)
+        info["field"] = measurement
+        score = info["score"] = measurement["points"] / 100
     save(dest / "score.json", info)
     print(name, score, passed, len(cases), flush=True)
     return info

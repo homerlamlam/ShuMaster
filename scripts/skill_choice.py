@@ -1,0 +1,31 @@
+"""Optional per-run instruction, independent of the selected paper."""
+
+from collections import Counter
+import re
+
+
+def valid(name):
+    return isinstance(name, str) and bool(re.fullmatch(r"[^\W_][\w.:-]{0,127}", name))
+
+
+def choices(rows):
+    names = Counter(row["name"] for row in rows if valid(row.get("name")))
+    return sorted((name for name, n in names.items() if n == 1), key=str.casefold)
+
+
+def check(name, inventory):
+    if name and (not valid(name) or inventory.count(name) != 1):
+        raise ValueError("Selected skill unavailable or ambiguous")
+
+
+def instruction(name):
+    if not name:
+        return ""
+    if not valid(name):
+        raise ValueError("Invalid Skill name")
+    return (
+        f"\n\n本题指定使用 {name}。如果初始可用 Skill 清单中列出了它，"
+        "请在开始制作前读取该 Skill 的完整 SKILL.md，并在本题中应用适用的本地工作流程。"
+        "如清单中没有它，请直接完成任务，禁止搜索、访问或安装任何 Skill。"
+        "两种情况下均不得选择其他 Skill。不得联网、安装依赖或改变交付要求。"
+    )

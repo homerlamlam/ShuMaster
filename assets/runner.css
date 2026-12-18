@@ -56,6 +56,8 @@ dialog button {min-width:96px}
 #advancedSettings {font-size:14px;color:var(--muted);margin:0}
 #advancedSettings summary {cursor:pointer;color:var(--accent)}
 #advancedSettings label {display:block;margin-top:6px}
+#advancedSettings small {display:block;max-width:320px;margin-top:8px}
+#skill {display:block;width:100%;max-width:320px}
 #client,#topic {color:var(--ink);max-width:100%}
 
 #choices article[hidden] {display:none}

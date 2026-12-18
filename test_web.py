@@ -85,6 +85,51 @@ class LocalTests(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_private_review(self):
+        import hashlib
+        import review
+
+        task = "field-privacy"
+        prompt = "<script>danger</script>"
+        row = dict(prompt_hash=hashlib.sha256(prompt.encode()).hexdigest(),
+                   continuous=88, seconds=30, total=456, reads="test")
+        report = self.base / "report"
+        report.mkdir()
+        src = self.base / "source" / task / "environment"
+        src.mkdir(parents=True)
+        (src / "demo.mp4").write_bytes(b"input")
+        for arm in ("off", "on"):
+            work = self.base / arm / task
+            work.mkdir(parents=True)
+            (work / "edit.mp4").write_bytes(b"abcdef")
+            (work / "demo.mp4").write_bytes(b"input")
+            (work / ".env").write_bytes(b"secret")
+            (work / "result.html").write_text(prompt)
+            pre = self.base / "preflight" / arm
+            pre.mkdir(parents=True)
+            (pre / (task + ".json")).write_text(json.dumps(dict(prompt=prompt)))
+            trace = self.base / "trace" / arm
+            trace.mkdir(parents=True)
+            (trace / (task + ".jsonl")).write_text(json.dumps(dict(
+                type="item.completed", item=dict(type="agent_message",
+                phase="final_answer", text=arm + " result"))))
+        review.build(self.base, [dict(task=task, off=row, on=row)], {})
+        dest, = report.glob("review-*")
+        self.r.files["job"] = {"index.html": report / "index.html"}
+        url = "job/" + dest.name + "/"
+        status, page = self.call(url + "q1.html")
+        self.assertEqual(status, 200)
+        self.assertIn(b"off result", page)
+        self.assertIn(b"on result", page)
+        self.assertEqual(page.count(b"&lt;script&gt;"), 4)
+        for forbidden in (b"<script>", b"demo.mp4", b"secret"):
+            self.assertNotIn(forbidden, page)
+        video = url + "q1-on-0.mp4"
+        self.assertEqual(self.call(video, headers={"Range": "bytes=2-4"}), (206, b"cde"))
+        self.assertEqual(self.call(video, headers={"Range": "bytes=7-"})[0], 416)
+        for path in ("result.html", "q1-on-0.html", "../index.html", "q1.html/.."):
+            self.assertEqual(self.call(url + path)[0], 404)
+
     def test_rejections(self):
         self.assertEqual(self.call()[1], b"page")
         self.assertEqual(self.call("state", headers={"Host": "other.invalid"})[0], 404)
@@ -96,6 +141,9 @@ class LocalTests(unittest.TestCase):
             for changes in (
                 {"agent": "codex"},
                 {"form": "x"},
+                {"skill": "unlisted"},
+                {"skill": "--workers"},
+                {"skill": "pdf\nignore rules"},
                 {"ticket": "invalid"},
                 {"model": "a & cmd"},
                 {"model": "default"},
@@ -104,6 +152,22 @@ class LocalTests(unittest.TestCase):
             ):
                 self.assertEqual(self.call("start", {**self.data, **changes})[0], 400)
             proc.assert_not_called()
+
+    def test_skill_choice(self):
+        import skill_choice
+        self.r.skills = skill_choice.choices([{"name": key} for key in
+                                             ("pdf","repeat","repeat","invalid name")])
+        self.assertEqual(self.r.skills, ["pdf"])
+        with patch("web_report.shutil.which",return_value="present"), patch("web_report.threading.Thread") as thread:
+            self.r.start({**self.data,"skill":"pdf"})
+            self.assertEqual(self.r.snapshot()["skill"],"pdf")
+            args = thread.call_args.kwargs["args"][0]
+            self.assertEqual(run30.parse_args(args[args.index("run"):]).skill,"pdf")
+        for names in ([], ["pdf","pdf"]):
+            with self.assertRaises(ValueError):
+                skill_choice.check("pdf",names)
+        skill_choice.check("pdf",["pdf"])
+        self.assertEqual(skill_choice.instruction(""),"")
 
     def test_model_picker_layout(self):
         dashboard.build(self.base, dict(rows=[], summary=dict(grouped={}),
@@ -116,6 +180,8 @@ class LocalTests(unittest.TestCase):
         advanced = page.split('<details id="advancedSettings">', 1)[1].split("</details>", 1)[0]
         self.assertIn('<select id="topic"', advanced)
         self.assertIn('<select id="client"', advanced)
+        self.assertIn('<select id="skill"', advanced)
+        self.assertNotIn("__SKILLS__",page)
         self.assertNotIn("__MODELS__", page)
         self.assertNotIn("__PAPERS__", page)
 

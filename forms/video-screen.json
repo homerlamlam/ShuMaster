@@ -3,12 +3,12 @@
   "title": "视频剪辑 · 极速",
   "chosen": [
     "video-silence-remover",
-    "video-duck",
-    "video-promo"
+    "field-captions",
+    "field-privacy"
   ],
   "labels": [
     "去片头和静音",
-    "对白闪避与双声道混音",
-    "方形宣传片与片尾混音"
+    "校对与重排可关闭字幕",
+    "移动录屏隐私处理"
   ]
 }

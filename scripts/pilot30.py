@@ -3,9 +3,10 @@
 import hashlib, re, shutil
 import advanced as a
 import official as o
+import skill_choice
 
 
-def setup(root, keys=None, native=False):
+def setup(root, keys=None, native=False, skill=""):
     for k in keys or a.read(root / "frozen.json")["chosen"]:
         src = root / "source" / k / "environment"
         meta, body = (o.BANK / (k + ".md")).read_text("utf8").split("---", 2)[1:]
@@ -18,6 +19,7 @@ def setup(root, keys=None, native=False):
             + ". Use only the local files provided for this task. Do not install packages. Work autonomously without asking for follow-up.\n\n"
             + body.strip()
         )
+        prompt += skill_choice.instruction(skill)
         if native:
             prompt = prompt.replace(
                 "Use the provided Python environment at "

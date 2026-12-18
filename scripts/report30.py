@@ -129,7 +129,28 @@ def collect(root, arm, k):
         verified=grade["end"],
         cases=result,
     )
+    if k in papers.FIELD_TASKS:
+        field = grade["field"]
+        values = ET.parse(dest / "tests.xml").findall(".//property[@name='field']")
+        if (len(values) != 1 or json.loads(values[0].attrib["value"]) != field
+                or not 0 <= field["points"] <= 100 or grade["score"] != field["points"] / 100):
+            raise ValueError("Invalid field score: " + k)
+        data.update(metrics=field["metrics"], continuous=field["points"])
+    reads = set(data["reads"].split(",")) | set(ev.get("injected", []))
+    if arm == "off" and reads - {""}:
+        raise ValueError("Unexpected control skill access")
     return data
+
+
+def assignment(row, skill):
+    for arm in ARMS:
+        item = row[arm]
+        status = "关闭" if arm == "off" else "自主选择"
+        if arm == "on" and skill:
+            import ast
+            seen = set(item["reads"].split(",")) | set(ast.literal_eval(item["injected"] or "[]"))
+            status = "有读取或激活记录" if skill in seen else "未检测到指定项读取"
+        item.update(assigned=skill, assignment_status=status)
 
 
 def normalize(row):
@@ -141,7 +162,8 @@ def normalize(row):
         item = row[a]
         item["raw_tests"] = len(left)
         item["tests"] = len(left) - shared
-        item["continuous"] = 100 * item["passed"] / item["tests"]
+        if "metrics" not in item:
+            item["continuous"] = 100 * item["passed"] / item["tests"]
 
 
 def build(root):
@@ -151,6 +173,7 @@ def build(root):
     spec = papers.path(profile)
     if len(set(keys)) != len(keys) or freeze != read(spec):
         raise ValueError("manifest")
+    skill = read(root / "config.json").get("skill", "") if (root / "config.json").exists() else ""
     rows = []
     for k in keys:
         row = dict(task=k, **{a: collect(root, a, k) for a in ARMS})
@@ -158,6 +181,7 @@ def build(root):
             if row["on"][field] != row["off"][field]:
                 raise ValueError((k, field))
         normalize(row)
+        assignment(row, skill)
         rows.append(row)
     metrics = {}
     for a in ARMS:
@@ -208,7 +232,7 @@ def build(root):
     )
     save(
         out / "results.json",
-        dict(agent=agent, selection=freeze, summary=metrics, rows=rows),
+        dict(agent=agent, skill=skill, selection=freeze, summary=metrics, rows=rows),
     )
     with (out / "pairs.csv").open("w", encoding="utf-8-sig", newline="") as f:
         flat = [
@@ -216,7 +240,7 @@ def build(root):
                 task=r["task"],
                 delta=r["on"]["continuous"] - r["off"]["continuous"],
                 **{
-                    a + "_" + k: v
+                    a + "_" + k: json.dumps(v, ensure_ascii=False) if k == "metrics" else v
                     for a in ARMS
                     for k, v in r[a].items()
                     if k != "cases"
@@ -224,7 +248,7 @@ def build(root):
             )
             for r in rows
         ]
-        writer = csv.DictWriter(f, fieldnames=list(flat[0]))
+        writer = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for row in flat for k in row)))
         writer.writeheader()
         writer.writerows(flat)
     render(
@@ -238,7 +262,18 @@ def build(root):
     print(json.dumps(metrics, indent=2))
 
 
-def render(out, rows, m, config):
+def local_review(root):
+    import review
+
+    out = root / "report"
+    result = read(out / "results.json")
+    selection = result["selection"]
+    labels = dict(zip(selection["chosen"], selection.get("labels", [])))
+    links = review.build(root, result["rows"], labels)
+    render(out, result["rows"], result["summary"], read(root / "config.json"), links)
+
+
+def render(out, rows, m, config, links=None):
     profile = config.get("profile", "pro")
     if profile in papers.SPECIAL:
         title = papers.SPECIAL[profile]["title"]
@@ -251,6 +286,12 @@ def render(out, rows, m, config):
             23: "本卷保留全部七个领域，按 23 题实测等权计算。分数不会换算为 30 题成绩。",
             30: "本卷包含完整的本地 30 题。",
         }[len(rows)]
+    field = any(r["task"] in papers.FIELD_TASKS for r in rows)
+    skill = config.get("skill", "")
+    if skill:
+        explain += f" 开启组整卷指定 {escape(skill)}。读取证据不计分，也不能证明实际应用。"
+    else:
+        explain += " 开启组由模型自主选择 Skill。"
     network = ""
     if "continuous_offline" in m:
         clean = m["continuous_offline"]
@@ -368,26 +409,66 @@ a {{padding:8px 0}}
         ("输出", "output_tokens", ",d"),
         ("未缓存输入 + 输出", "uncached_plus_output", ",d"),
     ]:
+        if skill and key == "score":
+            n = sum(row["on"]["assignment_status"] == "有读取或激活记录" for row in rows)
+            html += f"<tr><td>指定项有记录的题数</td><td>—</td><td>{n} / {len(rows)}</td></tr>"
+        if field and key in ("full", "score"):
+            continue
         html += f"<tr><td>{label}</td>{stat(key, fmt)}</tr>"
     html += f"""</table></section><p>两组交错运行，最多 {config["workers"]} 路并发。首次启动到最后交卷 {m["wall"] / 60:.1f} 分钟，到判分结束 {m["with_grading"] / 60:.1f} 分钟。Token 取自正式会话，未计准备与探针。缓存量不能直接换算为账单。{"推理强度按请求设置。DEFAULT 表示使用客户端默认值。缓存明细缺失时按零计。" if config["provider"] != "codex" else ""}</p>
 <p>每题等权。开启后总 Token 变化 {100 * (m["on"]["total"] / m["off"]["total"] - 1):+.1f}%{note}</p><h2>逐题测试通过数</h2><section><table><thead><tr><th>按分差绝对值排序</th><th>关闭</th><th>开启</th><th>连续分差</th><th>读取记录</th></tr></thead>"""
+    if field or skill:
+        html = html.replace("逐题测试通过数", "逐题交付分与 Skill 记录")
     for r in sorted(
         rows, key=lambda r: -abs(r["on"]["continuous"] - r["off"]["continuous"])
     ):
+        link = (links or {}).get(r["task"], "")
+        if field or skill:
+            spec = papers.SPECIAL.get(profile, {})
+            label = papers.FIELD_TASKS.get(r["task"], r["task"])
+            if spec.get("labels"):
+                label = spec["labels"][spec["chosen"].index(r["task"])]
+            detail = r["on"]
+            evidence = escape(detail["assignment_status"])
+            reads = escape(detail["reads"] or "—")
+            if r["task"] == "field-privacy" and any(
+                r[a]["metrics"].get("最弱帧", 0) < 90 for a in ARMS
+            ):
+                label += "（可能有漏遮，请复核）"
+            diff = delta(detail["continuous"] - r["off"]["continuous"])
+            html += (f"<tr><td>{escape(label)}{link}</td><td>{r['off']['continuous']:.2f}</td>"
+                     f"<td>{detail['continuous']:.2f}</td><td>{diff}</td>"
+                     f"<td>{evidence}<br>全部读取 {reads}</td></tr>")
+            metrics = [r[a].get("metrics", {}) for a in ARMS]
+            for name in dict.fromkeys(k for group in metrics for k in group):
+                values = "".join("<td>" + (f"{m[name]:.2f}" if name in m else "—") + "</td>" for m in metrics)
+                html += f"<tr><td>　{escape(name)}</td>{values}<td></td><td></td></tr>"
+            continue
         html += (
-            f"<tr><td>{escape(r['task'])}</td>"
+            f"<tr><td>{escape(r['task'])}{link}</td>"
             + "".join(f"<td>{r[a]['passed']} / {r[a]['tests']}</td>" for a in ARMS)
             + f"<td>{delta(r['on']['continuous'] - r['off']['continuous'])}</td><td>{escape(r['on']['reads'] or '—')}</td></tr>"
         )
     html += f"""</table></section><h2>如何解读</h2>
-<p>综合卷来自冻结的 30 道 SkillsBench 题。视频专项从 1 道上游题和 29 道薯大师自制题中选题。开启组清单 {rows[0]["on"]["skill_count"]} 条，关闭组 0 条。Skill 名称来自文件读取或激活记录。关闭组禁用原生技能入口，无法证明所有文件都不可读。</p>
+<p>综合卷来自冻结的 30 道 SkillsBench 题。开启组清单 {rows[0]["on"]["skill_count"]} 条，关闭组 0 条。Skill 名称来自文件读取或激活记录。关闭组禁用原生技能入口，无法证明所有文件都不可读。</p>
 <p>整题奖励遵循各题脚本。连续分先计算每题通过测试的比例，再等权平均乘 100。两组共同跳过的检查不计入分母，单边跳过不算通过。Windows 本地移植，调整容器路径，两题用 IronCalc 代替 ssconvert。{network}结果仅适用于这套本地试卷，不能当作官方榜单成绩。</p>
 <p><a href="share.png">查看一图流</a>　<a href="pairs.csv">下载逐题 CSV</a>　<a href="selection.csv">选题指标 CSV</a>　<a href="results.json">查看测试明细 JSON</a></p></html>"""
+    if field:
+        start = html.index("<p>综合卷来自冻结")
+        end = html.index('<p><a href="share.png">', start)
+        html = html[:start] + (
+            f"<p>开启组清单 {rows[0]['on']['skill_count']} 条，关闭组 0 条。"
+            "每题等权。视频实战题按实测质量计 0–100 分，其他题按有效测试通过比例计分。子项为诊断值，非简单平均。"
+            "遮挡分仅反映测试画面中的文字残留，发布前仍需人工检查。"
+            "同卷比较时请核对指定模式和读取证据。</p>"
+        ) + html[end:]
     if config["provider"] == "agy":
         html = html.replace("开启组清单", "Antigravity 探针自报开启组").replace(
             "关闭组禁用原生技能入口，无法证明所有文件都不可读。",
             "关闭组通过同名禁用条目和读取限制屏蔽 Skill。清单由模型在探针中自报，正式任务检查屏蔽文件和工具事件，无法独立核验每轮完整上下文。",
         )
+    if links:
+        html = html.replace("</h1>", '</h1><p>点击逐题成绩中的「查看明细」对照题目、提示词、回复和交付物。明细仅保存在本机，不随回传包分享。</p>', 1)
     (out / "index.html").write_text(html, encoding="utf8")
 
 

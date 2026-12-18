@@ -60,7 +60,12 @@
     "video-grade",
     "video-echo",
     "video-conform",
-    "video-promo"
+    "video-promo",
+    "field-rough",
+    "field-story",
+    "field-captions",
+    "field-mix",
+    "field-privacy"
   ],
   "labels": []
 }

@@ -4,8 +4,9 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 STANDARD = {"screen": 3, "quick": 23, "pro": 30}
-VIDEO = {"video-screen": 3, "video-quick": 10, "video-pro": 20, "video-all": 30}
+VIDEO = {"video-screen": 3, "video-quick": 10, "video-pro": 20, "video-all": 35}
 TOPICS = ("video-all", "sheets", "office", "code", "finance", "science", "design", "energy", "operations")
+FIELD_TASKS = json.loads((BASE / "method/field_tasks.json").read_bytes())
 PROFILES = (*STANDARD, *VIDEO, *TOPICS[1:], "all")
 
 
@@ -27,10 +28,13 @@ def validate():
     bank = read("pro")["chosen"]
     full = SPECIAL["all"]["chosen"]
     video = SPECIAL["video-all"]
-    if (len(full) != 59 or full[:30] != bank or len(set(full)) != len(full)
-            or video["chosen"] != [t for t in full if t.startswith("video-")]):
+    if (len(full) != 64 or full[:30] != bank or len(set(full)) != len(full)
+            or video["chosen"] != [t for t in full if t.startswith("video-") or t in FIELD_TASKS]):
         raise ValueError("Invalid video bank")
     labels = dict(zip(video["chosen"], video["labels"], strict=True))
+    if (len(FIELD_TASKS) != 5 or not FIELD_TASKS.items() <= labels.items()
+            or not FIELD_TASKS.keys() <= set(SPECIAL["video-quick"]["chosen"])):
+        raise ValueError("Incomplete field tasks")
     previous = set()
     for key, count in VIDEO.items():
         spec = SPECIAL[key]

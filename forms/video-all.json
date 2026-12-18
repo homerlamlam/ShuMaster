@@ -31,7 +31,12 @@
     "video-grade",
     "video-echo",
     "video-conform",
-    "video-promo"
+    "video-promo",
+    "field-rough",
+    "field-story",
+    "field-captions",
+    "field-mix",
+    "field-privacy"
   ],
   "labels": [
     "去片头和静音",
@@ -63,6 +68,11 @@
     "分段调色与局部黑白",
     "延时回声与干湿声比例",
     "按帧号套底与多源拼接",
-    "方形宣传片与片尾混音"
+    "方形宣传片与片尾混音",
+    "口播精剪与废片剔除",
+    "按旁白选镜与组接",
+    "校对与重排可关闭字幕",
+    "讲解配乐与动态平衡",
+    "移动录屏隐私处理"
   ]
 }

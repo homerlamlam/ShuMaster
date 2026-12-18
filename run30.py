@@ -9,6 +9,7 @@ sys.path.insert(0, str(BASE / "scripts"))
 import advanced as a
 import official as o
 import antigravity
+import skill_choice
 import native, pilot30, grade30, report30, papers
 from native import require
 
@@ -88,6 +89,7 @@ def probes(root, runner, config, resume):
             "Requested model differs",
         )
     config["inventory"] = {arm: sorted(item["names"]) for arm, item in ev.items()}
+    skill_choice.check(config.get("skill"), config["inventory"]["on"])
     config["skills"] = native.fingerprint(config["inventory"]["on"])
     if not runner:
         config["skills"] = native.fingerprint(
@@ -239,6 +241,7 @@ def export_report(root, cfg, python=None):
             "share.png",
         ):
             z.write(report / name, name)
+    report30.local_review(root)
     print("RETURN:", result)
 
 
@@ -258,6 +261,7 @@ def parse_args(argv=None):
         action="store_true",
         help="Reuse the last local scan for up to 5 minutes",
     )
+    p.add_argument("--skill", default="", help="Request one installed Skill on all tasks")
     p.add_argument("--model", default="default")
     p.add_argument("--effort", default="default")
     p.add_argument("--id", default=time.strftime("%Y%m%d-%H%M%S"))
@@ -266,6 +270,8 @@ def parse_args(argv=None):
         help="Concurrent answers (default: %(default)s)",
     )
     args = p.parse_args(argv)
+    if args.skill and not skill_choice.valid(args.skill):
+        p.error("Invalid Skill name")
     if args.mode in ("run", "resume") and not args.form:
         p.error("Select a paper with --form")
     return args
@@ -375,6 +381,7 @@ def main():
         provider=agent,
         id=args.id,
         requested_model=args.model,
+        skill=args.skill,
         effort=args.effort,
         desktop=False,
         workers=args.workers,
@@ -411,7 +418,7 @@ def main():
         return
     if not resume:
         prepare(root, form)
-        pilot30.setup(root, native=agent if runner else False)
+        pilot30.setup(root, native=agent if runner else False, skill=args.skill)
         a.save(root / "ready.json", True)
     else:
         require((root / "ready.json").exists(), "Incomplete setup. Use a new id.")

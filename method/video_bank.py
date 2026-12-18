@@ -391,42 +391,21 @@ Deliver edit.mp4 in the working directory. Duration {seconds} seconds, {size[0]}
 def write_forms():
     assert len(TASKS) == 27
     keys = list(TASKS)
-    video = OLD + keys
+    field = json.loads((BASE / "method/field_tasks.json").read_bytes())
+    LABELS.update(field)
+    video = OLD + keys + list(field)
     all_tasks = json.loads((BASE / "frozen.json").read_bytes())["chosen"] + video[1:]
-    short = {"video-silence-remover", "video-duck", "video-promo"}
-    quick = short | {
-        "video-" + key
-        for key in (
-            "sequence",
-            "reframe",
-            "multicam",
-            "pip",
-            "pan",
-            "dissolve",
-            "speed",
-        )
-    }
-    pro = quick | {
-        "video-" + key
-        for key in (
-            "jump",
-            "channels",
-            "freeze",
-            "split",
-            "jcut",
-            "redact",
-            "mosaic",
-            "mono",
-            "frequency",
-            "conform",
-        )
-    }
+    short = {"video-silence-remover", "field-captions", "field-privacy"}
+    quick = short | set(field) | {"video-duck", "video-multicam", "video-speed", "video-promo"}
+    pro = quick | {"video-" + key for key in (
+        "sequence", "reframe", "pip", "pan", "dissolve", "freeze", "jcut", "redact", "mono", "conform"
+    )}
     for k, title, chosen, n in [
         ("video-screen", "极速", short, 3),
         ("video-quick", "快速", quick, 10),
         ("video-pro", "专业", pro, 20),
-        ("video-all", "全题库", video, 30),
-        ("all", "", all_tasks, 59),
+        ("video-all", "全题库", video, 35),
+        ("all", "", all_tasks, 64),
     ]:
         assert len(chosen) == n
         ordered = [x for x in all_tasks if x in chosen]
