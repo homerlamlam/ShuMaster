@@ -1,47 +1,102 @@
-"""Discover Codex skills and build per-process override arguments."""
+"""Discover Codex skills after the CLI has loaded its plugin marketplaces."""
 
 import json
 import re
 import shutil
 import subprocess as sp
+import threading
+import time
 from pathlib import Path
 
 
-def catalog(cwd, flags=()):
-    raw = sp.check_output(
-        [shutil.which("codex"), "debug", "prompt-input", *flags, "probe"],
+def list_skills(cwd, flags):
+    """Read metadata only. No thread or model turn is started."""
+    with sp.Popen(
+        [shutil.which("codex"), "app-server", *flags],
         cwd=cwd,
+        stdin=sp.PIPE,
+        stdout=sp.PIPE,
         stderr=sp.DEVNULL,
-        timeout=50,
-    )
+    ) as proc:
 
-    def strings(x):
-        if isinstance(x, str):
-            yield x
-        elif isinstance(x, (dict, list)):
-            for v in x.values() if isinstance(x, dict) else x:
-                yield from strings(v)
+        def request(method, params, ident=None):
+            msg = {"method": method, "params": params}
+            if ident is not None:
+                msg["id"] = ident
+            proc.stdin.write(json.dumps(msg).encode() + b"\n")
+            proc.stdin.flush()
+            if ident is None:
+                return
+            for line in proc.stdout:
+                reply = json.loads(line)
+                if reply.get("id") == ident:
+                    if "error" in reply:
+                        raise ValueError(f"Codex {method} failed: {reply['error']}")
+                    return reply["result"]
+            raise ValueError(f"Codex app-server stopped or timed out during {method}")
 
-    text = "\n".join(
-        s for s in strings(json.loads(raw)) if "(file: " in s or "Skill roots" in s
-    )
-    roots = dict(re.findall(r"`(r\d+)` = `([^`]+)`", text))
-    files = set()
-    for rel in re.findall(r"\(file: (.+?/SKILL.md)\)", text):
-        k, _, rest = rel.partition("/")
-        p = Path(roots[k]) / rest if k in roots else Path(rel)
-        if p.is_file():
-            files.add(p.absolute())
-    if not files and "(file: " in text:
-        raise ValueError("Codex catalog unavailable")
-    return files
+        timer = threading.Timer(60, proc.kill)
+        timer.start()
+        try:
+            request(
+                "initialize", {"clientInfo": {"name": "shumaster", "version": "1"}}, 1
+            )
+            request("initialized", {})
+            dirs = [str(cwd)]
+            # Without this barrier, skills/list can return only local/bundled skills.
+            plugins = request("plugin/list", {"cwds": dirs}, 2)
+            if plugins.get("marketplaceLoadErrors"):
+                raise ValueError("Codex plugin marketplace load failed")
+            previous = None
+            # Remote plugins may finish loading after plugin/list replies.
+            for ident in range(3, 9):
+                result = request(
+                    "skills/list", {"cwds": dirs, "forceReload": True}, ident
+                )
+                (entry,) = result["data"]
+                if Path(entry["cwd"]).resolve() != cwd.resolve() or entry["errors"]:
+                    raise ValueError("Incomplete Codex skill inventory")
+                skills = entry["skills"]
+                current = sorted((s["path"], s["name"], s["enabled"]) for s in skills)
+                if current == previous:
+                    return skills
+                previous = current
+                time.sleep(0.5)
+            raise ValueError("Codex skill inventory did not stabilize")
+        finally:
+            timer.cancel()
+            proc.kill()
 
 
-def override(files):
-    if not files:
-        return []
+def visible_paths(skills):
+    paths = set()
+    for item in skills:
+        if not item["enabled"]:
+            continue
+        path = Path(item["path"])
+        if not path.is_absolute() or path.name != "SKILL.md" or not path.is_file():
+            raise ValueError(f"Invalid Codex skill path: {path}")
+        # Explicit-only skills are enabled but absent from the developer prompt.
+        policy = path.parent / "agents/openai.yaml"
+        if policy.is_file() and re.search(
+            r"(?m)^[ \t]+allow_implicit_invocation:[ \t]*false[ \t]*(?:#.*)?$",
+            policy.read_text("utf-8-sig"),
+        ):
+            continue
+        if path in paths:
+            raise ValueError(f"Duplicate Codex skill path: {path}")
+        paths.add(path)
+    if not paths:
+        raise ValueError("No visible Codex skills")
+    return paths
+
+
+def override(skills):
+    # Qualified names keep Windows commands short and leave plugin tools intact.
+    # Include already-disabled entries since the override replaces skills.config.
+    names = sorted({item["name"] for item in skills})
     parts = [
-        "{path=" + json.dumps(f.as_posix(), ensure_ascii=False) + ",enabled=false}"
-        for f in files
+        "{name=" + json.dumps(name, ensure_ascii=False) + ",enabled=false}"
+        for name in names
     ]
     return ["-c", "skills.config=[" + ",".join(parts) + "]"]

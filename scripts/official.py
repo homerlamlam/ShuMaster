@@ -53,6 +53,10 @@ def verify(out, name, *, source, python):
     log = dest / "tests.xml"
     env = {**os.environ, "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1", "PYTHONUTF8": "1"}
     env.pop("PYTHONPATH", None)
+    env.pop("PYTEST_ADDOPTS", None)
+    # On Windows, -c NUL can make pytest traverse ancestors up to the drive root.
+    config = dest / "pytest.ini"
+    config.write_text("[pytest]\n", encoding="utf8")
     r = sp.run(
         [
             str(python),
@@ -63,7 +67,8 @@ def verify(out, name, *, source, python):
             "-m",
             "pytest",
             "-c",
-            "NUL",
+            str(config),
+            "--rootdir=" + str(dest),
             "--noconftest",
             "--disable-warnings",
             "-p",

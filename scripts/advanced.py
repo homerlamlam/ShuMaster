@@ -32,40 +32,22 @@ def env_for(root, work):
     return py, env
 
 
-def stage(root, desktop=None):
-    """Project-scoped copies of Desktop-only skill directories; no auth/config changes."""
+def stage(root):
+    """Freeze the prompt-visible inventory before either model probe."""
     for arm in ("on", "off"):
         (root / arm).mkdir(exist_ok=True)
         sp.run(["git", "init", "-q"], cwd=root / arm, check=True)
-    personal = bench.catalog(root / "off")
-    plugins = Path.home() / ".codex/plugins/cache/openai-curated-remote"
-    extra = [(plugins / name).resolve() for name in read(desktop)] if desktop else []
-    if any(
-        not f.is_relative_to(plugins.resolve())
-        or not f.is_file()
-        or f.name != "SKILL.md"
-        for f in extra
+    common = ["-c", "skills.max_context_tokens=10000"]
+    skills = bench.list_skills(root / "on", common)
+    wanted = bench.visible_paths(skills)
+    flags = {"on": common, "off": common + bench.override(skills)}
+    control = bench.list_skills(root / "off", flags["off"])
+    if any(item["enabled"] for item in control):
+        raise ValueError("Codex control still has enabled skills")
+    if sorted((s["path"], s["name"]) for s in control) != sorted(
+        (s["path"], s["name"]) for s in skills
     ):
-        raise ValueError("Desktop snapshot changed. Provide a matching manifest.")
-    old = [
-        f
-        for f in personal
-        if f.parent.name == "visualize"
-        and any(x.parent.name == "visualize" for x in extra)
-    ]
-    wanted = set(personal) - set(old)
-    for f in extra:
-        dest = root / "on/.agents/skills" / (f.parents[3].name + "-" + f.parent.name)
-        if not dest.exists():
-            shutil.copytree(
-                f.parent, dest, ignore=shutil.ignore_patterns("starter-plugin")
-            )
-        wanted.add(dest / "SKILL.md")
-    flags = {
-        arm: bench.override([*paths, *extra])
-        + ["-c", "skills.max_context_tokens=10000"]
-        for arm, paths in (("on", old), ("off", sorted(personal)))
-    }
+        raise ValueError("Codex plugin inventory changed between groups")
     save(root / "flags.json", flags)
     save(
         root / "catalog.json",

@@ -80,8 +80,14 @@
 | `web_report.py` | 以随机临时路径提供页面，校验请求来源与操作票据。读取 `state`，通过 `start`、`stop` 控制任务，只提供指定成品下载。空闲且没有任务时约 15 分钟后退出。 |
 | 根目录 `run30.py` | 串联校验、探针、准备、作答、判分、导出。网页和命令行默认最多 5 路并发作答，命令行可用 `--workers` 指定 1–6 路，每题开关各答一次，相邻题交换先后。进度依赖标准输出中的 `SHU` 阶段和作答计数，改输出要同步改 `web_report.Run.watch`。 |
 | `native.py`、`antigravity.py`、`advanced.py`、`bench.py`、`skill_evidence.py` | 分别处理 Claude/Gemini、Antigravity、Codex 的命令、权限、用量和证据。只调整本次实验的配置。Codex 核对会话路径与哈希。Antigravity 探针还需实际执行 `python solve.py` 并验证输出，其清单来自探针自报，无法独立证明每题全部可见。排查 1.5.x 时，可按会话 ID 只读核对本机数据库中 `gen_metadata` 的 `<skills>` 清单和 `steps` 的工具调用。权限规则中的路径不计作读取。 |
-| `pilot30.py`、`grade30.py`、`official.py`、`calc_sheets.py` | 按题复制相同初始输入，将 /app 与 /root 映射至工作目录。交付物复制后再跑上游 pytest。两道表格题用 IronCalc 重算。销售透视题的 Quarter 列读取工作簿保存的公式结果，公式缺缓存或结果不在 Q1–Q4 时判该项失败。uv 按 `env.txt` 和 `calculation.txt` 分别创建 Python 3.12.14 环境。 |
+| `pilot30.py`、`grade30.py`、`official.py`、`calc_sheets.py` | 按题复制相同初始输入，将 /app 与 /root 映射至工作目录。交付物复制后再跑上游 pytest。每题在独立 checks 目录中生成 pytest.ini 并指定该目录为收集根目录，避免 Windows 下使用 `-c NUL` 时遍历盘符根目录。两道表格题用 IronCalc 重算。销售透视题的 Quarter 列读取工作簿保存的公式结果，公式缺缓存或结果不在 Q1–Q4 时判该项失败。uv 按 `env.txt` 和 `calculation.txt` 分别创建 Python 3.12.14 环境。 |
 | `report30.py`、`share.py`、根目录 `compare.py` | 配对测试状态，汇总成绩、成本和读取证据，用 `just-fries.png` 生成分享图。比较回传包时校验卷型、题序、判分器等，输出 `comparison.csv`。 |
+
+### Codex 插件与清单校验
+
+跑分前用当前 Codex CLI 的 `app-server` 调用 `plugin/list`（可能联网），再强制刷新 `skills/list`，连续两次路径、名称和启用状态一致后才使用。此步骤不创建模型会话。单独使用 `debug prompt-input` 可能漏掉远程插件。开启组按启用状态和 `agents/openai.yaml` 的 `allow_implicit_invocation: false` 排除仅能显式调用的条目，记录预期可见路径和 SHA-256。
+
+关闭组按 CLI 返回的完整名称，用进程级 `skills.config` 禁用全部条目，保留插件工具。两组发现的全量路径和名称必须一致，关闭组启用数必须为零。清单不稳定、加载报错或 CLI 不支持该配置时停止，先检查客户端版本和插件同步。双探针和每次正式作答仍独立核对实际会话清单，遇到上下文截断、路径或哈希不符时中断。离线回归测试见 `test_codex.py`。
 
 ### 证据与评分
 
