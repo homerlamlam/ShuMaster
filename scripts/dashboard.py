@@ -73,6 +73,8 @@ def build(folder, audit):
         ).replace(
             "__PAPERS__", json.dumps(papers.SPECIAL).replace("<", "\\u003c")
         ).replace(
+            "__FAMILIES__", json.dumps(list(model_catalog.FAMILIES))
+        ).replace(
             "__MODELS__", json.dumps(model_catalog.presets()).replace("<", "\\u003c")
         )
         + "</script></html>",

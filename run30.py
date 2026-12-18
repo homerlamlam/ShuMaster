@@ -10,7 +10,7 @@ import advanced as a
 import official as o
 import antigravity
 import skill_choice
-import native, pilot30, grade30, report30, papers
+import native, pilot30, grade30, report30, papers, model_catalog
 from native import require
 
 
@@ -81,6 +81,9 @@ def probes(root, runner, config, resume):
         ev["on"]["count"] > 0,
         "No enabled skills detected. Check the selected CLI profile before spending quota.",
     )
+    if (config.get("provider") == "claude"
+            and config.get("requested_model") not in (None, "default", "sonnet", "opus", "haiku")):
+        require(config["requested_model"] == ev["on"]["model"], "Unexpected Claude model")
     config["model"] = ev["on"]["model"]
     if resume:
         require(
@@ -281,10 +284,8 @@ def main():
     args = parse_args()
     require(re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]{0,39}", args.id), "Invalid id")
     require(
-        all(
-            re.fullmatch("[A-Za-z0-9][A-Za-z0-9_.-]{0,119}", v)
-            for v in (args.model, args.effort)
-        ),
+        model_catalog.MODEL_ID.fullmatch(args.model)
+        and model_catalog.TOKEN.fullmatch(args.effort),
         "Invalid model/effort",
     )
     verify_files()
@@ -328,7 +329,7 @@ def main():
             args.model = input("Model ID: ").strip()
         require(
             args.model != "default"
-            and re.fullmatch("[A-Za-z0-9][A-Za-z0-9_.-]{0,119}", args.model),
+            and model_catalog.MODEL_ID.fullmatch(args.model),
             "Use --model with an ID from agy models to keep both arms fixed",
         )
 
@@ -376,6 +377,9 @@ def main():
     if args.mode == "check":
         print("Files and programs OK. Run probe to check login and skills.")
         return
+    if args.mode in ("run", "resume"):
+        import run_history
+        run_history.register(BASE)
     resume = args.mode == "resume"
     config = dict(
         provider=agent,

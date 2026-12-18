@@ -21,20 +21,14 @@ let catalog=__MODELS__,available=[],synced={},failed=[],syncing=false
 const familyBox=$('family'),modelBox=$('model'),levelBox=$('effort'),clientBox=$('client')
 const levels={default:'客户端默认',none:'关闭',minimal:'最低',low:'低',medium:'中',high:'高',xhigh:'极高',max:'最高',ultra:'超高',persistent:'持续'}
 function lock(active){
- for(const e of buttons)e.disabled=active||syncing||!modelBox.value
+ for(const e of buttons)e.disabled=active||syncing||!selected().entry
  topic.disabled=skillBox.disabled=!!snapshot?.busy||posting
- for(const e of [familyBox,clientBox,modelBox,levelBox])e.disabled=live&&(active||syncing)
+ for(const e of [familyBox,clientBox,modelBox,levelBox])e.disabled=(live&&(active||syncing))||(e!==familyBox&&!routes().length)
  $('syncModels').disabled=!live||!snapshot||snapshot.busy||posting||syncing
 }
 // A model can have multiple routes. Keep the exact CLI arguments on each one.
 const families=new Map()
-function series(key,label){
- const name=(key+' '+label).toLowerCase()
- if(/\bgpt|\bo[1-9]\b/.test(name))return 'GPT'
- if(name.includes('gemini'))return 'Gemini'
- if(name.includes('claude'))return 'Claude'
- return '其他'
-}
+const familyOrder=__FAMILIES__
 function normalize(value){
  return value.toLowerCase().replace(/[ _.-]+/g,'-')
 }
@@ -48,20 +42,25 @@ function setup(list){
  for(const agent of agents){
   for(const [key,entry] of Object.entries(catalog[agent])){
    if(key==='default')continue
-   const family=series(key,entry.label)
+   const family=entry.family||'其他'
    if(!families.has(family))families.set(family,new Map())
    const models=families.get(family)
-   const id=key.toLowerCase(),label=normalize(entry.label)
-   const model=models.get(id)||[...models.values()].find(m=>normalize(m.label)===label)
+   const id=key,label=normalize(entry.label)
+   const model=models.get(id)||[...models.values()].find(m=>normalize(m.label)===label&&!id.includes('/')&&!m.id.includes('/')&&!m.routes.some(r=>r.agent===agent))
    const route={agent,entry}
    if(model)model.routes.push(route)
-   else models.set(id,{label:entry.label,routes:[route]})
+   else models.set(id,{id,label:entry.label,routes:[route]})
   }
  }
- for(const name of ['GPT','Gemini','Claude','其他']){
+ for(const name of [...familyOrder,'其他']){
   if(families.has(name))add(familyBox,'option',name).value=name
  }
- if(families.has(previous))familyBox.value=previous
+ const pending=add(familyBox,'optgroup')
+ pending.label='待接入 · 当前客户端未提供'
+ for(const name of familyOrder){
+  if(!families.has(name))add(pending,'option',name+' · 待接入').value=name
+ }
+ if(families.has(previous)||familyOrder.includes(previous))familyBox.value=previous
  showModels(previous===familyBox.value)
 }
 function showModels(keep=false){
@@ -69,7 +68,10 @@ function showModels(keep=false){
  modelBox.replaceChildren()
  const models=families.get(familyBox.value)
  if(models){
-  for(const [id,m] of models)add(modelBox,'option',m.label).value=id
+  for(const [id,m] of models){
+   const label=id.includes('/')&&id!==m.label?m.label+' · '+id:m.label
+   add(modelBox,'option',label).value=id
+  }
   if(keep&&models.has(old))modelBox.value=old
  }
  showClients(keep&&modelBox.value===old)
@@ -106,8 +108,16 @@ function showLevels(previous){
 }
 function showSource(){
  const {agent}=selected()
- if(!agent){$('modelStatus').textContent='未检测到可用模型，安装客户端后可重新同步。';return}
- const source=synced[agent]?'上次同步 '+new Date(synced[agent]*1000).toLocaleTimeString():'预置清单，实际可用性取决于账号'
+ if(!agent){
+  modelBox.replaceChildren(new Option('等待客户端提供模型',''))
+  levelBox.replaceChildren(new Option('暂无可选强度',''))
+  clientBox.options[0].textContent='暂无匹配客户端'
+  $('modelStatus').textContent=familyBox.value+' 尚未接入。请在本机客户端配置该系列，再点「同步模型」。支持 Codex、Antigravity 模型清单和 Claude Code 兼容配置。'
+  lock(!snapshot||snapshot.busy||posting||!available.length)
+  return
+ }
+ lock(!snapshot||snapshot.busy||posting||!available.length)
+ const source=agent==='claude'&&!['opus','sonnet','haiku'].includes(modelBox.value)?'Claude Code 本机配置 · 实际可用性由双探针核验':synced[agent]?'上次同步 '+new Date(synced[agent]*1000).toLocaleTimeString():'预置清单，实际可用性取决于账号'
  $('modelStatus').textContent=source+(failed.length?' · 部分清单同步失败，沿用原清单':'')
  clientBox.options[0].textContent=clientBox.value?'自动匹配':'自动匹配 · '+clients[agent]
 }
@@ -182,10 +192,63 @@ async function api(path,body){
  if(!res.ok)throw Error(value.error||'请重新打开本机报告。')
  return value
 }
+let pastItems=[],pastSkipped=0
+function displayHistory(){
+ const term=$('pastQuery').value.trim().toLowerCase(),status=$('pastState').value
+ const rows=pastItems.filter(r=>(!status||r.status===status)&&
+  [r.job,r.source,r.date,r.title,r.skill,r.agent,r.model,r.effort].join(' ').toLowerCase().includes(term))
+ $('pastCount').textContent='显示 '+rows.length+' / '+pastItems.length+' 条记录 · '+new Set(pastItems.map(r=>r.source)).size+' 个项目目录'+(pastSkipped?' · 未能读取 '+pastSkipped+' 项':'')
+ const list=$('pastRows')
+ list.replaceChildren()
+ if(!rows.length)add(list,'p',pastItems.length?'没有匹配的记录。':'未找到本机跑分记录。')
+ for(const r of rows){
+  const article=add(list,'article'),info=add(article,'div'),scores=add(article,'div','','scores')
+  add(info,'b',r.title+(r.count?' · '+r.count+' 题':'')+'　'+r.status+(r.different?' · 判分版本不同':''))
+  add(info,'div',[clients[r.agent]||r.agent,r.model,r.effort,r.skill?'指定 '+r.skill:''].filter(Boolean).join(' · '))
+  add(info,'small',r.date+' · '+r.job)
+  add(info,'small',r.source)
+  if(Number.isFinite(r.on)&&Number.isFinite(r.off)){
+   const d=r.on-r.off
+   add(scores,'strong','关闭 '+r.off.toFixed(2)+' → 开启 '+r.on.toFixed(2)+'　'+(d>0?'+':'')+d.toFixed(2))
+   add(scores,'small','开启组有读取或注入记录 '+r.evidence+'/'+r.count+' · '+r.tokens.toLocaleString()+' Token')
+  }
+  for(const [file,label] of [['index.html','查看报告'],['pairs.csv','逐题 CSV'],['return.zip','回传包']]){
+   if(!r.files.includes(file))continue
+   const a=add(scores,'a',label)
+   a.href='./'+r.id+'/'+file;a.target='_blank';a.rel='noopener'
+   if(file!=='index.html')a.download=r.job+'-'+file
+  }
+ }
+}
+async function loadHistory(){
+ if(!snapshot||$('pastRefresh').disabled)return
+ $('pastRefresh').disabled=true
+ $('pastCount').textContent='正在读取本机历史…'
+ try{
+  const result=await api('history',{ticket:snapshot.ticket})
+  pastItems=result.items;pastSkipped=result.skipped;displayHistory()
+ }catch(e){$('pastCount').textContent='读取失败，请刷新本机页面。'}
+ finally{$('pastRefresh').disabled=false}
+}
+function toggleHistory(){
+ const show=$('past').hidden
+ $('past').hidden=!show
+ $('pastToggle').setAttribute('aria-expanded',String(show))
+ if(show){loadHistory();$('past').scrollIntoView({block:'start'})}
+}
+$('pastToggle').disabled=true
+$('pastToggle').onclick=toggleHistory
+$('pastRefresh').onclick=loadHistory
+$('pastQuery').oninput=displayHistory
+$('pastState').onchange=displayHistory
 function render(s){
  if(s.busy){skillBox.value=s.skill||''}
  if(s.busy&&s.form!==snapshot?.form){topic.value=videoTier(s.form)?'video':s.form in papers?s.form:'all';showTopic()}
+ const first=!snapshot,finished=snapshot?.busy&&!s.busy
  snapshot=s
+ $('pastToggle').disabled=false
+ if(first&&location.hash==='#history'&&$('past').hidden)toggleHistory()
+ if(finished&&!$('past').hidden)loadHistory()
  if(!clientBox.options.length){setup(s.clients);syncModels()}
  lock(s.busy||!available.length||posting)
  if(s.phase==='idle')return

@@ -1,2 +1,2 @@
-# Bound to field_video.py and task inputs: 67f6914e33692dc72c226850b785af52769ff3080b86147b280385cd7c0f670e
+# Bound to field_video.py and task inputs: 70646a5730713a93ddce7b64e0a338e219bfc3ae35db90702f0d68ca54f4f291
 TASK = "field-rough"

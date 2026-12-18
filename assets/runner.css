@@ -72,3 +72,16 @@ dialog button {min-width:96px}
 .taskPreview summary {color:var(--accent);cursor:pointer}
 .taskPreview ol {padding-left:24px;line-height:1.8;max-height:260px;overflow:auto}
 .taskPreview li::marker {color:var(--accent)}
+#past {margin:14px 0 22px;padding:18px}
+#past[hidden]{display:none}
+#pastQuery{flex:1;min-width:180px}
+#pastRows{max-height:58vh;overflow:auto;overscroll-behavior:contain}
+#pastRows article{padding:15px 4px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;border-top:1px solid var(--line)}
+#pastRows article>div{min-width:0;overflow-wrap:anywhere}
+#pastRows small,#pastCount,#past>small{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+#pastRows small{margin-top:4px}
+#pastRows .scores{text-align:right;font-variant-numeric:tabular-nums}
+#pastRows a{display:inline-block;margin:6px 0 0 16px}
+#pastRows .scores strong{color:var(--accent)}
+#past>small{border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:700px){#pastRows article{grid-template-columns:1fr}#pastRows .scores{text-align:left}#pastRows a{margin:6px 16px 0 0}#past{padding:12px}#races>.between{flex-wrap:wrap}}

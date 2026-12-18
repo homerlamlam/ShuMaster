@@ -79,6 +79,13 @@ def corr(a, b):
     )
 
 
+def preserved_audio(reference, output):
+    # Cosine similarity alone gives a nearly silent copy full marks.
+    aligned = align_audio(reference, output)
+    gain = np.linalg.norm(aligned) / max(1e-9, np.linalg.norm(reference))
+    return corr(reference, aligned) * min(1, gain / 0.7, 1.4 / max(gain, 1e-9))
+
+
 def peak(track, clip):
     # Find a source utterance even when preceding pauses have been removed.
     if len(track) < len(clip):
@@ -99,10 +106,18 @@ def rough(sound, video):
     matches, pictures, waste = [], [], 0
     length = 0
     for j, (a, b, _) in enumerate(REF["takes"]):
-        hit, t = peak(sound, raw[round(a * RATE) : round(b * RATE)])
+        clip = raw[round(a * RATE) : round(b * RATE)]
+        hit, t = peak(sound, clip)
         if j not in keep:
             waste += hit * (b - a)
             continue
+        start = round(t * RATE)
+        segment = sound[start:start + len(clip)]
+        if hit and len(segment) == len(clip):
+            hit *= preserved_audio(clip, segment)
+            other = max(peak(sound[:start], clip)[0],
+                        peak(sound[start + len(clip):], clip)[0])
+            waste += unit((other - 0.7) / 0.3) * (b - a)
         length += b - a
         ix = np.arange(round((a + 0.15) * 5), round((b - 0.15) * 5))
         dest = ix + round((t - a) * 5)
@@ -116,6 +131,7 @@ def rough(sound, video):
     natural = np.mean(
         [unit(1 - max(0.10 - g, 0) / 0.20 - max(g - 0.55, 0) / 0.80) for g in gaps]
     )
+    sequence = np.mean([g >= -0.08 for g in gaps])
     duration = len(sound) / RATE
     clean = unit(1 - waste / length - max(0, duration - length - 4) / length)
     return {
@@ -123,7 +139,8 @@ def rough(sound, video):
         "音画对应": np.mean(pictures),
         "废片清除": clean,
         "衔接节奏": natural,
-    }, retained * (0.15 + 0.25 * np.mean(pictures) + 0.40 * clean + 0.20 * natural) * (
+        "原句顺序": sequence,
+    }, sequence * retained * (0.15 + 0.25 * np.mean(pictures) + 0.40 * clean + 0.20 * natural) * (
         0.4 + 0.6 * clean
     )
 
@@ -152,13 +169,15 @@ def story(sound, video):
         - abs(len(video) - count) / count
         - max(0, np.count_nonzero(np.diff(chosen)) - 6) / 12
     )
-    voice = corr(narration, align_audio(narration, sound))
+    ending = np.mean(sim[-3:, order[-1]])
+    voice = preserved_audio(narration, sound)
     return {
         "步骤覆盖": coverage,
         "声画时序": aligned,
         "旁白保留": voice,
         "镜头连贯": flow,
-    }, (0.5 * aligned + 0.25 * coverage + 0.15 * voice + 0.10 * flow) * np.sqrt(
+        "品牌收尾": ending,
+    }, (0.45 * aligned + 0.20 * coverage + 0.15 * voice + 0.10 * flow + 0.10 * ending) * np.sqrt(
         voice * coverage
     )
 
@@ -182,20 +201,25 @@ def subtitles(text):
             cues.append((a, b, content))
     if not cues:
         return 0, 0, 0
-    expected = [(a, b, c) for a, b, line in REF["lines"] for c in clean(line)]
-    actual = [(a, b, c) for a, b, lines in cues for c in "".join(lines)]
+    # Compare positions within speech, not exact cue boundaries. A long
+    # sentence may legitimately be split into several readable subtitles.
+    def positions(lines):
+        return [(a + (i + 0.5) * (b - a) / len(text), c)
+                for a, b, text in lines for i, c in enumerate(text)]
+
+    expected = positions((a, b, clean(line)) for a, b, line in REF["lines"])
+    actual = positions((a, b, "".join(lines)) for a, b, lines in cues)
     match = SequenceMatcher(
         None,
-        "".join(x[2] for x in expected),
-        "".join(x[2] for x in actual),
+        "".join(x[1] for x in expected),
+        "".join(x[1] for x in actual),
         autojunk=False,
     )
     timing = 0
     for i, j, n in match.get_matching_blocks():
         for k in range(n):
-            a, b, _ = expected[i + k]
-            x, y, _ = actual[j + k]
-            timing += max(0, min(b, y) - max(a, x)) / max(b - a, y - x)
+            drift = abs(expected[i + k][0] - actual[j + k][0])
+            timing += unit(1 - max(0, drift - 0.12) / 1.2)
     readability = []
     end = 0
     for a, b, lines in cues:
@@ -226,9 +250,7 @@ def align_audio(reference, sound):
 def captions(sound, video, tracks):
     path = SRC / "guide.mp4"
     raw, film = audio(path), frames(path)
-    same = similarity(film, fit(video, len(film))).mean() * corr(
-        raw, align_audio(raw, sound)
-    )
+    same = similarity(film, fit(video, len(film))).mean() * preserved_audio(raw, sound)
     subs = [s for s in tracks if s["codec_type"] == "subtitle"]
     text = (
         decode(OUT, "-map", "0:s:0", "-f", "srt").decode("utf8", "replace")
@@ -238,10 +260,22 @@ def captions(sound, video, tracks):
     words, timing, readable = subtitles(text)
     return {
         "文案准确": words,
-        "逐字时间重叠": timing,
+        "字幕时序贴合": timing,
         "可读性": readable,
         "原片保留": same,
     }, (0.40 * words + 0.45 * timing + 0.15 * readable) * same * words
+
+
+def fade_quality(tail):
+    # Accept different gain curves. Check a quiet ending and penalize
+    # reversals, cuts and a missing music bed, not distance to one ramp.
+    start = max(tail)
+    if start <= 0.01:
+        return 0.0
+    steps = np.diff(tail) / start
+    return (unit(start / 0.08) * unit(1 - tail[-1] / start)
+            * unit(1 - np.maximum(steps, 0).sum())
+            * unit((1 + min(steps)) / 0.45))
 
 
 def mix(sound, video):
@@ -269,9 +303,7 @@ def mix(sound, video):
             space.append(min(1, max(0, gm) / 0.34, 0.86 / max(0.001, gm)))
         if i >= len(y) - RATE:
             tail.append(max(0, gm))
-    fade = unit(
-        1 - np.mean(abs(np.asarray(tail) - np.linspace(0.35, 0.04, len(tail)))) / 0.35
-    )
+    fade = fade_quality(tail)
     picture = similarity(film, fit(video, len(film))).mean()
     clean = np.mean(purity) * unit(1 - 100 * np.mean(abs(y) > 0.995))
     v, b, g = map(np.mean, (level, bed, space))
@@ -287,42 +319,73 @@ def mix(sound, video):
     ) * picture * np.sqrt(v * (0.25 + 0.75 * b))
 
 
+def digit_protection(source, output, expected_digits):
+    # The frozen fixture has dark, separated figures on a light panel.
+    # Locate strokes from the source only. Mask/background edges outside
+    # each glyph cannot be evidence of a surviving stroke.
+    ink = source < 130
+    edges = np.diff(np.r_[0, ink.any(axis=0), 0])
+    starts, ends = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)
+    if len(starts) != expected_digits or len(ends) != expected_digits:
+        raise ValueError("Unexpected digit layout in privacy reference")
+    # A small translation or one-frame slip must not hide an intact number.
+    # Search for the entire line's edge pattern, normalized by local energy.
+    # Require strong geometric agreement so dots and mask borders do not match.
+    from scipy.ndimage import sobel
+
+    rows = np.flatnonzero(ink.any(axis=1))
+    box = np.s_[rows[0]:rows[-1]+1, starts[0]:ends[-1]]
+    ref = sobel(source.astype(float), axis=1)[box]
+    nearby = sobel(np.pad(output.astype(float), 8, mode="edge"), axis=1)
+    match = fftconvolve(nearby, ref[::-1, ::-1], mode="valid")
+    energy = fftconvolve(nearby ** 2, np.ones_like(ref), mode="valid")
+    power = (ref ** 2).sum()
+    similarity = abs(match) / np.sqrt(power * np.maximum(energy, 0.0025 * power))
+    worst = max(0, float(similarity.max()) - 0.55)
+    for left, right in zip(starts, ends):
+        rows = np.flatnonzero(ink[:, left:right].any(axis=1))
+        box = np.s_[rows[0]:rows[-1] + 1, left:right]
+        a, b = source[box].astype(float), output[box].astype(float)
+        # Compare directional stroke edges, including reversed contrast.
+        # A single exposed digit counts even when all others are hidden.
+        def edges_of(image):
+            return np.concatenate((np.diff(image, axis=1).ravel(),
+                                   np.diff(image, axis=0).ravel()))
+
+        grad = edges_of(a)
+        strong = np.abs(grad) >= 60
+        # Median signed contrast rejects isolated edges of replacement dots
+        # and mosaic tiles. Faint but coherent strokes still count.
+        ratio = edges_of(b)[strong] / grad[strong]
+        worst = max(worst, abs(float(np.median(ratio))))
+    return unit(1 - max(0, worst - 0.01) / 0.16)
+
+
 def privacy(sound):
     path = SRC / "demo.mp4"
     raw = audio(path)
-    voice = corr(raw, align_audio(raw, sound))
+    voice = preserved_audio(raw, sound)
 
     # Evaluate all frames at native resolution, in grayscale.
     def gray(p):
-        data = decode(p, "-vf", "fps=20,scale=640:360,format=gray", "-f", "rawvideo")
+        data = decode(p, "-vf", "scale=640:360,format=gray", "-fps_mode", "passthrough", "-f", "rawvideo")
         return np.frombuffer(data, np.uint8).reshape(-1, 360, 640)
 
     src = gray(path)
     out = gray(OUT)
+    if len(src) != len(REF["boxes"]):
+        raise ValueError("Privacy frame annotations out of sync")
+    if len(out) != len(src):
+        return {"帧数一致": 0, "最弱帧": 0}, 0
     protection = [[], []]
     preservation = []
     for i, rects in enumerate(REF["boxes"]):
-        if i >= len(out):
-            for j in range(len(rects)):
-                protection[j].append(0)
-            preservation.append(0)
-            continue
         x = src[i].astype(np.float32)
         y = out[i].astype(np.float32)
         diff = abs(x - y)
         for j, (left, top, w, h) in enumerate(rects):
             box = np.s_[top : top + h, left : left + w]
-            # Inspect the worst residual text patch, including inverse contrast.
-            exposure = []
-            for offset in range(0, w - 20, 12):
-                a = x[box][:, offset : offset + 24]
-                b = y[box][:, offset : offset + 24]
-                if a.std() < 20:
-                    continue
-                exposure.append(
-                    abs(((a - a.mean()) * (b - b.mean())).mean()) / max(1, a.var())
-                )
-            protection[j].append(unit(1 - max(exposure) / 0.60))
+            protection[j].append(digit_protection(x[box], y[box], (11, 6)[j]))
             diff[max(0, top - 5) : top + h + 5, max(0, left - 5) : left + w + 5] = 0
         preservation.append(unit(1 - np.mean(unit((diff - 4) / 30)) * 6))
     phone, code = [np.mean(x) if x else 0 for x in protection]
@@ -374,6 +437,8 @@ def measure():
         and a["codec_name"] == "aac"
         and (v["width"], v["height"]) == (640, 360)
         and rate == 20
+        and v.get("sample_aspect_ratio", "1:1") in ("1:1", "N/A")
+        and not any(s.get("rotation") for s in v.get("side_data_list", []))
         and "mp4" in info["format"]["format_name"].split(",")
     ):
         return {}, 0

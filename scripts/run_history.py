@@ -1,0 +1,147 @@
+"""Discover local ShuMaster runs. No paths supplied by the HTTP client."""
+import hashlib
+import json
+import os
+import re
+from datetime import datetime
+from pathlib import Path
+
+
+def registry():
+    return Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local/share") / "ShuMaster/projects"
+
+
+def key(path):
+    return hashlib.sha256(os.path.normcase(str(path)).encode()).hexdigest()[:24]
+
+
+def register(base):
+    # One marker per installation avoids races between simultaneous clients.
+    try:
+        folder = registry()
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / (key(base) + ".txt")).write_text(str(base), encoding="utf8")
+    except OSError:
+        pass  # Discovery must never be a prerequisite for scoring.
+
+
+def projects(base):
+    home = Path.home()
+    candidates = {base}
+    for value in os.environ.get("SHUMASTER_PROJECTS", "").split(os.pathsep):
+        if value and Path(value).is_absolute() and not value.startswith(("/", chr(92) * 2)):
+            candidates.add(Path(value))
+    for folder in (base.parent, home / "Documents", home / "Desktop",
+                   home / "Downloads", home / "Documents/ChatGPT",
+                   home / ".codex/worktrees"):
+        for pattern in ("ShuMaster*", "*/ShuMaster*"):
+            try:
+                candidates.update(folder.glob(pattern))
+            except OSError:
+                continue
+    for marker in registry().glob("*.txt"):
+        try:
+            if marker.is_symlink() or marker.stat().st_size > 4096:
+                continue
+            path = Path(marker.read_text("utf8"))
+            if path.is_absolute() and not str(path).startswith(("//", "\\\\")) and key(path) == marker.stem:
+                candidates.add(path)
+        except (OSError, ValueError):
+            continue
+    for p in sorted(candidates):
+        try:
+            if (p.resolve() == p and (p / "run30.py").is_file()
+                    and (p / "scripts/report30.py").is_file() and (p / "runs").is_dir()
+                    and (p / "runs").resolve() == p / "runs"):
+                yield p
+        except (OSError, RuntimeError):
+            continue
+
+
+def safe(path):
+    return path.is_file() and path.resolve() == path and path.stat().st_nlink == 1
+
+
+def data(path):
+    try:
+        if safe(path) and path.stat().st_size <= 16_000_000:
+            value = json.loads(path.read_bytes())
+            if isinstance(value, dict):
+                return value
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return {}
+
+
+def entry(root, active, names, current):
+    job = root.name
+    cfg = data(root / "config.json")
+    out = root / "report"
+    result = data(out / "results.json")
+    rows = result.get("rows") or []
+    summary = result.get("summary", {})
+    paper = result.get("selection") or data(root / "frozen.json")
+    first = rows[0]["on"] if rows else {}
+    stamp = re.match(r"web-(\d{8}-\d{6})-", job)
+    when = (datetime.strptime(stamp[1], "%Y%m%d-%H%M%S") if stamp else
+            datetime.fromtimestamp(root.stat().st_mtime))
+    files = {}
+    for name in names:
+        f = root / (job + "-return.zip") if name == "return.zip" else out / name
+        if safe(f):
+            files[name] = f
+    status = "未完成"
+    if root == active:
+        status = "运行中"
+    elif rows and "index.html" in files:
+        status = "复判" if job.endswith("-regraded") else "已完成"
+    elif (root.parent / (".stop-" + job)).exists():
+        status = "已停止"
+    elif (out / "results.json").exists():
+        status = "报告不完整"
+    identifier = "history-" + key(root)
+    item = dict(id=identifier, job=job, date=when.strftime("%Y-%m-%d %H:%M:%S"),
+                source=str(root.parent.parent), status=status,
+                title=paper.get("title") or {"screen": "极速体检", "quick": "快速跑分", "pro": "专业测评"}.get(cfg.get("profile")) or cfg.get("profile") or "未记录卷型",
+                agent=result.get("agent") or cfg.get("provider", ""),
+                model=first.get("model") or cfg.get("model") or cfg.get("requested_model", ""),
+                effort=first.get("effort") or cfg.get("effort", ""),
+                skill=cfg.get("skill") or result.get("skill") or "",
+                count=len(rows) or len(paper.get("chosen", [])),
+                evidence=sum(bool(r["on"].get("reads") or r["on"].get("injected")) for r in rows),
+                files=list(files))
+    item["different"] = any(
+        r.get("task") in current and r["on"].get("verifier") != current[r["task"]]
+        for r in rows
+    )
+    for arm in ("off", "on"):
+        item[arm] = summary.get(arm, {}).get("continuous")
+    item["tokens"] = sum(summary.get(a, {}).get("total") or 0 for a in ("off", "on"))
+    return item, files
+
+
+def scan(bases, active, names):
+    items, routes, skipped = [], {}, 0
+    current = {f.parent.parent.name: hashlib.sha256(f.read_bytes()).hexdigest()
+               for f in (Path(__file__).resolve().parents[1] / "source").glob("*/verifier/test_outputs.py")}
+    for base in bases:
+        try:
+            roots = list((base / "runs").iterdir())
+        except OSError:
+            skipped += 1
+            continue
+        for root in roots:
+            try:
+                if (not root.is_dir() or root.resolve() != root
+                        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", root.name)):
+                    continue
+                if not (root.name.startswith("web-") or (root / "config.json").is_file()
+                        or (root / "report/results.json").is_file()):
+                    continue
+                item, files = entry(root, active, names, current)
+                routes[item["id"]] = files
+                items.append(item)
+            except (OSError, ValueError, RuntimeError, KeyError, AttributeError, IndexError, TypeError):
+                skipped += 1
+    items.sort(key=lambda row: (row["date"], row["status"] == "复判"), reverse=True)
+    return dict(items=items, skipped=skipped), routes

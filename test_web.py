@@ -130,6 +130,32 @@ class LocalTests(unittest.TestCase):
         for path in ("result.html", "q1-on-0.html", "../index.html", "q1.html/.."):
             self.assertEqual(self.call(url + path)[0], 404)
 
+    def test_cross_project_history(self):
+        bases = [self.base / name for name in ("ShuMaster", "ShuMaster-copy")]
+        for base in bases:
+            root = base / "runs/web-20261218-142616-4464af"
+            report = root / "report"
+            report.mkdir(parents=True)
+            (report / "index.html").write_bytes(b"report")
+            (report / "results.json").write_text(json.dumps(dict(
+                rows=[{"on": {"injected": "example"}}], selection={"title": "Video"},
+                summary={"on": {"continuous": 95}, "off": {"continuous": 80}})))
+            (root / "config.json").write_text('{"inventory":"private"}')
+        (bases[0] / "runs/web-20261218-152616-4464ab").mkdir()
+        with patch("run_history.projects", return_value=bases):
+            self.assertEqual(self.call("history", {})[0], 400)
+            status, body = self.call("history", {"ticket": self.r.ticket})
+            self.assertEqual(status, 200)
+            self.assertNotIn(b"private", body)
+            items = json.loads(body)["items"]
+            self.assertEqual(len(items), 3)
+            self.assertEqual(items[0]["status"], "未完成")
+            self.assertNotEqual(items[1]["id"], items[2]["id"])
+            self.assertEqual(items[1]["evidence"], 1)
+            for row in items[1:]:
+                self.assertEqual(self.call(row["id"] + "/index.html"), (200, b"report"))
+                self.assertEqual(self.call(row["id"] + "/config.json")[0], 404)
+
     def test_rejections(self):
         self.assertEqual(self.call()[1], b"page")
         self.assertEqual(self.call("state", headers={"Host": "other.invalid"})[0], 404)
@@ -183,7 +209,47 @@ class LocalTests(unittest.TestCase):
         self.assertIn('<select id="skill"', advanced)
         self.assertNotIn("__SKILLS__",page)
         self.assertNotIn("__MODELS__", page)
+        self.assertNotIn("__FAMILIES__", page)
         self.assertNotIn("__PAPERS__", page)
+
+    def test_model_families(self):
+        examples = {
+            "deepseek-ai/DeepSeek-V4-Pro": "DeepSeek", "MiniMax-M3": "MiniMax",
+            "zai-org/GLM-5.1": "GLM", "Qwen3-Coder-Plus": "Qwen",
+            "moonshotai/kimi-k2.5": "Kimi", "doubao-seed-code": "豆包",
+            "hy3-preview": "混元", "ernie-5": "文心", "xiaomi/mimo-v2-pro": "MiMo",
+            "step-3.5-flash": "阶跃星辰", "baichuan2": "百川", "grok-4": "Grok",
+            "meta-llama/llama-4": "Llama", "unknown": "其他",
+        }
+        for key, name in examples.items():
+            self.assertEqual(model_catalog.family(key, ""), name)
+        self.assertEqual(model_catalog.family("x", "智谱清言"), "GLM")
+        for bad in ("../glm", "x/../glm", "/glm", "x//glm", "a/b/c", "-m", "a b"):
+            self.assertIsNone(model_catalog.MODEL_ID.fullmatch(bad))
+        result = model_catalog.parse("agy", "zai/glm-5-high\tGLM 5 (High)")
+        self.assertEqual(result["zai/glm-5"]["options"]["high"], ["zai/glm-5-high", "default"])
+        self.assertEqual(result["zai/glm-5"]["family"], "GLM")
+
+    def test_configured_provider(self):
+        import os
+        path = self.base / "settings.json"
+        path.write_text(json.dumps({"env": {
+            "ANTHROPIC_BASE_URL": "https://example.invalid",
+            "ANTHROPIC_AUTH_TOKEN": "private-credential",
+            "ANTHROPIC_MODEL": "MiniMax-M3",
+            "ANTHROPIC_DEFAULT_SONNET_MODEL": "deepseek-v4-pro",
+        }}))
+        with patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.base)}, clear=True):
+            models = model_catalog.claude_models()
+            self.assertEqual(set(models), {"MiniMax-M3", "deepseek-v4-pro", "default"})
+            self.assertNotIn("private-credential", json.dumps(models))
+            self.assertNotIn("example.invalid", json.dumps(models))
+            with patch("web_report.detect", return_value=["claude"]):
+                self.r.refresh({"ticket": self.r.ticket})
+                self.assertEqual(self.r.catalog["claude"], models)
+                path.write_text("{}")
+                self.r.refresh({"ticket": self.r.ticket})
+                self.assertNotIn("MiniMax-M3", self.r.catalog["claude"])
 
     def test_catalog(self):
         raw = json.dumps({"models": [

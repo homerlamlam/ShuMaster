@@ -1,2 +1,2 @@
-# Bound to field_video.py and task inputs: d138147bfe70b76207d493537679d8c0d8ffe4acfb9da044984f1c220d760539
+# Bound to field_video.py and task inputs: 780eb0cab6a942bd2a6b8df1c90352dcd98819e47ea596222b393caf1d51b543
 TASK = "field-captions"

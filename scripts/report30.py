@@ -142,15 +142,22 @@ def collect(root, arm, k):
     return data
 
 
+def skill_records(item):
+    import ast
+    values = item.get("injected") or []
+    if isinstance(values, str):
+        values = ast.literal_eval(values)
+    return sorted({name.strip() for name in [*item["reads"].split(","), *values] if name.strip()})
+
+
 def assignment(row, skill):
     for arm in ARMS:
         item = row[arm]
         status = "关闭" if arm == "off" else "自主选择"
         if arm == "on" and skill:
-            import ast
-            seen = set(item["reads"].split(",")) | set(ast.literal_eval(item["injected"] or "[]"))
+            seen = skill_records(item)
             status = "有读取或激活记录" if skill in seen else "未检测到指定项读取"
-        item.update(assigned=skill, assignment_status=status)
+        item.update(assigned=skill, assignment_status=status, skill_records=", ".join(skill_records(item)))
 
 
 def normalize(row):
@@ -292,6 +299,11 @@ def render(out, rows, m, config, links=None):
         explain += f" 开启组整卷指定 {escape(skill)}。读取证据不计分，也不能证明实际应用。"
     else:
         explain += " 开启组由模型自主选择 Skill。"
+    recorded = sum(bool(skill_records(row["on"])) for row in rows)
+    explain += (f" 开启组 {recorded}/{len(rows)} 题有读取或注入记录。"
+                "无记录的题仍参与配对，分差不能归因于某个 Skill。")
+    if config.get("regraded"):
+        explain = "离线复判 · 沿用原作答、用量和耗时，未重新调用模型。" + explain
     network = ""
     if "continuous_offline" in m:
         clean = m["continuous_offline"]
@@ -416,7 +428,7 @@ a {{padding:8px 0}}
             continue
         html += f"<tr><td>{label}</td>{stat(key, fmt)}</tr>"
     html += f"""</table></section><p>两组交错运行，最多 {config["workers"]} 路并发。首次启动到最后交卷 {m["wall"] / 60:.1f} 分钟，到判分结束 {m["with_grading"] / 60:.1f} 分钟。Token 取自正式会话，未计准备与探针。缓存量不能直接换算为账单。{"推理强度按请求设置。DEFAULT 表示使用客户端默认值。缓存明细缺失时按零计。" if config["provider"] != "codex" else ""}</p>
-<p>每题等权。开启后总 Token 变化 {100 * (m["on"]["total"] / m["off"]["total"] - 1):+.1f}%{note}</p><h2>逐题测试通过数</h2><section><table><thead><tr><th>按分差绝对值排序</th><th>关闭</th><th>开启</th><th>连续分差</th><th>读取记录</th></tr></thead>"""
+<p>每题等权。开启后总 Token 变化 {100 * (m["on"]["total"] / m["off"]["total"] - 1):+.1f}%{note}</p><h2>逐题测试通过数</h2><section><table><thead><tr><th>按分差绝对值排序</th><th>关闭</th><th>开启</th><th>连续分差</th><th>读取或注入记录</th></tr></thead>"""
     if field or skill:
         html = html.replace("逐题测试通过数", "逐题交付分与 Skill 记录")
     for r in sorted(
@@ -430,7 +442,7 @@ a {{padding:8px 0}}
                 label = spec["labels"][spec["chosen"].index(r["task"])]
             detail = r["on"]
             evidence = escape(detail["assignment_status"])
-            reads = escape(detail["reads"] or "—")
+            reads = escape(", ".join(skill_records(detail)) or "无记录")
             if r["task"] == "field-privacy" and any(
                 r[a]["metrics"].get("最弱帧", 0) < 90 for a in ARMS
             ):
@@ -438,7 +450,7 @@ a {{padding:8px 0}}
             diff = delta(detail["continuous"] - r["off"]["continuous"])
             html += (f"<tr><td>{escape(label)}{link}</td><td>{r['off']['continuous']:.2f}</td>"
                      f"<td>{detail['continuous']:.2f}</td><td>{diff}</td>"
-                     f"<td>{evidence}<br>全部读取 {reads}</td></tr>")
+                     f"<td>{evidence}<br>读取或注入 {reads}</td></tr>")
             metrics = [r[a].get("metrics", {}) for a in ARMS]
             for name in dict.fromkeys(k for group in metrics for k in group):
                 values = "".join("<td>" + (f"{m[name]:.2f}" if name in m else "—") + "</td>" for m in metrics)
@@ -447,7 +459,7 @@ a {{padding:8px 0}}
         html += (
             f"<tr><td>{escape(r['task'])}{link}</td>"
             + "".join(f"<td>{r[a]['passed']} / {r[a]['tests']}</td>" for a in ARMS)
-            + f"<td>{delta(r['on']['continuous'] - r['off']['continuous'])}</td><td>{escape(r['on']['reads'] or '—')}</td></tr>"
+            + f"<td>{delta(r['on']['continuous'] - r['off']['continuous'])}</td><td>{escape(', '.join(skill_records(r['on'])) or '无记录')}</td></tr>"
         )
     html += f"""</table></section><h2>如何解读</h2>
 <p>综合卷来自冻结的 30 道 SkillsBench 题。开启组清单 {rows[0]["on"]["skill_count"]} 条，关闭组 0 条。Skill 名称来自文件读取或激活记录。关闭组禁用原生技能入口，无法证明所有文件都不可读。</p>

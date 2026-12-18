@@ -52,7 +52,7 @@ class FieldTests(unittest.TestCase):
                           + ",format=gray", "-fps_mode", "passthrough", "-f", "rawvideo")
         frames = np.frombuffer(raw, np.uint8).reshape(3, 360, 640)
         g["REF"]["boxes"] = [boxes[i] for i in ids]
-        g.update(audio=lambda path: None, align_audio=lambda *args: None, corr=lambda *args: 1)
+        g.update(audio=lambda path: None, preserved_audio=lambda *args: 1)
         masked = frames.copy()
         for frame, i in zip(masked, ids):
             x, y, w, h = boxes[i][0]
@@ -64,6 +64,30 @@ class FieldTests(unittest.TestCase):
             g["decode"] = lambda path, *args: raw if path != g["OUT"] else output.tobytes()
             return g["privacy"](None)
 
+        # Tight masks and non-rectangular replacements must not inherit
+        # the surrounding background contrast as residual text.
+        from scipy.ndimage import gaussian_filter
+        for x, y, w, h in boxes[ids[0]]:
+            a = frames[0, y:y+h, x:x+w].astype(float)
+            n = 11 if w == 156 else 6
+            def protection(b):
+                return g["digit_protection"](a, b, n)
+            iy, ix = np.where(a < 130)
+            for fill in (0, 51, 66, 245):
+                tight = a.copy()
+                tight[iy.min():iy.max()+1, ix.min():ix.max()+1] = fill
+                self.assertEqual(protection(tight), 1)
+            tiles = np.indices(a.shape)
+            mosaic = ((tiles[0] // 12 + tiles[1] // 12) % 2) * 120 + 80
+            self.assertGreater(protection(mosaic), .95)
+            self.assertGreater(protection(gaussian_filter(a, 7)), .9)
+            self.assertLess(protection(gaussian_filter(a, .6)), .1)
+            self.assertLess(protection(a * .15 + 80), .3)
+            self.assertEqual(protection(255 - a), 0)
+            for axis in (0, 1):
+                self.assertLess(protection(np.roll(a, 3, axis=axis)), .1)
+        self.assertEqual(grade(masked[:-1])[1], 0)
+        self.assertEqual(grade(np.zeros_like(masked))[1], 0)
         good, score = grade(masked)
         self.assertGreater(good["核销码遮挡"], 0.99)
         self.assertGreater(score, 0.98)
@@ -83,6 +107,27 @@ class FieldTests(unittest.TestCase):
         label_only[:, 225:258, 137:242] = frames[:, 225:258, 137:242]
         self.assertEqual(grade(label_only)[0]["核销码遮挡"], 0)
         self.assertEqual(grade(frames)[1], 0)
+
+    def test_flexible_edits_and_key_failures(self):
+        import numpy as np
+
+        src = papers.BASE / "source/field-captions/verifier"
+        g = {"__file__": str(src / "test_outputs.py")}
+        exec(field_bundle.verifier("field-captions", src), g)
+        g["REF"]["lines"] = [(0, 4, "甲乙丙丁戊己庚辛")]
+        whole = "1\n00:00:00,000 --> 00:00:04,000\n甲乙丙丁戊己庚辛"
+        split = ("1\n00:00:00,000 --> 00:00:02,000\n甲乙丙丁\n\n"
+                 "2\n00:00:02,000 --> 00:00:04,000\n戊己庚辛")
+        self.assertEqual(g["subtitles"](whole), g["subtitles"](split))
+        self.assertLess(g["subtitles"](whole.replace("00:00:", "00:01:"))[1], .1)
+        clip = np.random.default_rng(42).normal(size=8000)
+        self.assertGreater(g["preserved_audio"](clip, clip * .95), .99)
+        self.assertLess(g["preserved_audio"](clip, clip * .01), .02)
+        fade = g["fade_quality"]
+        self.assertGreater(fade([.6, .5, .35, .17, .01]), .95)
+        self.assertGreater(fade([.2, .1, .05, .02, 0]), .95)
+        self.assertEqual(fade([.3, .3, .3, 0, 0]), 0)
+        self.assertEqual(fade([0] * 5), 0)
 
     def test_default_prompts_are_unmodified(self):
         for arm in report30.ARMS:

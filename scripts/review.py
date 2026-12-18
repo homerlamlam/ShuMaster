@@ -141,7 +141,7 @@ def build(root, rows, labels):
             row = r[arm]
             answer = reply(root / "trace" / arm / (task + ".jsonl"))
             files = outputs(root, arm, task, dest, f"q{n}-{arm}-")
-            reads = row.get("reads") or row.get("injected") or "无记录"
+            reads = row.get("skill_records") or row.get("reads") or row.get("injected") or "无记录"
             html += f"""<article><h2>{label}<strong>{row['continuous']:.2f} 分</strong></h2>
 <p>{row['seconds']:.1f} 秒 · {row['total']:,} Token<br>Skill 读取或注入 · {escape(reads)}</p>
 <details><summary>查看完整任务提示词</summary><pre>{escape(prompts[arm])}</pre></details>

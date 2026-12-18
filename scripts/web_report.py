@@ -8,6 +8,7 @@ import model_catalog
 import papers
 import skill_choice
 import review
+import run_history
 
 BASE = Path(__file__).resolve().parent.parent
 FORMS = {k: 2 * n for k, n in papers.COUNTS.items()}
@@ -63,8 +64,20 @@ class Run:
         self.state = {"phase": "idle"}
         self.files = {}
         self.catalog = model_catalog.presets()
+        if "claude" in self.clients:
+            self.catalog["claude"] = model_catalog.claude_models()
         self.synced = {}
         self.refresh_lock = threading.Lock()
+
+    def history(self, data):
+        with self.lock:
+            if data != {"ticket": self.ticket}:
+                raise ValueError("请刷新后再查看历史")
+            active = self.base / "runs" / self.state["id"] if self.state.get("busy") else None
+        result, routes = run_history.scan(run_history.projects(self.base), active, FILES)
+        with self.lock:
+            self.files.update(routes)
+        return result
 
     def refresh(self, data):
         with self.lock:
@@ -88,6 +101,8 @@ class Run:
                     self.catalog[agent] = models
                     self.synced[agent] = int(time.time())
             with self.lock:
+                if "claude" in clients:
+                    self.catalog["claude"] = model_catalog.claude_models()
                 self.clients = clients
                 return dict(catalog=self.catalog.copy(), clients=clients,
                             synced=self.synced.copy(), failed=failed)
@@ -380,12 +395,12 @@ class Handler(BaseHTTPRequestHandler):
         if path and path.count("/") == 2:
             job, folder, name = path.split("/")
             index = self.server.run.files.get(job, {}).get("index.html")
-            if index:
+            if index and index.parent.resolve() == index.parent:
                 return self.review_file(index, folder, name)
         if path and path.count("/") == 1:
             job, name = path.split("/")
             f = self.server.run.files.get(job, {}).get(name)
-            if f and f.is_file():
+            if f and run_history.safe(f):
                 return self.send(
                     200,
                     f.read_bytes(),
@@ -397,7 +412,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.route()
         if (
-            path not in ("start", "stop", "models")
+            path not in ("start", "stop", "models", "history")
             or self.headers.get("Origin") != "http://" + self.server.host
             or self.headers.get("X-ShuMaster") != "1"
             or self.headers.get_content_type() != "application/json"
@@ -410,6 +425,8 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(n))
             if type(data) is not dict:
                 raise ValueError("请求格式不正确")
+            if path == "history":
+                return self.send(200, self.server.run.history(data))
             if path == "models":
                 return self.send(200, self.server.run.refresh(data))
             if path == "stop":
@@ -433,6 +450,7 @@ def make_server(page, run=None):
 
 
 def serve(folder):
+    run_history.register(BASE)
     audit = json.loads((folder / "audit.json").read_bytes())
     run = Run(skills=skill_choice.choices(audit["rows"]))
     with make_server((folder / "index.html").read_bytes(), run) as server:

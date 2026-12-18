@@ -1,2 +1,2 @@
-# Bound to field_video.py and task inputs: 840825ebce9cb3ec61314057a70eff9559ddcaefa5493e3e7a518013cd2ed205
+# Bound to field_video.py and task inputs: 45104a946e0e578487c245386b8aa345027de357b3509a5fc4f7a819664ffaa3
 TASK = "field-privacy"

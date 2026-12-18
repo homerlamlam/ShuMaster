@@ -1,5 +1,13 @@
 <section id="races">
-<div class="between"><h2>Skill 跑分</h2><button id="syncModels">同步模型</button></div>
+<div class="between"><h2>Skill 跑分</h2><div class="row"><button id="pastToggle" aria-controls="past" aria-expanded="false">跑分历史</button><button id="syncModels">同步模型</button></div></div>
+<section id="past" class="panel" hidden>
+<div class="between"><h3>本机跑分历史</h3><button id="pastRefresh">刷新记录</button></div>
+<div class="row"><input type="search" id="pastQuery" placeholder="搜索模型、试卷、Skill 或运行编号" aria-label="搜索历史">
+<select id="pastState" aria-label="筛选运行状态"><option value="">全部状态</option><option>已完成</option><option>复判</option><option>运行中</option><option>已停止</option><option>未完成</option><option>报告不完整</option></select></div>
+<p id="pastCount" role="status"></p>
+<div id="pastRows"></div>
+<small>按原运行时间倒序，分数取自各自报告。复判沿用原交付物，不重复调用模型。跨题库或判分版本不宜直接比较。</small>
+</section>
 <div id="settings">
 <label>模型系列<select id="family"></select></label>
 <label>具体模型<select id="model"></select></label>
