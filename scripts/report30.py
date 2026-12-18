@@ -256,7 +256,7 @@ def render(out, rows, m, config):
         network = f"两道供需冲击题依赖联网取数。排除它们后，连续分从 {m['continuous_28']['off']:.2f} 变为 {m['continuous_28']['on']:.2f}。"
 
     def delta(v):
-        color = "#007351" if v > 0 else "#ae3927" if v < 0 else "#6b7873"
+        color = "var(--positive)" if v > 0 else "var(--negative)" if v < 0 else "var(--muted)"
         return f'<strong style="color:{color}">{v:+.2f}</strong>'
 
     def stat(k, fmt):
@@ -278,9 +278,76 @@ def render(out, rows, m, config):
     c = m["continuous"]
     html = f"""<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title} · {len(rows)} 题实测 · 薯大师</title><style>
-body{{margin:4vw auto;padding:0 4vw;max-width:1040px;background:#f6f6f0;color:#182f2b;font:16px/1.65 system-ui;font-variant-numeric:tabular-nums}}
-h1{{font-size:clamp(26px,4vw,42px);letter-spacing:-.03em;margin:12px 0}}h2{{margin-top:40px}}a{{color:#00664b}}section{{overflow:auto;background:white;border-radius:14px;padding:8px 16px}}
-table{{border-collapse:collapse;width:100%;white-space:nowrap}}td,th{{padding:10px;text-align:right;border-bottom:1px solid #e4e9e6}}th,td:first-child{{text-align:left}}thead th{{text-align:right}}thead th:first-child{{text-align:left}}p{{max-width:860px}}
+:root {{
+  color-scheme:light;
+  --paper:#f4f7fb; --surface:#fff; --ink:#11203b; --muted:#50617a;
+  --navy:#101f41; --accent:#204ac1; --hover:#17378f; --focus:#2258d4;
+  --tint:#eaf1ff; --wash:#f4f7fc; --line:#d9e2ef; --border:#7b8ba3;
+  --gold:#ffca50; --amber:#945000; --sand:#fff4db; --negative:#b42318;
+  --positive:#007054; --success:#e0f6ed; --shade:#10204118; --scrim:#0c173aa8;
+  --shadow:0 2px 5px #152c5708;
+  --face:"Fira Sans","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  --digits:"Fira Code",Consolas,monospace;
+}}
+* {{box-sizing:border-box}}
+html,body {{overflow-x:clip}}
+body {{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--face);font-variant-numeric:tabular-nums}}
+h1,h2,h3,p {{margin:0}}
+h1,h2,h3 {{min-width:0;overflow-wrap:break-word;text-wrap:balance;line-height:1.35;font-weight:700}}
+h1 {{font-size:28px}}
+h2 {{font-size:22px}}
+h3 {{font-size:18px}}
+p {{text-wrap:pretty;overflow-wrap:anywhere;color:var(--muted)}}
+a {{color:var(--accent);font-weight:600;text-underline-offset:4px}}
+a:hover {{color:var(--hover);text-decoration-thickness:2px}}
+:focus-visible {{outline:3px solid var(--focus);outline-offset:3px}}
+a:active {{color:var(--navy)}}
+
+header {{
+  background:var(--navy);color:var(--surface);box-shadow:0 0 0 100vmax var(--navy);
+  clip-path:inset(0 -100vmax);padding:12px 0
+}}
+header :focus-visible {{outline-color:var(--gold)}}
+@media(prefers-reduced-motion:no-preference){{
+  button,a,input,select,summary,td {{transition:background-color .16s,color .16s,border-color .16s}}
+}}
+
+body {{max-width:1064px;padding:0 32px 56px;margin:auto}}
+header {{font-size:14px;overflow-wrap:anywhere;padding-block:20px;border-bottom:3px solid var(--gold)}}
+h1 {{margin:28px 0 16px}}
+h1 strong {{display:inline-block;font:700 36px/1.3 var(--digits);vertical-align:middle}}
+h2 {{margin:32px 0 16px}}
+p {{margin:8px 0;line-height:1.8}}
+section {{margin:20px 0;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow)}}
+table {{border-collapse:collapse;width:100%;font-size:15px}}
+th,td {{padding:12px 18px;text-align:right;overflow-wrap:anywhere}}
+th {{color:var(--muted);font-size:14px;font-weight:600;background:var(--wash)}}
+td {{border-top:1px solid var(--line)}}
+td:not(:first-child) {{font-family:var(--digits)}}
+:is(th,td):first-child {{text-align:left}}
+section:first-of-type tbody tr:first-child td {{background:var(--tint);color:var(--hover);font-size:18px;font-weight:700}}
+section:last-of-type :is(th,td):last-child {{text-align:left;font-family:var(--face)}}
+section:last-of-type :is(td,th):nth-child(n+2):nth-child(-n+4) {{white-space:nowrap}}
+tr:hover td {{background:var(--wash)}}
+p:last-child {{margin-top:24px;display:flex;flex-wrap:wrap;gap:8px 24px;border-top:1px solid var(--line);padding-top:16px}}
+a {{padding:8px 0}}
+@media(max-width:740px){{
+ body {{padding:0 12px 36px}}
+ h1 {{font-size:22px}}
+ h1 strong {{font-size:28px}}
+ th,td {{padding:10px 6px;font-size:14px}}
+ section:first-of-type table {{table-layout:fixed}}
+ section:first-of-type th:first-child {{width:39%}}
+ section:first-of-type td {{font-size:13px}}
+ section:first-of-type tbody tr:first-child td {{font-size:15px}}
+ section:last-of-type table,section:last-of-type :is(thead,tbody) {{display:block}}
+ section:last-of-type tr {{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 12px;border-bottom:1px solid var(--line)}}
+ section:last-of-type thead tr {{background:var(--wash)}}
+ section:last-of-type :is(th,td) {{padding:4px;border:none;text-align:left}}
+ section:last-of-type :is(th,td):is(:first-child,:last-child) {{grid-column:1/-1}}
+ section:last-of-type td:first-child {{font-weight:600}}
+ section:last-of-type :is(th,td):last-child {{color:var(--muted);font-size:13px}}
+}}
 </style><header>薯大师　/　{escape(config["provider"])}　/　{title}　·　{len(rows)} 道配对题　·　{escape(rows[0]["on"]["model"])}　·　{escape(rows[0]["on"]["effort"])}</header>
 <h1>本卷开启 Skill 后，连续分变化 {delta(c["delta"])} 分</h1>
 <p>{explain}</p><p>逐题看，{c["win"]} 题上升，{c["loss"]} 题下降，{c["tie"]} 题持平。每组每题只跑一次。双侧符号检验 p = {c["sign_p"]:.3f}，仅作方向参考。</p>
