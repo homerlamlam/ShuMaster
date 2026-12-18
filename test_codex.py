@@ -33,7 +33,7 @@ class CodexTests(unittest.TestCase):
         if remaining is None:
             remaining = [dict(s, enabled=False) for s in self.skills]
         with (
-            patch.object(bench, "list_skills", side_effect=[self.skills] + [remaining] * 3),
+            patch.object(bench, "list_skills", side_effect=[self.skills, remaining] * 3),
             patch("time.sleep"),
             patch("subprocess.run"),
         ):
@@ -52,6 +52,49 @@ class CodexTests(unittest.TestCase):
     def test_control_leak_aborts_before_probe(self):
         with self.assertRaisesRegex(ValueError, "control"):
             self.stage(self.skills)
+        self.assertFalse((self.root / "flags.json").exists())
+        self.assertFalse((self.root / "catalog.json").exists())
+
+    def test_late_plugins_rebuild_control_flags(self):
+        off = [dict(s, enabled=False) for s in self.skills]
+        late = off[:1] + self.skills[1:]
+        with (
+            patch.object(bench, "list_skills", side_effect=[
+                self.skills[:1], late, self.skills, off
+            ]) as query,
+            patch("time.sleep") as sleep,
+            patch("subprocess.run"),
+        ):
+            paths = a.stage(self.root)
+        sleep.assert_called_once_with(1)
+        self.assertNotIn("plugin:remote", str(query.call_args_list[1].args[1]))
+        self.assertIn("plugin:remote", str(query.call_args_list[3].args[1]))
+        self.assertIn(self.root / "remote/SKILL.md", paths)
+
+    def test_shared_fallback_after_larger_inventory_is_rejected(self):
+        off = [dict(self.skills[0], enabled=False)]
+        with (
+            patch.object(bench, "list_skills", side_effect=[
+                self.skills, off, self.skills[:1], off, self.skills[:1], off
+            ]),
+            patch("time.sleep"),
+            patch("subprocess.run"),
+            self.assertRaisesRegex(ValueError, "after 3 attempts"),
+        ):
+            a.stage(self.root)
+
+    def test_pending_inventory_retries_both_groups(self):
+        off = [dict(s, enabled=False) for s in self.skills]
+        pending = bench.InventoryPending("loading")
+        with (
+            patch.object(bench, "list_skills", side_effect=[
+                pending, self.skills, pending, self.skills, off
+            ]),
+            patch("time.sleep") as sleep,
+            patch("subprocess.run"),
+        ):
+            a.stage(self.root)
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [1, 3])
 
     def test_incomplete_control_rejected(self):
         with self.assertRaisesRegex(ValueError, "changed"):
@@ -63,7 +106,8 @@ class CodexTests(unittest.TestCase):
             {"method": "notification"},
             {"id": 2, "result": {"marketplaceLoadErrors": []}},
         ]
-        for ident, skills in enumerate([self.skills[:1], self.skills, self.skills], 3):
+        snapshots = [self.skills[:1]] * 3 + [self.skills] * 4
+        for ident, skills in enumerate(snapshots, 3):
             replies.append(
                 {
                     "id": ident,
@@ -82,7 +126,7 @@ class CodexTests(unittest.TestCase):
             sent = [json.loads(line) for line in proc.stdin.getvalue().splitlines()]
             self.assertEqual(
                 [r["method"] for r in sent],
-                ["initialize", "initialized", "plugin/list"] + ["skills/list"] * 3,
+                ["initialize", "initialized", "plugin/list"] + ["skills/list"] * len(snapshots),
             )
             self.assertTrue(all(r["params"]["forceReload"] for r in sent[3:]))
             proc.kill.assert_called_once()

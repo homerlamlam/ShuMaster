@@ -9,6 +9,10 @@ import time
 from pathlib import Path
 
 
+class InventoryPending(ValueError):
+    """Plugin discovery failed to settle within one app-server session."""
+
+
 def list_skills(cwd, flags):
     """Read metadata only. No thread or model turn is started."""
     with sp.Popen(
@@ -46,23 +50,27 @@ def list_skills(cwd, flags):
             # Without this barrier, skills/list can return only local/bundled skills.
             plugins = request("plugin/list", {"cwds": dirs}, 2)
             if plugins.get("marketplaceLoadErrors"):
-                raise ValueError("Codex plugin marketplace load failed")
+                raise InventoryPending("Codex plugin marketplace load failed")
             previous = None
+            stable = 0
             # Remote plugins may finish loading after plugin/list replies.
-            for ident in range(3, 9):
+            for ident in range(3, 15):
                 result = request(
                     "skills/list", {"cwds": dirs, "forceReload": True}, ident
                 )
                 (entry,) = result["data"]
-                if Path(entry["cwd"]).resolve() != cwd.resolve() or entry["errors"]:
-                    raise ValueError("Incomplete Codex skill inventory")
+                if Path(entry["cwd"]).resolve() != cwd.resolve():
+                    raise ValueError("Unexpected Codex inventory directory")
+                if entry["errors"]:
+                    raise InventoryPending("Incomplete Codex skill inventory")
                 skills = entry["skills"]
                 current = sorted((s["path"], s["name"], s["enabled"]) for s in skills)
-                if current == previous:
+                stable = stable + 1 if current == previous else 1
+                if stable >= 4:
                     return skills
                 previous = current
                 time.sleep(0.5)
-            raise ValueError("Codex skill inventory did not stabilize")
+            raise InventoryPending("Codex skill inventory did not stabilize")
         finally:
             timer.cancel()
             proc.kill()

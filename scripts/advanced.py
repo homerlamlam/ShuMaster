@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess as sp
 import time
+from collections import Counter
 from pathlib import Path
 
 import bench
@@ -38,20 +39,32 @@ def stage(root):
         (root / arm).mkdir(exist_ok=True)
         sp.run(["git", "init", "-q"], cwd=root / arm, check=True)
     common = ["-c", "skills.max_context_tokens=10000"]
-    skills = bench.list_skills(root / "on", common)
-    wanted = bench.visible_paths(skills)
-    flags = {"on": common, "off": common + bench.override(skills)}
-    expected = sorted((s["path"], s["name"]) for s in skills)
+    # Never accept a smaller shared fallback after seeing a fuller inventory.
+    seen = Counter()
     for delay in (0, 1, 3):
         if delay:
+            print(f"Codex preflight: {reason}. Retrying both groups in {delay}s", flush=True)
             time.sleep(delay)
-        control = bench.list_skills(root / "off", flags["off"])
-        if any(item["enabled"] for item in control):
-            raise ValueError("Codex control still has enabled skills")
-        if sorted((s["path"], s["name"]) for s in control) == expected:
+        try:
+            skills = bench.list_skills(root / "on", common)
+            expected = Counter((s["path"], s["name"]) for s in skills)
+            seen |= expected
+            flags = {"on": common, "off": common + bench.override(skills)}
+            control = bench.list_skills(root / "off", flags["off"])
+        except bench.InventoryPending as exc:
+            reason = str(exc)
+            continue
+        actual = Counter((s["path"], s["name"]) for s in control)
+        seen |= actual
+        enabled = sum(s["enabled"] for s in control)
+        if expected == actual == seen and not enabled and skills:
+            wanted = bench.visible_paths(skills)
             break
+        reason = ("Codex control still has enabled skills" if enabled
+                  else "Codex plugin inventory changed or empty")
+        reason += f" (on={len(skills)}, off={len(control)}, enabled={enabled}, seen={seen.total()})"
     else:
-        raise ValueError("Codex plugin inventory changed between groups")
+        raise ValueError(f"{reason} after 3 attempts")
     save(root / "flags.json", flags)
     save(
         root / "catalog.json",
@@ -87,7 +100,10 @@ def confirm_plugins(root, flags):
     expected = frozen_paths(root)
     for delay in (1, 3, 6):
         time.sleep(delay)
-        skills = bench.list_skills(root / "on", flags)
+        try:
+            skills = bench.list_skills(root / "on", flags)
+        except bench.InventoryPending:
+            continue
         if bench.visible_paths(skills) == expected:
             return
     raise ValueError("Skill inventory mismatch: remote plugins did not recover")
