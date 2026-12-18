@@ -1,0 +1,44 @@
+:root {
+ color-scheme:light;
+ --paper:#fff;--ink:#102750;--muted:#53647c;--accent:#173e83;--hover:#092659;
+ --gold:#ffca36;--sand:#fff1c5;--cream:#fcf5e9;--wash:#f3f6fa;
+ --line:#dfe5ed;--border:#bbc6d6;--positive:#086a50;--negative:#ae3224;--amber:#864500;
+ --face:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+ --digits:Arial,"Microsoft YaHei UI",sans-serif;
+ --radius:16px;
+}
+* {box-sizing:border-box}
+body {background:var(--paper);color:var(--ink);font:15px/1.6 var(--face);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:auto}
+h1,h2,h3,p {margin:0}
+h1,h2,h3 {line-height:1.35;text-wrap:balance}
+h1 {font-size:30px}
+h2 {font-size:22px}
+h3 {font-size:18px}
+p,small,.muted {color:var(--muted)}
+small,.muted {font-size:14px}
+a,summary {color:var(--accent);cursor:pointer;text-underline-offset:4px}
+a {text-decoration:none;font-weight:600}
+a:hover,summary:hover {text-decoration:underline;text-underline-offset:4px}
+summary {font-size:14px;padding:11px 0;min-height:44px}
+:focus-visible {outline:3px solid #2866c6;outline-offset:3px}
+header,.between,.row,.brand {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header,.between {justify-content:space-between}
+header {min-height:72px;font-size:14px;padding:10px 0}
+.brand {gap:9px;font-size:21px;font-weight:800;letter-spacing:1px}
+.brand:before {content:"";width:30px;height:34px;background:linear-gradient(var(--gold) 38%,var(--ink) 38%);
+ clip-path:polygon(0 38%,12% 38%,7% 10%,23% 7%,28% 38%,41% 38%,41% 0,59% 0,59% 38%,72% 38%,78% 8%,94% 11%,88% 38%,100% 38%,87% 94%,80% 100%,20% 100%,13% 94%)}
+.band {background:var(--cream);border-radius:20px;padding:28px 34px}
+@media(max-width:760px){
+ header {min-height:58px;gap:8px}
+ .brand {font-size:18px;gap:6px}
+ .brand:before {width:24px;height:28px}
+ .band {padding:18px;border-radius:14px}
+ h1 {font-size:24px}
+ h2 {font-size:20px}
+}
+@media(prefers-reduced-motion:no-preference){
+ button,a,input,select,summary,td {transition:background-color .16s,color .16s,border-color .16s,transform .16s}
+ button:active:enabled {transform:translateY(1px)}
+ dialog[open] {animation:appear .16s ease-out}
+ @keyframes appear {from {opacity:0;transform:translateY(6px)}}
+}

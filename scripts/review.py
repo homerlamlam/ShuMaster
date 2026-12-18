@@ -96,18 +96,31 @@ def outputs(root, arm, task, dest, prefix):
     return "".join(blocks) or "没有可展示的新增文件。"
 
 
-STYLE = """
-*{box-sizing:border-box}body{margin:auto;padding:24px;max-width:1240px;background:#f4f7fb;color:#11203b;
-font:16px/1.65 'Segoe UI','Microsoft YaHei',sans-serif;overflow-wrap:anywhere}
-a,summary{color:#204ac1;cursor:pointer;font-weight:600}nav,h2{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-h1{font-size:26px}h2{font-size:21px;margin:0}h3{font-size:16px;margin:16px 0 6px}
-section,article{padding:20px;background:white;border:1px solid #d9e2ef;border-radius:14px;min-width:0}
-main{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
-pre{font:inherit;white-space:pre-wrap;max-height:25em;overflow:auto;margin:4px 0}
-details,div{padding:12px 0;border-top:1px solid #d9e2ef}details pre{background:#f4f7fb;padding:12px;font-size:14px}
-video,img,audio{display:block;width:100%;max-height:390px;margin-bottom:8px;object-fit:contain}
-small,p{color:#50617a}strong{color:#204ac1}article+article strong{color:#007054}
-@media(max-width:740px){main{grid-template-columns:1fr}body{padding:12px}article,section{padding:14px}}
+STYLE = (Path(__file__).resolve().parents[1] / "assets/theme.css").read_text("utf8") + """
+body {padding:0 28px 36px;max-width:1240px}
+nav,h2 {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+nav {font-size:14px;margin-left:auto;color:var(--muted)}
+nav a,article a {display:inline-block;padding:10px 0}
+h1 {margin-bottom:18px}
+h3 {font-size:16px;margin:18px 0 6px}
+section,article {min-width:0}
+main {display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0 12px}
+article {padding:22px;background:var(--wash);border-radius:var(--radius)}
+article+article {background:var(--cream)}
+article p {margin:10px 0 14px}
+pre {font:inherit;white-space:pre-wrap;max-height:22em;overflow:auto;margin:6px 0 10px;line-height:1.75}
+details,article div {border-top:1px solid #173e8324}
+details pre {background:white;padding:16px;font-size:14px;border-radius:10px}
+video,img,audio {display:block;width:100%;max-height:390px;margin:12px 0 4px;object-fit:contain}
+strong {font-size:26px}
+body>nav {border-top:1px solid var(--line);margin-top:14px}
+@media(max-width:740px){
+ main {grid-template-columns:1fr}
+ body {padding:0 16px 28px}
+ article {padding:16px}
+ nav {width:100%;gap:8px}
+ nav span {order:-1;width:100%}
+}
 """
 
 
@@ -135,7 +148,7 @@ def build(root, rows, labels):
         same = r["off"]["prompt_hash"] == r["on"]["prompt_hash"]
         html = f"""<!doctype html><html lang="zh"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · 薯大师</title>
-<style>{STYLE}</style>{nav}<h1>{title}</h1><section><h2>题目原文</h2><pre>{escape(body)}</pre>
+<style>{STYLE}</style><header><b class="brand">薯大师</b>{nav}</header><h1>{title}</h1><section><details><summary>题目原文</summary><pre>{escape(body)}</pre></details>
 <small>两组任务提示词哈希{"一致" if same else "不同"} · 下方展示发送给客户端的任务提示词，不含客户端内部系统指令。</small></section><main>"""
         for arm, label in (("off", "关闭组"), ("on", "开启组")):
             row = r[arm]

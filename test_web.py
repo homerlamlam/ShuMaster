@@ -200,11 +200,14 @@ class LocalTests(unittest.TestCase):
                                         history={}, clients={}))
         page = (self.base / "index.html").read_text("utf8")
         settings = page.split('<div id="settings">', 1)[1].split("</div>", 1)[0]
-        self.assertEqual(settings.count("<select"), 3)
-        for field in ("family", "model", "effort"):
+        self.assertEqual(settings.count("<select"), 4)
+        for field in ("family", "model", "effort", "topic"):
             self.assertIn(f'<select id="{field}"', settings)
         advanced = page.split('<details id="advancedSettings">', 1)[1].split("</details>", 1)[0]
-        self.assertIn('<select id="topic"', advanced)
+        self.assertNotIn('<select id="topic"', advanced)
+        self.assertNotIn("__THEME__", page)
+        self.assertNotIn("__BIRD__", page)
+        self.assertIn("data:image/png;base64,", page)
         self.assertIn('<select id="client"', advanced)
         self.assertIn('<select id="skill"', advanced)
         self.assertNotIn("__SKILLS__",page)

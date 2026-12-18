@@ -1,33 +1,34 @@
 <section id="races">
 <div class="between"><h2>Skill 跑分</h2><div class="row"><button id="pastToggle" aria-controls="past" aria-expanded="false">跑分历史</button><button id="syncModels">同步模型</button></div></div>
 <section id="past" class="panel" hidden>
-<div class="between"><h3>本机跑分历史</h3><button id="pastRefresh">刷新记录</button></div>
+<div class="between"><h3>本机跑分历史</h3><button id="pastRefresh">刷新记录</button><button id="pastClose">收起历史</button></div>
 <div class="row"><input type="search" id="pastQuery" placeholder="搜索模型、试卷、Skill 或运行编号" aria-label="搜索历史">
 <select id="pastState" aria-label="筛选运行状态"><option value="">全部状态</option><option>已完成</option><option>复判</option><option>运行中</option><option>已停止</option><option>未完成</option><option>报告不完整</option></select></div>
 <p id="pastCount" role="status"></p>
 <div id="pastRows"></div>
 <small>按原运行时间倒序，分数取自各自报告。复判沿用原交付物，不重复调用模型。跨题库或判分版本不宜直接比较。</small>
 </section>
-<div id="settings">
-<label>模型系列<select id="family"></select></label>
-<label>具体模型<select id="model"></select></label>
-<label>推理强度<select id="effort"></select></label>
-</div>
-<div class="between" id="modelInfo">
-<p id="modelStatus" role="status"></p>
-<details id="advancedSettings"><summary>体检类型 · <span id="currentTopic">全部类型</span>　/　高级设置</summary>
-<label>运行客户端 <select id="client"></select></label>
-<label>体检类型<select id="topic"><option value="all">全部类型</option></select></label>
-<label>指定 Skill<select id="skill"><option value="">不指定 · 模型自主选择</option></select></label>
-<small>仅影响开启组，整卷使用同一项。列表排除重名项，可用性以客户端探针为准。</small>
-</details>
-</div>
-<p id="topicNote" aria-live="polite"></p>
-<div id="choices"></div>
 <div id="job" class="panel" hidden aria-live="polite">
 <div class="between"><b id="phase"></b><button id="stop">停止后续作答</button></div>
 <progress id="bar" max="100" value="0"></progress><p id="detail"></p><div class="row" id="links"></div></div>
 <p id="warn" role="alert"></p>
+<div id="settings">
+<label>模型系列<select id="family"></select></label>
+<label>具体模型<select id="model"></select></label>
+<label>推理强度<select id="effort"></select></label>
+<label>体检类型<select id="topic"><option value="all">全部类型</option></select></label>
+</div>
+<div id="modelInfo">
+<p id="modelStatus" role="status"></p>
+<details id="advancedSettings"><summary>高级设置</summary>
+<div class="options">
+<label>运行客户端 <select id="client"></select></label>
+<label>指定 Skill<select id="skill"><option value="">不指定 · 模型自主选择</option></select></label>
+<small>仅影响开启组，整卷使用同一项。列表排除重名项，可用性以客户端探针为准。</small></div>
+</details>
+</div>
+<p id="topicNote" aria-live="polite"></p>
+<div id="choices"></div>
 <details id="costNote"><summary>估算取自四轮 Astra 历史记录，实际消耗因客户端和模型而异</summary>
 <p>默认最多 5 路并发。卡片时间为两组串行作答的历史中位数，并发耗时受最长单题和客户端限流影响。Token 含缓存，不代表账单。首次准备、双探针和判分另计。</p>
 <div id="ranges"></div></details>

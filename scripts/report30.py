@@ -300,8 +300,6 @@ def render(out, rows, m, config, links=None):
     else:
         explain += " 开启组由模型自主选择 Skill。"
     recorded = sum(bool(skill_records(row["on"])) for row in rows)
-    explain += (f" 开启组 {recorded}/{len(rows)} 题有读取或注入记录。"
-                "无记录的题仍参与配对，分差不能归因于某个 Skill。")
     if config.get("regraded"):
         explain = "离线复判 · 沿用原作答、用量和耗时，未重新调用模型。" + explain
     network = ""
@@ -332,65 +330,51 @@ def render(out, rows, m, config, links=None):
     elif not agy:
         note = "。"
     c = m["continuous"]
+    theme = (papers.BASE / "assets/theme.css").read_text("utf8")
+    bars = "".join(
+        f'<span>{label}</span><div class="track"><i style="width:{m[arm]["continuous"]:.4f}%"></i></div>'
+        f'<b>{m[arm]["continuous"]:.2f}</b>'
+        for arm, label in (("off", "关闭"), ("on", "开启"))
+    )
     html = f"""<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title} · {len(rows)} 题实测 · 薯大师</title><style>
-:root {{
-  color-scheme:light;
-  --paper:#f4f7fb; --surface:#fff; --ink:#11203b; --muted:#50617a;
-  --navy:#101f41; --accent:#204ac1; --hover:#17378f; --focus:#2258d4;
-  --tint:#eaf1ff; --wash:#f4f7fc; --line:#d9e2ef; --border:#7b8ba3;
-  --gold:#ffca50; --amber:#945000; --sand:#fff4db; --negative:#b42318;
-  --positive:#007054; --success:#e0f6ed; --shade:#10204118; --scrim:#0c173aa8;
-  --shadow:0 2px 5px #152c5708;
-  --face:"Fira Sans","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
-  --digits:"Fira Code",Consolas,monospace;
-}}
-* {{box-sizing:border-box}}
-html,body {{overflow-x:clip}}
-body {{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--face);font-variant-numeric:tabular-nums}}
-h1,h2,h3,p {{margin:0}}
-h1,h2,h3 {{min-width:0;overflow-wrap:break-word;text-wrap:balance;line-height:1.35;font-weight:700}}
-h1 {{font-size:28px}}
-h2 {{font-size:22px}}
-h3 {{font-size:18px}}
-p {{text-wrap:pretty;overflow-wrap:anywhere;color:var(--muted)}}
-a {{color:var(--accent);font-weight:600;text-underline-offset:4px}}
-a:hover {{color:var(--hover);text-decoration-thickness:2px}}
-:focus-visible {{outline:3px solid var(--focus);outline-offset:3px}}
-a:active {{color:var(--navy)}}
-
-header {{
-  background:var(--navy);color:var(--surface);box-shadow:0 0 0 100vmax var(--navy);
-  clip-path:inset(0 -100vmax);padding:12px 0
-}}
-header :focus-visible {{outline-color:var(--gold)}}
-@media(prefers-reduced-motion:no-preference){{
-  button,a,input,select,summary,td {{transition:background-color .16s,color .16s,border-color .16s}}
-}}
-
-body {{max-width:1064px;padding:0 32px 56px;margin:auto}}
-header {{font-size:14px;overflow-wrap:anywhere;padding-block:20px;border-bottom:3px solid var(--gold)}}
-h1 {{margin:28px 0 16px}}
-h1 strong {{display:inline-block;font:700 36px/1.3 var(--digits);vertical-align:middle}}
-h2 {{margin:32px 0 16px}}
+{theme}
+body {{max-width:1140px;padding:0 32px 56px}}
+header div {{color:var(--muted)}}
+header a {{padding:10px 0}}
+.band {{display:grid;grid-template-columns:1fr 1fr;gap:12px 36px;align-items:center;margin-bottom:16px}}
+h1 {{font-size:20px}}
+h1 strong {{display:block;font:700 48px/1.2 var(--digits);letter-spacing:-1px;font-variant-numeric:tabular-nums}}
+.band p {{grid-column:1/-1;margin:0}}
+.band b {{color:var(--ink)}}
+.compare {{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px}}
+.compare b {{font-size:18px}}
+.track {{background:#e7e1d7;border-radius:5px;overflow:hidden}}
+.track i {{display:block;background:#74839a;height:12px}}
+.track:last-of-type i {{background:var(--ink)}}
+h2 {{margin:30px 0 14px;scroll-margin-top:16px}}
 p {{margin:8px 0;line-height:1.8}}
-section {{margin:20px 0;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow)}}
+section {{margin:14px 0;overflow:auto;border-radius:12px;border-bottom:1px solid var(--line)}}
 table {{border-collapse:collapse;width:100%;font-size:15px}}
 th,td {{padding:12px 18px;text-align:right;overflow-wrap:anywhere}}
 th {{color:var(--muted);font-size:14px;font-weight:600;background:var(--wash)}}
 td {{border-top:1px solid var(--line)}}
 td:not(:first-child) {{font-family:var(--digits)}}
 :is(th,td):first-child {{text-align:left}}
-section:first-of-type tbody tr:first-child td {{background:var(--tint);color:var(--hover);font-size:18px;font-weight:700}}
+section:first-of-type tbody tr:first-child td {{background:var(--cream);color:var(--hover);font-size:18px;font-weight:700}}
 section:last-of-type :is(th,td):last-child {{text-align:left;font-family:var(--face)}}
 section:last-of-type :is(td,th):nth-child(n+2):nth-child(-n+4) {{white-space:nowrap}}
+tr:has(:target) td {{background:var(--sand)}}
+tr.metric td {{background:var(--wash);font-size:14px;color:var(--muted);padding-block:6px}}
 tr:hover td {{background:var(--wash)}}
-p:last-child {{margin-top:24px;display:flex;flex-wrap:wrap;gap:8px 24px;border-top:1px solid var(--line);padding-top:16px}}
+#exports {{margin-top:24px;display:flex;flex-wrap:wrap;gap:8px 24px;border-top:1px solid var(--line);padding-top:16px}}
 a {{padding:8px 0}}
 @media(max-width:740px){{
  body {{padding:0 12px 36px}}
- h1 {{font-size:22px}}
- h1 strong {{font-size:28px}}
+ .band {{grid-template-columns:1fr}}
+ header div {{order:3;width:100%}}
+ h1 {{font-size:18px}}
+ h1 strong {{font-size:38px}}
  th,td {{padding:10px 6px;font-size:14px}}
  section:first-of-type table {{table-layout:fixed}}
  section:first-of-type th:first-child {{width:39%}}
@@ -399,14 +383,26 @@ a {{padding:8px 0}}
  section:last-of-type table,section:last-of-type :is(thead,tbody) {{display:block}}
  section:last-of-type tr {{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 12px;border-bottom:1px solid var(--line)}}
  section:last-of-type thead tr {{background:var(--wash)}}
+ section:last-of-type tbody tr:not(.metric) td::before {{display:block;color:var(--muted);font-size:13px}}
+ section:last-of-type tbody tr:not(.metric) td:nth-child(2)::before {{content:"关闭"}}
+ section:last-of-type tbody tr:not(.metric) td:nth-child(3)::before {{content:"开启"}}
+ section:last-of-type tbody tr:not(.metric) td:nth-child(4)::before {{content:"分差"}}
+ section:last-of-type thead th:not(:first-child) {{display:none}}
+ section:last-of-type td:empty {{display:none}}
+ section:last-of-type tr.metric {{background:var(--wash)}}
  section:last-of-type :is(th,td) {{padding:4px;border:none;text-align:left}}
  section:last-of-type :is(th,td):is(:first-child,:last-child) {{grid-column:1/-1}}
  section:last-of-type td:first-child {{font-weight:600}}
  section:last-of-type :is(th,td):last-child {{color:var(--muted);font-size:13px}}
 }}
-</style><header>薯大师　/　{escape(config["provider"])}　/　{title}　·　{len(rows)} 道配对题　·　{escape(rows[0]["on"]["model"])}　·　{escape(rows[0]["on"]["effort"])}</header>
-<h1>本卷开启 Skill 后，连续分变化 {delta(c["delta"])} 分</h1>
-<p>{explain}</p><p>逐题看，{c["win"]} 题上升，{c["loss"]} 题下降，{c["tie"]} 题持平。每组每题只跑一次。双侧符号检验 p = {c["sign_p"]:.3f}，仅作方向参考。</p>
+</style><header><b class="brand">薯大师</b><div>{title} · {len(rows)} 道配对题　/　{escape(config["provider"])} · {escape(rows[0]["on"]["model"])} · {escape(rows[0]["on"]["effort"])}</div>
+<nav class="row"><a href="#tasks">逐题成绩</a><a href="#exports">导出</a></nav></header>
+<div class="band"><h1>开启 Skill 后的连续分变化 {delta(c["delta"])}</h1>
+<div class="compare">{bars}</div>
+<p>{c["win"]} 题上升　{c["loss"]} 题下降　{c["tie"]} 题持平</p>
+<p><b>开启组 {recorded}/{len(rows)} 题有读取或注入记录。</b>无记录的题仍参与配对，分差不能归因于某个 Skill。</p></div>
+<p>{explain}</p><p>分差用未舍入的成绩计算，再保留两位小数。每组每题只跑一次。双侧符号检验 p = {c["sign_p"]:.3f}，仅作方向参考。</p>
+<h2>成绩与用量</h2>
 <section><table><thead><tr><th>同一套试题</th><th>关闭</th><th>开启</th></tr></thead>"""
     for label, key, fmt in [
         ("逐题等权连续分", "continuous", ".2f"),
@@ -428,7 +424,7 @@ a {{padding:8px 0}}
             continue
         html += f"<tr><td>{label}</td>{stat(key, fmt)}</tr>"
     html += f"""</table></section><p>两组交错运行，最多 {config["workers"]} 路并发。首次启动到最后交卷 {m["wall"] / 60:.1f} 分钟，到判分结束 {m["with_grading"] / 60:.1f} 分钟。Token 取自正式会话，未计准备与探针。缓存量不能直接换算为账单。{"推理强度按请求设置。DEFAULT 表示使用客户端默认值。缓存明细缺失时按零计。" if config["provider"] != "codex" else ""}</p>
-<p>每题等权。开启后总 Token 变化 {100 * (m["on"]["total"] / m["off"]["total"] - 1):+.1f}%{note}</p><h2>逐题测试通过数</h2><section><table><thead><tr><th>按分差绝对值排序</th><th>关闭</th><th>开启</th><th>连续分差</th><th>读取或注入记录</th></tr></thead>"""
+<p>每题等权。开启后总 Token 变化 {100 * (m["on"]["total"] / m["off"]["total"] - 1):+.1f}%{note}</p><h2 id="tasks">逐题测试通过数</h2><section><table><thead><tr><th>按分差绝对值排序</th><th>关闭</th><th>开启</th><th>连续分差</th><th>读取或注入记录</th></tr></thead>"""
     if field or skill:
         html = html.replace("逐题测试通过数", "逐题交付分与 Skill 记录")
     for r in sorted(
@@ -454,7 +450,7 @@ a {{padding:8px 0}}
             metrics = [r[a].get("metrics", {}) for a in ARMS]
             for name in dict.fromkeys(k for group in metrics for k in group):
                 values = "".join("<td>" + (f"{m[name]:.2f}" if name in m else "—") + "</td>" for m in metrics)
-                html += f"<tr><td>　{escape(name)}</td>{values}<td></td><td></td></tr>"
+                html += f"<tr class=metric><td>　{escape(name)}</td>{values}<td></td><td></td></tr>"
             continue
         html += (
             f"<tr><td>{escape(r['task'])}{link}</td>"
@@ -464,10 +460,10 @@ a {{padding:8px 0}}
     html += f"""</table></section><h2>如何解读</h2>
 <p>综合卷来自冻结的 30 道 SkillsBench 题。开启组清单 {rows[0]["on"]["skill_count"]} 条，关闭组 0 条。Skill 名称来自文件读取或激活记录。关闭组禁用原生技能入口，无法证明所有文件都不可读。</p>
 <p>整题奖励遵循各题脚本。连续分先计算每题通过测试的比例，再等权平均乘 100。两组共同跳过的检查不计入分母，单边跳过不算通过。Windows 本地移植，调整容器路径，两题用 IronCalc 代替 ssconvert。{network}结果仅适用于这套本地试卷，不能当作官方榜单成绩。</p>
-<p><a href="share.png">查看一图流</a>　<a href="pairs.csv">下载逐题 CSV</a>　<a href="selection.csv">选题指标 CSV</a>　<a href="results.json">查看测试明细 JSON</a></p></html>"""
+<p id="exports"><a href="share.png">查看一图流</a>　<a href="pairs.csv">下载逐题 CSV</a>　<a href="selection.csv">选题指标 CSV</a>　<a href="results.json">查看测试明细 JSON</a></p></html>"""
     if field:
         start = html.index("<p>综合卷来自冻结")
-        end = html.index('<p><a href="share.png">', start)
+        end = html.index('<p id="exports"><a href="share.png">', start)
         html = html[:start] + (
             f"<p>开启组清单 {rows[0]['on']['skill_count']} 条，关闭组 0 条。"
             "每题等权。视频实战题按实测质量计 0–100 分，其他题按有效测试通过比例计分。子项为诊断值，非简单平均。"
@@ -480,7 +476,7 @@ a {{padding:8px 0}}
             "关闭组通过同名禁用条目和读取限制屏蔽 Skill。清单由模型在探针中自报，正式任务检查屏蔽文件和工具事件，无法独立核验每轮完整上下文。",
         )
     if links:
-        html = html.replace("</h1>", '</h1><p>点击逐题成绩中的「查看明细」对照题目、提示词、回复和交付物。明细仅保存在本机，不随回传包分享。</p>', 1)
+        html = html.replace('<h2 id="tasks">', '<p>点击逐题成绩中的「查看明细」对照题目、提示词、回复和交付物。明细仅保存在本机，不随回传包分享。</p><h2 id="tasks">', 1)
     (out / "index.html").write_text(html, encoding="utf8")
 
 

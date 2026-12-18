@@ -3,6 +3,7 @@
 import model_catalog
 import papers
 import skill_choice
+import base64
 import csv
 import json
 import re
@@ -57,6 +58,9 @@ def build(folder, audit):
     )
     template = (BASE / "assets/report.html").read_text("utf-8-sig")
     assets = BASE / "assets"
+    template = template.replace("__THEME__", (assets / "theme.css").read_text("utf8"))
+    bird = base64.b64encode((BASE / "just-fries.png").read_bytes()).decode("ascii")
+    template = template.replace("__BIRD__", bird)
     template = template.replace(
         "</style>", (assets / "runner.css").read_text("utf8") + "</style>", 1
     )

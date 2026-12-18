@@ -139,11 +139,17 @@ $('syncModels').onclick=syncModels
 for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
  const card=add($('choices'),'article','','panel')
  card.dataset.form=id
+ const tier=['screen','quick','pro','all'].indexOf(id.replace('video-',''))
+ if(tier>=0){
+  const mark=add(card,'div','','tier')
+  mark.setAttribute('aria-hidden','true')
+  for(let i=0;i<4;i++)add(mark,'i','',i<=tier?'filled':'')
+ }
  const top=add(card,'div','','between')
  add(top,'h3',videoTier(id)?title.split(' · ')[1]:title);add(top,'span',n+' 题','tag');add(card,'p',desc)
  if(papers[id]?.labels.length){
   let parent=card
-  if(videoTier(id)){
+  if(videoTier(id)||id==='all'){
    parent=add(card,'details','','taskPreview')
    add(parent,'summary','查看 '+n+' 道题目')
   }else card.classList.add('special')
@@ -173,13 +179,12 @@ for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
 }
 function showTopic(){
  const all=topic.value==='all'
- $('currentTopic').textContent=all?'全部类型':topic.value==='video'?'视频剪辑':papers[topic.value].title
  for(const card of $('choices').children){
   const id=card.dataset.form
   card.hidden=all?(id in papers && id!=='all'):topic.value==='video'?!videoTier(id):id!==topic.value
  }
  $('costNote').hidden=!all
- $('topicNote').textContent=all?'前三套为综合卷。选「全题库」覆盖所有类型，或点击「体检类型」选择专项。':topic.value==='video'?'四档逐级嵌套，实战题按交付质量连续计分。每题开关各答一次，均为独立新作答。短卷尚未经过独立模型回测。':'专项卷只筛选题目，仍对比整套 Skill 的开启与关闭。'
+ $('topicNote').textContent=all?'':topic.value==='video'?'四档逐级嵌套，实战题按交付质量连续计分。每题开关各答一次，均为独立新作答。短卷尚未经过独立模型回测。':'专项卷只筛选题目，仍对比整套 Skill 的开启与关闭。'
 }
 topic.onchange=showTopic
 if(['#video','#video-field'].includes(location.hash))topic.value='video'
@@ -238,6 +243,7 @@ function toggleHistory(){
 }
 $('pastToggle').disabled=true
 $('pastToggle').onclick=toggleHistory
+$('pastClose').onclick=()=>{toggleHistory();$('pastToggle').focus()}
 $('pastRefresh').onclick=loadHistory
 $('pastQuery').oninput=displayHistory
 $('pastState').onchange=displayHistory
@@ -278,7 +284,7 @@ async function poll(){
 async function post(action,body){
  if(posting)return
  posting=true;lock(true);$('warn').textContent='';$('stop').disabled=true
- try{render(await api(action,body))}
+ try{render(await api(action,body));if(action==='start')$('job').scrollIntoView({block:'nearest'})}
  catch(e){$('warn').textContent=e.message}
  finally{posting=false;$('stop').disabled=false;lock(!snapshot||snapshot.busy||!available.length);schedule()}
 }
