@@ -380,7 +380,7 @@ a {{padding:8px 0}}
             + f"<td>{delta(r['on']['continuous'] - r['off']['continuous'])}</td><td>{escape(r['on']['reads'] or '—')}</td></tr>"
         )
     html += f"""</table></section><h2>如何解读</h2>
-<p>综合卷来自冻结的 30 道 SkillsBench 题。视频专项和全题库另含两道薯大师自制剪辑题。开启组清单 {rows[0]["on"]["skill_count"]} 条，关闭组 0 条。Skill 名称来自文件读取或激活记录。关闭组禁用原生技能入口，无法证明所有文件都不可读。</p>
+<p>综合卷来自冻结的 30 道 SkillsBench 题。视频专项从 1 道上游题和 29 道薯大师自制题中选题。开启组清单 {rows[0]["on"]["skill_count"]} 条，关闭组 0 条。Skill 名称来自文件读取或激活记录。关闭组禁用原生技能入口，无法证明所有文件都不可读。</p>
 <p>整题奖励遵循各题脚本。连续分先计算每题通过测试的比例，再等权平均乘 100。两组共同跳过的检查不计入分母，单边跳过不算通过。Windows 本地移植，调整容器路径，两题用 IronCalc 代替 ssconvert。{network}结果仅适用于这套本地试卷，不能当作官方榜单成绩。</p>
 <p><a href="share.png">查看一图流</a>　<a href="pairs.csv">下载逐题 CSV</a>　<a href="selection.csv">选题指标 CSV</a>　<a href="results.json">查看测试明细 JSON</a></p></html>"""
     if config["provider"] == "agy":

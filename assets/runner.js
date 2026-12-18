@@ -4,10 +4,13 @@ const forms={
  quick:['快速跑分',23,'估计全卷得分与变化','1 小时 8 分','822 万','53–185 分钟 · 598–2,799 万'],
  pro:['专业测评',30,'原版 30 题综合对照','1 小时 40 分','1,172 万','77–310 分钟 · 809–5,201 万']}
 const papers=__PAPERS__,topic=$('topic')
+const videoTier=id=>id.startsWith('video-')
+const videoText={'video-screen':'去静音、混音与宣传片合成','video-quick':'增加机位切换、转场与变速','video-pro':'增加分轨、遮挡、套底与分屏','video-all':'覆盖全部视频任务，含局部修复与抠像'}
+add(topic,'option','视频剪辑 · 4 档').value='video'
 for(const [id,paper] of Object.entries(papers)){
  const n=paper.chosen.length
- if(id!=='all')add(topic,'option',paper.title+' · '+n+' 题').value=id
- forms[id]=[paper.title,n,id==='all'?'覆盖所有专项，含两道新增视频题':'仅测该类型的实际交付']
+ if(id!=='all'&&!videoTier(id))add(topic,'option',paper.title+' · '+n+' 题').value=id
+ forms[id]=[paper.title,n,videoText[id]||(id==='all'?'覆盖全部 9 个专项':'仅测该类型的实际交付')]
 }
 const clients={agy:'Antigravity',codex:'Codex',gemini:'Gemini CLI',claude:'Claude Code'}
 const buttons=[],live=location.protocol==='http:'&&location.hostname==='127.0.0.1'
@@ -125,17 +128,21 @@ for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
  const card=add($('choices'),'article','','panel')
  card.dataset.form=id
  const top=add(card,'div','','between')
- add(top,'h3',title);add(top,'span',n+' 题','tag');add(card,'p',desc)
+ add(top,'h3',videoTier(id)?title.split(' · ')[1]:title);add(top,'span',n+' 题','tag');add(card,'p',desc)
  if(papers[id]?.labels.length){
-  card.classList.add('special')
-  const list=add(card,'ol')
+  let parent=card
+  if(videoTier(id)){
+   parent=add(card,'details','','taskPreview')
+   add(parent,'summary','查看 '+n+' 道题目')
+  }else card.classList.add('special')
+  const list=add(parent,'ol')
   for(const label of papers[id].labels)add(list,'li',label)
  }
  const metrics=add(card,'div','','metrics')
  for(const [label,v] of (minutes?[['串行参考',minutes],['预计 Token',tokens]]:[['两组作答',2*n+' 次'],['耗时与用量','暂无实测']])){
   const el=add(metrics,'div');add(el,'small',label);add(el,'strong',v)
  }
- const btn=add(card,'button','开始'+title,'primary');buttons.push(btn)
+ const btn=add(card,'button','开始'+(videoTier(id)?title.split(' · ')[1]:title),'primary');buttons.push(btn)
  btn.onclick=()=>{
   if(!snapshot||snapshot.busy||posting)return
   const {agent,entry}=selected()
@@ -151,13 +158,13 @@ for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
 }
 function showTopic(){
  const all=topic.value==='all'
- $('currentTopic').textContent=all?'全部类型':papers[topic.value].title
+ $('currentTopic').textContent=all?'全部类型':topic.value==='video'?'视频剪辑':papers[topic.value].title
  for(const card of $('choices').children){
   const id=card.dataset.form
-  card.hidden=all?(id in papers && id!=='all'):id!==topic.value
+  card.hidden=all?(id in papers && id!=='all'):topic.value==='video'?!videoTier(id):id!==topic.value
  }
  $('costNote').hidden=!all
- $('topicNote').textContent=all?'前三套为综合卷。选「全题库」覆盖所有类型，或点击「体检类型」选择专项。':'专项卷只筛选题目，仍对比整套 Skill 的开启与关闭。'
+ $('topicNote').textContent=all?'前三套为综合卷。选「全题库」覆盖所有类型，或点击「体检类型」选择专项。':topic.value==='video'?'四档逐级包含前一档。每题开关各答一次，均为独立新作答。短卷尚未经过独立模型回测。':'专项卷只筛选题目，仍对比整套 Skill 的开启与关闭。'
 }
 topic.onchange=showTopic
 showTopic()
@@ -169,7 +176,7 @@ async function api(path,body){
  return value
 }
 function render(s){
- if(s.busy&&s.form!==snapshot?.form){topic.value=s.form in papers?s.form:'all';showTopic()}
+ if(s.busy&&s.form!==snapshot?.form){topic.value=videoTier(s.form)?'video':s.form in papers?s.form:'all';showTopic()}
  snapshot=s
  if(!clientBox.options.length){setup(s.clients);syncModels()}
  lock(s.busy||!available.length||posting)

@@ -1,4 +1,8 @@
 """Offline checks for topic selection and paired video inputs."""
+
+import hashlib
+import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,8 +14,10 @@ class TopicTests(unittest.TestCase):
     def test_bank(self):
         papers.validate()
         self.assertEqual(len(papers.TOPICS), 9)
-        self.assertEqual(papers.COUNTS["all"], 32)
-        self.assertEqual(papers.read("all")["chosen"][:30], papers.read("pro")["chosen"])
+        self.assertEqual(papers.COUNTS["all"], 59)
+        self.assertEqual(
+            papers.read("all")["chosen"][:30], papers.read("pro")["chosen"]
+        )
         for task in papers.read("all")["chosen"]:
             src = papers.BASE / "source" / task
             self.assertTrue((src / "environment").is_dir())
@@ -20,22 +26,76 @@ class TopicTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             papers.path("../frozen")
 
+    def test_video_tiers(self):
+        last = []
+        for tier, n in zip(papers.VIDEO, [3, 10, 20, 30], strict=True):
+            spec = papers.read(tier)
+            self.assertEqual(n, len(spec["chosen"]))
+            self.assertEqual(n, len(set(spec["labels"])))
+            self.assertEqual(last, [t for t in spec["chosen"] if t in last])
+            last = spec["chosen"]
+        from run30 import parse_args
+
+        self.assertEqual(parse_args(["run", "--form", "video"]).form, "video-screen")
+
+    def test_video_fingerprints(self):
+        template = (papers.BASE / "method/video_checks.py").read_text("utf8")
+        for task in papers.read("video-all")["chosen"][3:]:
+            with self.subTest(task=task):
+                folder = papers.BASE / "source" / task
+                files = sorted((folder / "environment").iterdir())
+                digest = hashlib.sha256()
+                for path in [papers.BASE / "cards" / (task + ".md"), *files]:
+                    digest.update(
+                        path.name.encode() + hashlib.sha256(path.read_bytes()).digest()
+                    )
+                checks = folder / "verifier"
+                body = (checks / "test_outputs.py").read_text("utf8")
+                self.assertIn(digest.hexdigest(), body)
+                self.assertIn(template, body)
+                data = (checks / "reference.json").read_bytes()
+                self.assertIn(hashlib.sha256(data).hexdigest(), body)
+                spec = json.loads(data)
+                self.assertEqual(len(spec["bands"]), 8 * spec["seconds"])
+
+    def test_mix_reference(self):
+        # Independent expected gain envelopes, with one distinct band per source.
+        for key in ("duck", "promo"):
+            ref = papers.BASE / "source" / ("video-" + key) / "verifier/reference.json"
+            for i, bands in enumerate(json.loads(ref.read_bytes())["bands"]):
+                t = (i + 0.5) / 8
+                if key == "duck":
+                    gains = (0.15, 0.7) if 1 <= t < 2.5 or 4 <= t < 5.5 else (0.65, 0)
+                else:
+                    gains = (0.6 if 2 <= t < 4 else 0, 0.4 * min(1, 6 - t))
+                for offset, gain in zip((3, 19), gains):
+                    for channel in (0, 1):
+                        band = offset + 2 * int(t) + channel
+                        self.assertAlmostEqual(
+                            bands[band][channel], 0.24 * gain, delta=0.008
+                        )
+
     def test_video_inputs(self):
-        tasks = papers.read("video")["chosen"]
-        self.assertEqual(tasks, ["video-silence-remover", "video-sequence", "video-reframe"])
+        tasks = papers.read("video-all")["chosen"]
+        self.assertEqual(
+            tasks[:3], ["video-silence-remover", "video-sequence", "video-reframe"]
+        )
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             for arm in ("on", "off"):
                 (root / arm).mkdir()
-                a.save(root / "evidence" / f"probe{arm}.json", {"count": int(arm == "on")})
+                a.save(
+                    root / "evidence" / f"probe{arm}.json", {"count": int(arm == "on")}
+                )
             for task in tasks[1:]:
                 src = root / "source" / task / "environment"
-                src.mkdir(parents=True)
-                (src / "raw.mp4").write_bytes(b"paired input")
+                shutil.copytree(papers.BASE / "source" / task / "environment", src)
             pilot30.setup(root, keys=tasks[1:], native="agy")
             for task in tasks[1:]:
-                prompts = [a.read(root / "preflight" / arm / f"{task}.json")["prompt"]
-                           for arm in ("on", "off")]
+                prompts = [
+                    a.read(root / "preflight" / arm / f"{task}.json")["prompt"]
+                    for arm in ("on", "off")
+                ]
                 self.assertEqual(prompts[0], prompts[1])
                 self.assertIn("edit.mp4", prompts[0])
                 self.assertIn("raw.mp4", prompts[0])

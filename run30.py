@@ -248,7 +248,8 @@ def parse_args(argv=None):
     p.add_argument(
         "--agent", choices=["auto", "claude", "gemini", "codex", "agy"], default="auto"
     )
-    p.add_argument("--form", choices=papers.PROFILES)
+    p.add_argument("--form", choices=papers.PROFILES,
+                   type=lambda key: "video-screen" if key == "video" else key)
     p.add_argument(
         "--view", action="store_true", help="Open local static report after audit"
     )
