@@ -26,6 +26,17 @@ class TopicTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             papers.path("../frozen")
 
+    def test_combined_previews(self):
+        from dashboard import combined_previews
+
+        previews = combined_previews()
+        self.assertEqual(set(previews), {*papers.STANDARD, "all"})
+        for key, rows in previews.items():
+            self.assertEqual(len(rows), papers.COUNTS[key])
+            for task, row in zip(papers.read(key)["chosen"], rows, strict=True):
+                self.assertTrue(row["topic"])
+                self.assertEqual(row, previews["all"][papers.read("all")["chosen"].index(task)])
+
     def test_video_tiers(self):
         last = []
         for tier, n in zip(papers.VIDEO, [3, 10, 20, 35], strict=True):

@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import bench
-from skill_evidence import inspect_session
+from skill_evidence import PluginFallback, frozen_paths, inspect_session
 
 def read(p):
     return json.loads(p.read_bytes())
@@ -41,12 +41,16 @@ def stage(root):
     skills = bench.list_skills(root / "on", common)
     wanted = bench.visible_paths(skills)
     flags = {"on": common, "off": common + bench.override(skills)}
-    control = bench.list_skills(root / "off", flags["off"])
-    if any(item["enabled"] for item in control):
-        raise ValueError("Codex control still has enabled skills")
-    if sorted((s["path"], s["name"]) for s in control) != sorted(
-        (s["path"], s["name"]) for s in skills
-    ):
+    expected = sorted((s["path"], s["name"]) for s in skills)
+    for delay in (0, 1, 3):
+        if delay:
+            time.sleep(delay)
+        control = bench.list_skills(root / "off", flags["off"])
+        if any(item["enabled"] for item in control):
+            raise ValueError("Codex control still has enabled skills")
+        if sorted((s["path"], s["name"]) for s in control) == expected:
+            break
+    else:
         raise ValueError("Codex plugin inventory changed between groups")
     save(root / "flags.json", flags)
     save(
@@ -78,25 +82,51 @@ def command(flags):
     ]
 
 
+def confirm_plugins(root, flags):
+    """Wait for the frozen inventory to return, without starting a model turn."""
+    expected = frozen_paths(root)
+    for delay in (1, 3, 6):
+        time.sleep(delay)
+        skills = bench.list_skills(root / "on", flags)
+        if bench.visible_paths(skills) == expected:
+            return
+    raise ValueError("Skill inventory mismatch: remote plugins did not recover")
+
+
 def runtime_probes(root):
     # Verify the actual CLI sessions, not only debug prompt-input.
     for arm, flags in read(root / "flags.json").items():
-        run = sp.run(
-            command(flags),
-            cwd=root / arm,
-            input=b"Reply only OK without tools.",
-            capture_output=True,
-            timeout=100,
-            check=True,
-        )
-        events = [json.loads(line) for line in run.stdout.splitlines()]
-        if events[-1]["type"] != "turn.completed":
-            raise ValueError("Probe failed")
-        evidence = inspect_session(root, arm, events)
+        for attempt in range(2):
+            run = sp.run(
+                command(flags),
+                cwd=root / arm,
+                input=b"Reply only OK without tools.",
+                capture_output=True,
+                timeout=100,
+                check=True,
+            )
+            events = [json.loads(line) for line in run.stdout.splitlines()]
+            if events[-1]["type"] != "turn.completed":
+                raise ValueError("Probe failed")
+            try:
+                evidence = inspect_session(root, arm, events)
+                break
+            except PluginFallback:
+                if attempt or arm != "on":
+                    raise
+                save(root / "rejected" / (events[0]["thread_id"] + ".json"), events)
+                confirm_plugins(root, flags)
         save(root / "evidence" / ("probe" + arm + ".json"), evidence)
 
 
 def solve(root, k, arm):
+    rejected = root / "rejected" / arm / k
+    if rejected.exists():
+        raise ValueError("Incomplete previous retry. Preserve it and use a new id.")
+    return _attempt(root, k, arm, rejected)
+
+
+def _attempt(root, k, arm, rejected):
     work = root / arm / k
     flags = read(root / "flags.json")[arm]
     pre = read(root / "preflight" / arm / (k + ".json"))
@@ -133,7 +163,26 @@ def solve(root, k, arm):
         x["usage"] for x in events if x["type"] == "turn.completed" and x.get("usage")
     ]
     items = [x["item"] for x in events if x["type"] == "item.completed"]
-    evidence = inspect_session(root, arm, events)
+    try:
+        evidence = inspect_session(root, arm, events)
+    except PluginFallback as exc:
+        if rejected is None or arm != "on" or code or not usages:
+            raise
+        from pilot30 import prepare_work
+
+        rejected.mkdir(parents=True)
+        wasted = sum(u["input_tokens"] + u["output_tokens"] for u in usages)
+        save(rejected / "attempt.json", dict(
+            thread=events[0]["thread_id"], reason=str(exc), usage=usages,
+            total=wasted, seconds=round(end - started, 2),
+        ))
+        print(f"Plugin fallback {k} {arm}, excluded {wasted} tokens", flush=True)
+        confirm_plugins(root, flags)
+        work.rename(rejected / "work")
+        for suffix in (".stderr", ".jsonl"):
+            (log / (k + suffix)).rename(rejected / (k + suffix))
+        prepare_work(root, arm, k)
+        return _attempt(root, k, arm, None)
     save(root / "evidence" / arm / (k + ".json"), evidence)
     steps = [x for x in items if x["type"] == "command_execution"]
     reads = evidence["read_paths"]

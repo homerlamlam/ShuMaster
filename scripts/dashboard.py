@@ -49,6 +49,19 @@ def describe(folder, audit):
     )
 
 
+def combined_previews():
+    labels = {}
+    for key in papers.TOPICS:
+        paper = papers.SPECIAL[key]
+        topic = paper["title"].split(" · ")[0]
+        for task, label in zip(paper["chosen"], paper["labels"], strict=True):
+            labels[task] = {"label": label, "topic": topic}
+    return {
+        key: [labels[task] for task in papers.read(key)["chosen"]]
+        for key in (*papers.STANDARD, "all")
+    }
+
+
 def build(folder, audit):
     describe(folder, audit)
     data = (
@@ -74,6 +87,8 @@ def build(folder, audit):
         "</script><script>"
         + (assets / "runner.js").read_text("utf8").replace(
             "__SKILLS__", json.dumps(skill_choice.choices(audit["rows"]))
+        ).replace(
+            "__PREVIEWS__", json.dumps(combined_previews()).replace("<", "\\u003c")
         ).replace(
             "__PAPERS__", json.dumps(papers.SPECIAL).replace("<", "\\u003c")
         ).replace(

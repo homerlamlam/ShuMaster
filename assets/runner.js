@@ -3,7 +3,7 @@ const forms={
  screen:['极速体检',3,'初步定位有差异的任务','9 分钟','106 万','9–30 分钟 · 88–426 万'],
  quick:['快速跑分',23,'估计全卷得分与变化','1 小时 8 分','822 万','53–185 分钟 · 598–2,799 万'],
  pro:['专业测评',30,'原版 30 题综合对照','1 小时 40 分','1,172 万','77–310 分钟 · 809–5,201 万']}
-const papers=__PAPERS__,topic=$('topic')
+const papers=__PAPERS__,previews=__PREVIEWS__,topic=$('topic')
 const videoTier=id=>id.startsWith('video-')
 const skillBox=$('skill')
 for(const name of __SKILLS__)add(skillBox,'option',name).value=name
@@ -147,15 +147,18 @@ for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
  }
  const top=add(card,'div','','between')
  add(top,'h3',videoTier(id)?title.split(' · ')[1]:title);add(top,'span',n+' 题','tag');add(card,'p',desc)
- if(papers[id]?.labels.length){
+ const tasks=previews[id]||papers[id].labels.map(label=>({label}))
+ if(tasks.length){
   let parent=card
-  if(videoTier(id)||id==='all'){
+  if(videoTier(id)||previews[id]){
    parent=add(card,'details','','taskPreview')
-   add(parent,'summary','查看 '+n+' 道题目')
+   add(parent,'summary','查看 '+tasks.length+' 道题目')
   }else card.classList.add('special')
   const list=add(parent,'ol')
-  papers[id].labels.forEach((label,i)=>{
-   add(list,'li',papers[id].chosen[i].startsWith('field-')?'实战 · '+label:label)
+  tasks.forEach(({label,topic},i)=>{
+   const field=papers[id]?.chosen[i].startsWith('field-')
+   const item=add(list,'li',field?'实战 · '+label:label)
+   if(topic)add(item,'small',' · '+topic)
   })
  }
  const metrics=add(card,'div','','metrics')

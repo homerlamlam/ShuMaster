@@ -37,6 +37,9 @@ def detect():
 def explain(line):
     text = line.lower()
     for term, msg in [
+        ("skill inventory mismatch", "Codex 技能清单与预检不一致。已保留记录，请检查插件同步后重新测评。"),
+        ("codex plugin inventory changed", "Codex 两组插件清单不一致，请等待插件同步后重新测评。"),
+        ("codex skill inventory did not stabilize", "Codex 技能清单仍在变化，请等待插件同步后重新测评。"),
         ("selected skill unavailable", "指定的 Skill 在当前客户端不可用或重名，请更换或切回自主选择。"),
         ("quota", "请检查客户端登录、额度和模型可用性。"),
         ("missing executable", "本机缺少运行依赖，请让 Agent 查看检查结果。"),

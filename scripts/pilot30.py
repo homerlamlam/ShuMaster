@@ -41,24 +41,7 @@ def setup(root, keys=None, native=False, skill=""):
                 PROTOCOL + "Local task inputs: " + (files or "(none)") + "\n" + prompt
             )
         for arm in ["on", "off"]:
-            wd = root / arm / k
-            wd.mkdir()
-            for f in src.iterdir():
-                if f.name in ("Dockerfile", "skills", "groundtruth"):
-                    continue
-                dest = wd / f.name
-                if k == "lab-unit-harmonization":
-                    dest = wd / "environment" / f.name
-                if f.is_dir():
-                    shutil.copytree(f, dest)
-                else:
-                    shutil.copyfile(f, dest)
-            if k.startswith("manufacturing-") or k in (
-                "exam-block-sequencing",
-                "lake-warming-attribution",
-                "ada-bathroom-plan-repair",
-            ):
-                (wd / "output").mkdir(exist_ok=True)
+            prepare_work(root, arm, k)
             a.save(
                 root / "preflight" / arm / (k + ".json"),
                 dict(
@@ -81,3 +64,25 @@ def setup(root, keys=None, native=False, skill=""):
 
         if hashes("on") != hashes("off"):
             raise ValueError(k)
+
+
+def prepare_work(root, arm, k):
+    src = root / "source" / k / "environment"
+    wd = root / arm / k
+    wd.mkdir()
+    for f in src.iterdir():
+        if f.name in ("Dockerfile", "skills", "groundtruth"):
+            continue
+        dest = wd / f.name
+        if k == "lab-unit-harmonization":
+            dest = wd / "environment" / f.name
+        if f.is_dir():
+            shutil.copytree(f, dest)
+        else:
+            shutil.copyfile(f, dest)
+    if k.startswith("manufacturing-") or k in (
+        "exam-block-sequencing",
+        "lake-warming-attribution",
+        "ada-bathroom-plan-repair",
+    ):
+        (wd / "output").mkdir(exist_ok=True)

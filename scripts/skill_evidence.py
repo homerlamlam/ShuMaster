@@ -6,6 +6,21 @@ import re
 from pathlib import Path
 
 
+class PluginFallback(ValueError):
+    """A session lost the entire remote catalog, possibly exposing bundled copies."""
+
+
+def frozen_paths(root):
+    entries = json.loads((root / "catalog.json").read_bytes())
+    paths = {Path(x["path"]) for x in entries}
+    if len(paths) != len(entries) or any(
+        hashlib.sha256(Path(x["path"]).read_bytes()).hexdigest() != x["sha256"]
+        for x in entries
+    ):
+        raise ValueError("Skill inventory mismatch: frozen files changed")
+    return paths
+
+
 def inspect_session(root, arm, events):
     thread = events[0]["thread_id"]
     if not re.fullmatch(r"[a-f0-9-]{36}", thread):
@@ -28,24 +43,22 @@ def inspect_session(root, arm, events):
     catalog = []
     for alias, part in re.findall(r"\(file: (r\d+)/(.+?/SKILL.md)\)", context):
         catalog.append(Path(roots[alias]) / part)
-    expected = (
-        {
-            Path(x["path"]): x["sha256"]
-            for x in json.loads((root / "catalog.json").read_bytes())
-        }
-        if arm != "off"
-        else {}
-    )
-    if (
-        set(catalog) != set(expected)
-        or len(catalog) != len(expected)
-        or context.count("(file: ") != len(catalog)
-        or any(
-            hashlib.sha256(p.read_bytes()).hexdigest() != h for p, h in expected.items()
-        )
-    ):
-        raise ValueError(
-            f"Skill inventory mismatch {len(catalog)} vs {len(expected)}: {set(catalog) ^ set(expected)}"
+    expected = frozen_paths(root) if arm != "off" else set()
+    actual = set(catalog)
+    if len(actual) != len(catalog) or context.count("(file: ") != len(catalog):
+        raise ValueError("Skill inventory mismatch: duplicate or unreadable paths")
+    if actual != expected:
+        remote = {p for p in expected if "openai-curated-remote" in p.parts}
+        extra = actual - expected
+        error = ValueError
+        if (remote and expected - actual == remote and all(
+            "openai-bundled" in p.parts and p.parent.name in {q.parent.name for q in remote}
+            for p in extra
+        )):
+            error = PluginFallback
+        raise error(
+            f"Skill inventory mismatch {len(actual)} vs {len(expected)}: "
+            f"missing {len(expected - actual)}, unexpected {len(extra)}"
         )
     injected = [
         n
