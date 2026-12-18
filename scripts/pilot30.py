@@ -1,7 +1,6 @@
 """Local SkillsBench snapshot. Read a frozen task manifest and check every session."""
 
-from pathlib import Path
-import argparse, hashlib, concurrent.futures, os, re, shutil, time
+import hashlib, re, shutil
 import advanced as a
 import official as o
 
@@ -80,39 +79,3 @@ def setup(root, keys=None, native=False):
 
         if hashes("on") != hashes("off"):
             raise ValueError(k)
-
-
-def run(root, workers):
-    for key in [
-        "OMP_NUM_THREADS",
-        "OPENBLAS_NUM_THREADS",
-        "MKL_NUM_THREADS",
-        "NUMEXPR_NUM_THREADS",
-    ]:
-        os.environ[key] = "1"
-    keys = a.read(root / "frozen.json")["chosen"]
-    jobs = [
-        (k, arm)
-        for i, k in enumerate(keys)
-        for arm in (("on", "off") if i % 2 == 0 else ("off", "on"))
-        if not (root / "trace" / arm / (k + ".jsonl")).exists()
-    ]
-    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
-        results = [pool.submit(a.solve, root, k, arm) for k, arm in jobs]
-        for f in concurrent.futures.as_completed(results):
-            try:
-                f.result()
-            except Exception as e:
-                print(type(e).__name__, str(e)[:170], flush=True)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("root", type=Path)
-    parser.add_argument("--setup", action="store_true")
-    parser.add_argument("--workers", type=int, default=6)
-    args = parser.parse_args()
-    root = args.root.resolve()
-    if args.setup:
-        setup(root)
-    run(root, args.workers)

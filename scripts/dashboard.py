@@ -1,14 +1,11 @@
-"""One offline page for the inventory and all matching work samples."""
+"""Assemble the local audit page and benchmark controls."""
 
-import base64
 import csv
-import hashlib
 import json
 import re
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
-MODES = ("off", "natural", "explicit")
 
 
 def load(f):
@@ -48,92 +45,10 @@ def describe(folder, audit):
     )
 
 
-def media(path, mime):
-    return (
-        "data:"
-        + mime
-        + ";base64,"
-        + base64.b64encode(path.read_bytes()).decode("ascii")
-    )
-
-
-def collect(work, rows):
-    matches = {(r["name"], r.get("hash")) for r in rows}
-    samples = []
-    for item in load(work / "work.json")["results"]:
-        name = item["name"]
-        if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", name):
-            raise ValueError("invalid name")
-        if (name, item["off"]["skill"]) not in matches:
-            continue
-        t = work / "tasks" / (name + ".json")
-        task = load(t)
-        ext = task["kind"]
-        if ext not in ("md", "html", "tsx", "js", "json"):
-            raise ValueError("unknown artifact")
-        row = {
-            "hash": item["off"]["skill"],
-            "name": name,
-            "title": item["title"],
-            "kind": ext,
-            "brief": task["brief"],
-            "rubric": task["rubric"],
-            "fixture": task["fixture"],
-            "advice": item.get("advice", ""),
-        }
-        for mode in MODES:
-            x = item[mode]
-            folder = work / "output" / name / mode
-            src = folder / ("delivery." + ext)
-            if (
-                x["skill"] != item["off"]["skill"]
-                or hashlib.sha256(t.read_bytes()).hexdigest() != x["task"]
-                or hashlib.sha256(src.read_bytes()).hexdigest() != x["artifact"]
-            ):
-                raise ValueError("changed evidence " + name)
-            v = {
-                k: x[k]
-                for k in [
-                    "score",
-                    "valid",
-                    "read",
-                    "seconds",
-                    "grade",
-                    "model",
-                    "input",
-                    "output",
-                    "cached",
-                ]
-            }
-            v["passed"] = x["check"]["passed"]
-            v["source"] = src.read_text("utf8")
-            if ext in ("html", "tsx") and (folder / "preview.mp4").exists():
-                v["video"] = media(folder / "preview.mp4", "video/mp4")
-                if (folder / "frame-41.png").exists():
-                    v["poster"] = media(folder / "frame-41.png", "image/png")
-            row[mode] = v
-        samples.append(row)
-    return samples
-
-
-def build(folder, audit, work=None, output=None):
+def build(folder, audit):
     describe(folder, audit)
-    if (folder / "benchmark.json").exists():
-        audit["benchmark"] = load(folder / "benchmark.json")
-    bundle = folder / "comparisons.json"
-    if work:
-        samples = collect(work, audit["rows"])
-        if not samples:
-            raise ValueError("No work matched these Skill versions")
-        bundle.write_text(json.dumps(samples, ensure_ascii=False), encoding="utf8")
-    versions = {(r["name"], r.get("hash")) for r in audit["rows"]}
-    samples = (
-        [s for s in load(bundle) if (s["name"], s["hash"]) in versions]
-        if bundle.exists()
-        else []
-    )
     data = (
-        json.dumps(dict(audit, samples=samples), ensure_ascii=False)
+        json.dumps(audit, ensure_ascii=False)
         .replace("<", "\\u003c")
         .replace(">", "\\u003e")
     )
@@ -155,5 +70,3 @@ def build(folder, audit, work=None, output=None):
     )
     html = template.replace("__DATA__", data)
     (folder / "index.html").write_text(html, encoding="utf8")
-    if output and output != folder:
-        (output / "index.html").write_text(html, encoding="utf8")
