@@ -1,0 +1,14 @@
+{
+  "profile": "design",
+  "title": "工程设计与检测",
+  "chosen": [
+    "manufacturing-equipment-maintenance",
+    "ada-bathroom-plan-repair",
+    "3d-scan-calc"
+  ],
+  "labels": [
+    "设备维护分析",
+    "无障碍卫生间平面修复",
+    "三维扫描计算"
+  ]
+}

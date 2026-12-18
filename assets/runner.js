@@ -2,44 +2,164 @@
 const forms={
  screen:['极速体检',3,'初步定位有差异的任务','9 分钟','106 万','9–30 分钟 · 88–426 万'],
  quick:['快速跑分',23,'估计全卷得分与变化','1 小时 8 分','822 万','53–185 分钟 · 598–2,799 万'],
- pro:['专业测评',30,'完整对照全部本地题目','1 小时 40 分','1,172 万','77–310 分钟 · 809–5,201 万']}
+ pro:['专业测评',30,'原版 30 题综合对照','1 小时 40 分','1,172 万','77–310 分钟 · 809–5,201 万']}
+const papers=__PAPERS__,topic=$('topic')
+for(const [id,paper] of Object.entries(papers)){
+ const n=paper.chosen.length
+ if(id!=='all')add(topic,'option',paper.title+' · '+n+' 题').value=id
+ forms[id]=[paper.title,n,id==='all'?'覆盖所有专项，含两道新增视频题':'仅测该类型的实际交付']
+}
 const clients={agy:'Antigravity',codex:'Codex',gemini:'Gemini CLI',claude:'Claude Code'}
 const buttons=[],live=location.protocol==='http:'&&location.hostname==='127.0.0.1'
 let snapshot=null,request=null,posting=false,timer
+let catalog=__MODELS__,available=[],synced={},failed=[],syncing=false
+const familyBox=$('family'),modelBox=$('model'),levelBox=$('effort'),clientBox=$('client')
+const levels={default:'客户端默认',none:'关闭',minimal:'最低',low:'低',medium:'中',high:'高',xhigh:'极高',max:'最高',ultra:'超高',persistent:'持续'}
 function lock(active){
- for(const e of [...buttons,$('client'),$('model'),$('effort')])e.disabled=active
+ for(const e of buttons)e.disabled=active||syncing||!modelBox.value
+ topic.disabled=!!snapshot?.busy||posting
+ for(const e of [familyBox,clientBox,modelBox,levelBox])e.disabled=live&&(active||syncing)
+ $('syncModels').disabled=!live||!snapshot||snapshot.busy||posting||syncing
 }
-function clientSettings(){
- const agent=$('client').value
- $('model').value=agent==='agy'?'gemini-4-neon-medium':''
- $('model').placeholder=agent==='agy'?'输入模型 ID':'客户端默认模型'
- $('effort').value='default'
- $('effort').hidden=agent==='agy'||agent==='gemini'
+// A model can have multiple routes. Keep the exact CLI arguments on each one.
+const families=new Map()
+function series(key,label){
+ const name=(key+' '+label).toLowerCase()
+ if(/\bgpt|\bo[1-9]\b/.test(name))return 'GPT'
+ if(name.includes('gemini'))return 'Gemini'
+ if(name.includes('claude'))return 'Claude'
+ return '其他'
 }
-$('client').onchange=clientSettings
+function normalize(value){
+ return value.toLowerCase().replace(/[ _.-]+/g,'-')
+}
+function setup(list){
+ available=list
+ const previous=familyBox.value
+ families.clear()
+ familyBox.replaceChildren()
+ const rank=k=>failed.includes(k)?2:synced[k]?0:1
+ const agents=Object.keys(catalog).filter(k=>list.includes(k)).sort((a,b)=>rank(a)-rank(b))
+ for(const agent of agents){
+  for(const [key,entry] of Object.entries(catalog[agent])){
+   if(key==='default')continue
+   const family=series(key,entry.label)
+   if(!families.has(family))families.set(family,new Map())
+   const models=families.get(family)
+   const id=key.toLowerCase(),label=normalize(entry.label)
+   const model=models.get(id)||[...models.values()].find(m=>normalize(m.label)===label)
+   const route={agent,entry}
+   if(model)model.routes.push(route)
+   else models.set(id,{label:entry.label,routes:[route]})
+  }
+ }
+ for(const name of ['GPT','Gemini','Claude','其他']){
+  if(families.has(name))add(familyBox,'option',name).value=name
+ }
+ if(families.has(previous))familyBox.value=previous
+ showModels(previous===familyBox.value)
+}
+function showModels(keep=false){
+ const old=modelBox.value
+ modelBox.replaceChildren()
+ const models=families.get(familyBox.value)
+ if(models){
+  for(const [id,m] of models)add(modelBox,'option',m.label).value=id
+  if(keep&&models.has(old))modelBox.value=old
+ }
+ showClients(keep&&modelBox.value===old)
+}
+function routes(){
+ return families.get(familyBox.value)?.get(modelBox.value)?.routes||[]
+}
+function showClients(keep=false){
+ const old=clientBox.value
+ clientBox.replaceChildren()
+ add(clientBox,'option','自动匹配').value=''
+ const compatible=new Set(routes().map(r=>r.agent))
+ for(const agent of compatible)add(clientBox,'option',clients[agent]).value=agent
+ if(keep&&compatible.has(old))clientBox.value=old
+ showLevels(keep?levelBox.value:null)
+}
+function candidates(){
+ return routes().filter(r=>!clientBox.value||r.agent===clientBox.value)
+}
+function selected(){
+ return candidates().find(r=>Object.hasOwn(r.entry.options,levelBox.value))||{}
+}
+function showLevels(previous){
+ levelBox.replaceChildren()
+ const options=new Set(candidates().flatMap(r=>Object.keys(r.entry.options)))
+ for(const level of new Set([...Object.keys(levels),...options])){
+  if(!options.has(level))continue
+  const label=level==='default'?levels.default:(levels[level]?levels[level]+' · '+level:level)
+  add(levelBox,'option',label).value=level
+ }
+ if(options.has(previous))levelBox.value=previous
+ else if(!options.has('default')&&options.has('medium'))levelBox.value='medium'
+ showSource()
+}
+function showSource(){
+ const {agent}=selected()
+ if(!agent){$('modelStatus').textContent='未检测到可用模型，安装客户端后可重新同步。';return}
+ const source=synced[agent]?'上次同步 '+new Date(synced[agent]*1000).toLocaleTimeString():'预置清单，实际可用性取决于账号'
+ $('modelStatus').textContent=source+(failed.length?' · 部分清单同步失败，沿用原清单':'')
+ clientBox.options[0].textContent=clientBox.value?'自动匹配':'自动匹配 · '+clients[agent]
+}
+async function syncModels(){
+ if(!snapshot||snapshot.busy||syncing||posting||$('confirmRun').open)return
+ syncing=true;lock(false);$('modelStatus').textContent='正在读取客户端模型清单…'
+ try{
+  const result=await api('models',{ticket:snapshot.ticket})
+  catalog=result.catalog;synced=result.synced;failed=result.failed
+  setup(result.clients)
+ }catch(e){showLevels(levelBox.value);$('modelStatus').textContent+=' · 同步失败，请稍后重试'}
+ finally{syncing=false;lock(!snapshot||snapshot.busy||posting||!available.length)}
+}
+familyBox.onchange=()=>showModels()
+modelBox.onchange=()=>showClients()
+clientBox.onchange=()=>showLevels(levelBox.value)
+levelBox.onchange=showSource
+$('syncModels').onclick=syncModels
 for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
  const card=add($('choices'),'article','','panel')
+ card.dataset.form=id
  const top=add(card,'div','','between')
  add(top,'h3',title);add(top,'span',n+' 题','tag');add(card,'p',desc)
+ if(papers[id]?.labels.length){
+  card.classList.add('special')
+  const list=add(card,'ol')
+  for(const label of papers[id].labels)add(list,'li',label)
+ }
  const metrics=add(card,'div','','metrics')
- for(const [label,v] of [['预计耗时',minutes],['预计 Token',tokens]]){
+ for(const [label,v] of (minutes?[['串行参考',minutes],['预计 Token',tokens]]:[['两组作答',2*n+' 次'],['耗时与用量','暂无实测']])){
   const el=add(metrics,'div');add(el,'small',label);add(el,'strong',v)
  }
  const btn=add(card,'button','开始'+title,'primary');buttons.push(btn)
  btn.onclick=()=>{
   if(!snapshot||snapshot.busy||posting)return
-  const agent=$('client').value,model=$('model').value.trim()||'default',effort=$('effort').value
-  if(!/^[a-z0-9][a-z0-9_.-]{0,119}$/i.test(model)||(agent==='agy'&&model==='default')){
-    $('warn').textContent='请输入客户端可用的模型 ID。';$('model').focus();return
-  }
+  const {agent,entry}=selected()
+  if(!entry||syncing||!available.includes(agent))return
+  const [model,effort]=entry.options[levelBox.value]
   request={form:id,agent,model,effort,ticket:snapshot.ticket}
   $('confirmTitle').textContent=title+' · '+n+' 题'
-  $('chosen').textContent=[clients[agent],model==='default'?'默认模型':model,effort==='default'?'':effort].filter(Boolean).join(' / ')
-  $('cost').textContent='双探针通过后自动开始 '+2*n+' 次作答。预计 '+minutes+'，约 '+tokens+' Token。'+(id==='pro'?'含联网取数与长时间求解任务，可能超时。':'')
+  $('chosen').textContent=[entry.label,levelBox.selectedOptions[0].textContent,clients[agent]].join(' / ')
+  $('cost').textContent='双探针通过后最多 5 路并发，共 '+2*n+' 次作答。停止后，已启动的作答仍可能消耗额度。'+(minutes?'历史串行参考 '+minutes+'，约 '+tokens+' Token。':'暂无可靠的耗时和 Token 估计。')+(['pro','all','finance'].includes(id)?'含联网取数题。':'')+(['pro','all','energy'].includes(id)?'含长时间求解题，可能超时。':'')
   $('confirmRun').showModal()
  }
- add($('ranges'),'p',title+'　'+range+' Token')
+ if(range)add($('ranges'),'p',title+'　'+range+' Token')
 }
+function showTopic(){
+ const all=topic.value==='all'
+ for(const card of $('choices').children){
+  const id=card.dataset.form
+  card.hidden=all?(id in papers && id!=='all'):id!==topic.value
+ }
+ $('costNote').hidden=!all
+ $('topicNote').textContent=all?'前三套为综合卷。选「全题库」覆盖所有类型，或在高级设置中选择专项。':'专项卷只筛选题目，仍对比整套 Skill 的开启与关闭。'
+}
+topic.onchange=showTopic
+showTopic()
 $('back').onclick=()=>$('confirmRun').close()
 async function api(path,body){
  const res=await fetch('./'+path,body?{method:'POST',headers:{'Content-Type':'application/json','X-ShuMaster':'1'},body:JSON.stringify(body)}:{cache:'no-store'})
@@ -48,13 +168,10 @@ async function api(path,body){
  return value
 }
 function render(s){
+ if(s.busy&&s.form!==snapshot?.form){topic.value=s.form in papers?s.form:'all';showTopic()}
  snapshot=s
- if(!$('client').options.length){
-  for(const k of s.clients)add($('client'),'option',clients[k]).value=k
-  clientSettings()
- }
- lock(s.busy||!s.clients.length||posting)
- if(!s.clients.length)$('warn').textContent='未检测到可用的原生 CLI。请让当前 Agent 检查其终端客户端。'
+ if(!clientBox.options.length){setup(s.clients);syncModels()}
+ lock(s.busy||!available.length||posting)
  if(s.phase==='idle')return
  $('job').hidden=false
  $('phase').textContent=forms[s.form][0]+' · '+(s.stopping&&s.busy?'等待当前步骤结束':s.phase)
@@ -84,11 +201,14 @@ async function post(action,body){
  posting=true;lock(true);$('warn').textContent='';$('stop').disabled=true
  try{render(await api(action,body))}
  catch(e){$('warn').textContent=e.message}
- finally{posting=false;$('stop').disabled=false;lock(!snapshot||snapshot.busy||!snapshot.clients.length);schedule()}
+ finally{posting=false;$('stop').disabled=false;lock(!snapshot||snapshot.busy||!available.length);schedule()}
 }
 $('go').onclick=()=>{$('confirmRun').close();post('start',request)}
 $('stop').onclick=()=>post('stop',{id:snapshot.id})
 lock(true)
-if(live)poll()
-else $('warn').textContent='这是离线副本。请让 Agent 打开薯大师本机报告，即可在页面启动评测。'
+if(live){
+ poll()
+ setInterval(()=>{if(!document.hidden)syncModels()},300000)
+}else setup(Object.keys(catalog))
+if(!live)$('warn').textContent='这是离线副本。请让 Agent 打开薯大师本机报告，即可在页面启动评测。'
 })()

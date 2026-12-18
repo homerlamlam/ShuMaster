@@ -1,0 +1,12 @@
+{
+  "profile": "code",
+  "title": "编程与算法",
+  "chosen": [
+    "llm-prefix-cache-replay",
+    "parallel-tfidf-search"
+  ],
+  "labels": [
+    "模拟大模型前缀缓存",
+    "并行文本检索"
+  ]
+}

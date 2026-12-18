@@ -1,5 +1,6 @@
 """Render a local, portable PNG from a report or a return archive."""
 
+import papers
 import ast, json, os, sys, zipfile
 from pathlib import Path
 from collections import Counter
@@ -16,8 +17,9 @@ def names(r):
 
 def draw(data, out):
     rows = data["rows"]
+    profile = data["selection"].get("profile", "pro")
     if (
-        len(rows) not in (3, 23, 30)
+        data["selection"] != papers.read(profile)
         or [r["task"] for r in rows] != data["selection"]["chosen"]
     ):
         raise ValueError("Mismatched form")
@@ -107,9 +109,9 @@ def draw(data, out):
         415,
         "rt",
     )
-    tag = {3: "极速体检 · 3 题初筛", 23: "快速跑分 · 23 题", 30: "专业测评 · 30 题"}[
-        len(rows)
-    ]
+    title = (papers.SPECIAL[profile]["title"] if profile in papers.SPECIAL else
+             {"screen": "极速体检", "quick": "快速跑分", "pro": "专业测评"}[profile])
+    tag = f"{title} · {len(rows)} 题"
     text(1005, 890, tag, 33, navy, "msyhbd", 420, "rt")
     text(72, 899, "SKILLS", 44, navy, "arialbi")
     d.line((254, 919, 624, 919), "#c7c4bd", 3)

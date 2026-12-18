@@ -7,6 +7,41 @@ from http.client import HTTPConnection
 import run30
 import web_report as web
 import dashboard
+import model_catalog
+
+
+class RunnerTests(unittest.TestCase):
+    def test_workers(self):
+        for agent in web.AGENTS:
+            for form in web.FORMS:
+                cmd = ["run", "--agent", agent, "--form", form]
+                self.assertEqual(run30.parse_args(cmd).workers, 5)
+                self.assertEqual(run30.parse_args(cmd + ["--workers", "1"]).workers, 1)
+
+    def test_screen_parallel_pairs(self):
+        barrier = threading.Barrier(5, timeout=5)
+        tasks = ["a", "b", "c"]
+
+        def answer(root, runner, cfg, arm, task):
+            if (arm, task) != ("off", "c"):
+                barrier.wait()
+            return arm, task
+
+        with (
+            patch("run30.sha", return_value="hash"),
+            patch("run30.a.read", return_value={"chosen": tasks}),
+            patch("run30.trial", side_effect=answer),
+            patch("run30.grade30.grade") as grade,
+            patch("run30.export_report") as export,
+            patch("sys.stdout", new_callable=io.StringIO),
+        ):
+            cfg = dict(form="hash", workers=run30.parse_args(["run", "--form", "screen"]).workers)
+            run30.execute(Path.cwd(), None, cfg)
+            self.assertCountEqual(
+                [call.args[1:] for call in grade.call_args_list],
+                [(arm, task) for task in tasks for arm in ("on", "off")],
+            )
+            export.assert_called_once()
 
 
 class LocalTests(unittest.TestCase):
@@ -70,6 +105,49 @@ class LocalTests(unittest.TestCase):
                 self.assertEqual(self.call("start", {**self.data, **changes})[0], 400)
             proc.assert_not_called()
 
+    def test_model_picker_layout(self):
+        dashboard.build(self.base, dict(rows=[], summary=dict(grouped={}),
+                                        history={}, clients={}))
+        page = (self.base / "index.html").read_text("utf8")
+        settings = page.split('<div id="settings">', 1)[1].split("</div>", 1)[0]
+        self.assertEqual(settings.count("<select"), 3)
+        for field in ("family", "model", "effort"):
+            self.assertIn(f'<select id="{field}"', settings)
+        advanced = page.split('<details id="advancedSettings">', 1)[1].split("</details>", 1)[0]
+        self.assertIn('<select id="topic"', advanced)
+        self.assertIn('<select id="client"', advanced)
+        self.assertNotIn("__MODELS__", page)
+        self.assertNotIn("__PAPERS__", page)
+
+    def test_catalog(self):
+        raw = json.dumps({"models": [
+            dict(slug="new", visibility="list", supported_reasoning_levels=[
+                {"effort": "ultra"}, {"effort": "future"}]),
+            dict(slug="private", visibility="hide"),
+        ]})
+        models = model_catalog.parse("codex", raw)
+        self.assertNotIn("private", models)
+        self.assertEqual(models["new"]["options"]["future"], ["new", "future"])
+        self.assertNotIn("low", models["new"]["options"])
+        with self.assertRaises(ValueError):
+            model_catalog.parse("agy", "login required")
+        agy = model_catalog.parse("agy", "x-high\tX (High)\nx-low\tX (Low)")
+        self.assertEqual(agy["x"]["options"], {
+            "high": ["x-high", "default"], "low": ["x-low", "default"]})
+        ticket = {"ticket": self.r.ticket}
+        with patch("web_report.detect", return_value=["agy"]), patch(
+            "model_catalog.discover", side_effect=[agy, OSError()]
+        ) as load:
+            self.assertEqual(self.call("models", {})[0], 400)
+            load.assert_not_called()
+            self.assertEqual(self.call("models", ticket)[0], 200)
+            state = json.loads(self.call("models", ticket)[1])
+            self.assertEqual(state["failed"], ["agy"])
+            self.assertEqual(state["catalog"]["agy"], agy)
+            self.assertEqual(self.call("start", self.data)[0], 400)
+            self.assertEqual(self.call("start", {**self.data, "model": "x-high",
+                                                "effort": "high"})[0], 400)
+
     def test_stop_and_lock(self):
         with (
             patch.object(self.r, "watch"),
@@ -86,12 +164,13 @@ class LocalTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "SHU_USER_STOP"):
                 run30.checkpoint(self.base / "runs" / v["id"], "trial")
 
-    def test_three_forms(self):
+    def test_all_forms(self):
         with patch("web_report.shutil.which", return_value="present"):
             for form, n in web.FORMS.items():
 
                 def simulate(cmd, job):
-                    self.assertEqual(cmd[cmd.index("--form") + 1], form)
+                    args = run30.parse_args(cmd[cmd.index("run"):])
+                    self.assertEqual((args.form, args.workers), (form, 5))
                     root = self.base / "runs" / job
                     report = root / "report"
                     report.mkdir(parents=True)

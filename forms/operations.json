@@ -1,0 +1,14 @@
+{
+  "profile": "operations",
+  "title": "排产与调度",
+  "chosen": [
+    "manufacturing-fjsp-optimization",
+    "bike-rebalance",
+    "exam-block-sequencing"
+  ],
+  "labels": [
+    "柔性车间排产",
+    "共享单车再平衡",
+    "考试区块排序"
+  ]
+}

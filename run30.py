@@ -9,7 +9,7 @@ sys.path.insert(0, str(BASE / "scripts"))
 import advanced as a
 import official as o
 import antigravity
-import native, pilot30, grade30, report30
+import native, pilot30, grade30, report30, papers
 from native import require
 
 
@@ -20,16 +20,7 @@ def sha(p):
 def verify_files():
     for path, digest in a.read(BASE / "manifest.json").items():
         require(sha(BASE / path) == digest, "Changed file " + path)
-    keys = a.read(BASE / "frozen.json")["chosen"]
-    require(len(set(keys)) == len(keys) == 30, "Invalid form")
-
-
-def form_file(profile):
-    return (
-        BASE / "frozen.json"
-        if profile == "pro"
-        else BASE / "forms" / (profile + ".json")
-    )
+    papers.validate()
 
 
 def prepare(root, form):
@@ -127,7 +118,8 @@ def probes(root, runner, config, resume):
 def checkpoint(root, phase):
     if (root.parent / (".stop-" + root.name)).is_file():
         raise RuntimeError("SHU_USER_STOP")
-    print("SHU", phase, flush=True)
+    # Keep each progress line in one write when workers share stdout.
+    print(f"SHU {phase}\n", end="", flush=True)
 
 
 def trial(root, runner, cfg, arm, k):
@@ -196,7 +188,7 @@ def execute(root, runner, cfg):
                     require(thread not in seen, "Repeated session")
                     seen.add(thread)
                     job = pending.pop(future)
-                    print(len(seen), "/", len(jobs), *job, flush=True)
+                    print(f"{len(seen)} / {len(jobs)} {job[0]} {job[1]}\n", end="", flush=True)
                     grading.append(grader.submit(grade30.grade, root, *job))
             checkpoint(root, "grade")
             for g in grading:
@@ -212,7 +204,7 @@ def execute(root, runner, cfg):
 
 def export_report(root, cfg, python=None):
     require(
-        sha(root / "frozen.json") == cfg["form"] == sha(form_file(cfg["profile"])),
+        sha(root / "frozen.json") == cfg["form"] == sha(papers.path(cfg["profile"])),
         "Form changed",
     )
     report30.build(root)
@@ -224,7 +216,7 @@ def export_report(root, cfg, python=None):
     with (report / "selection.csv").open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(next(iter(source.values()))))
         w.writeheader()
-        w.writerows(source[k] for k in a.read(root / "frozen.json")["chosen"])
+        w.writerows(source.get(k, {"task": k, "selected": 1}) for k in a.read(root / "frozen.json")["chosen"])
     a.save(report / "config.json", {k: v for k, v in cfg.items() if k != "inventory"})
     sp.run(
         [
@@ -250,13 +242,13 @@ def export_report(root, cfg, python=None):
     print("RETURN:", result)
 
 
-def main():
+def parse_args(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("mode", choices=["audit", "check", "probe", "run", "resume"])
     p.add_argument(
         "--agent", choices=["auto", "claude", "gemini", "codex", "agy"], default="auto"
     )
-    p.add_argument("--form", choices=["screen", "quick", "pro"])
+    p.add_argument("--form", choices=papers.PROFILES)
     p.add_argument(
         "--view", action="store_true", help="Open local static report after audit"
     )
@@ -268,8 +260,18 @@ def main():
     p.add_argument("--model", default="default")
     p.add_argument("--effort", default="default")
     p.add_argument("--id", default=time.strftime("%Y%m%d-%H%M%S"))
-    p.add_argument("--workers", type=int, choices=range(1, 7), default=1)
-    args = p.parse_args()
+    p.add_argument(
+        "--workers", type=int, choices=range(1, 7), default=5,
+        help="Concurrent answers (default: %(default)s)",
+    )
+    args = p.parse_args(argv)
+    if args.mode in ("run", "resume") and not args.form:
+        p.error("Select a paper with --form")
+    return args
+
+
+def main():
+    args = parse_args()
     require(re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]{0,39}", args.id), "Invalid id")
     require(
         all(
@@ -307,19 +309,9 @@ def main():
 
                 open_report(folder)
             return
-    if args.mode in ("run", "resume") and not args.form:
-        p.error("Select --form screen (3), quick (23) or pro (30)")
     profile = args.form or "screen"
-    form = form_file(profile)
-    selected = a.read(form)["chosen"]
-    require(
-        len(set(selected))
-        == len(selected)
-        == {"screen": 3, "quick": 23, "pro": 30}[profile]
-        and selected
-        == [k for k in a.read(BASE / "frozen.json")["chosen"] if k in selected],
-        "Invalid subset",
-    )
+    form = papers.path(profile)
+    selected = papers.read(profile)["chosen"]
     print("Form", profile, len(selected), "pairs", flush=True)
     agent = native.select(args.agent)
     if agent == "agy" and args.mode in ("run", "resume") and args.model == "default":

@@ -1,0 +1,16 @@
+{
+  "profile": "sheets",
+  "title": "Excel 与数据处理",
+  "chosen": [
+    "xlsx-recover-data",
+    "sales-pivot-analysis",
+    "manufacturing-codebook-normalization",
+    "lab-unit-harmonization"
+  ],
+  "labels": [
+    "修复工作簿",
+    "销售透视分析",
+    "统一制造业编码",
+    "实验室单位换算"
+  ]
+}

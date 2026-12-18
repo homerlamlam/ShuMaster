@@ -123,7 +123,7 @@ def solve(root, k, arm):
     log = root / "trace" / arm
     log.mkdir(exist_ok=True, parents=True)
     started = time.time()
-    print("start", k, arm, flush=True)
+    print(f"start {k} {arm}\n", end="", flush=True)
     with (
         (log / (k + ".jsonl")).open("xb") as out,
         (log / (k + ".stderr")).open("xb") as err,
@@ -177,13 +177,8 @@ def solve(root, k, arm):
     }
     save(root / "runs" / arm / (k + ".json"), result)
     print(
-        "done",
-        k,
-        arm,
-        result["seconds"],
-        result["total"],
-        len(steps),
-        len(reads),
+        f"done {k} {arm} {result['seconds']} {result['total']} {len(steps)} {len(reads)}\n",
+        end="",
         flush=True,
     )
     return result

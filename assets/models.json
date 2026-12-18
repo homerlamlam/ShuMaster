@@ -1,0 +1,34 @@
+{
+  "codex": [
+    ["gpt-6.3-astra", "GPT-6.3 Astra", "low medium high xhigh max ultra persistent"],
+    ["gpt-6.2-astra", "GPT-6.2 Astra", "low medium high xhigh max ultra"],
+    ["gpt-6.2-sol", "GPT-6.2 Sol", "low medium high xhigh max ultra"],
+    ["gpt-6.1-terra", "GPT-6.1 Terra", "low medium high xhigh max ultra"],
+    ["gpt-6.1-sol", "GPT-6.1 Sol", "low medium high xhigh max ultra"],
+    ["gpt-6-astra", "GPT-6 Astra", "low medium high xhigh max ultra"],
+    ["gpt-6-sol", "GPT-6 Sol", "low medium high xhigh max ultra"],
+    ["gpt-6-luna", "GPT-6 Luna", "low medium high xhigh max"],
+    ["gpt-5.6-luna", "GPT-5.6 Luna", "low medium high xhigh max"]
+  ],
+  "agy": [
+    ["gemini-4-neon", "Gemini 4 Neon", "low medium high xhigh"],
+    ["gemini-4-carbon", "Gemini 4 Carbon", "low medium high"],
+    ["gemini-4-hydrogen", "Gemini 4 Hydrogen", "low medium high xhigh"],
+    ["gemini-pro-orchestrator-neon", "Orchestrator (Neon)", ""],
+    ["gemini-pro-orchestrator", "Orchestrator (Carbon)", ""],
+    ["claude-opus-5-5", "Claude Opus 5.5", "low medium high"],
+    ["claude-sonnet-5-5", "Claude Sonnet 5.5", "low medium high"]
+  ],
+  "claude": [
+    ["opus", "Claude Opus", "low medium high xhigh max"],
+    ["sonnet", "Claude Sonnet", "low medium high"],
+    ["haiku", "Claude Haiku", ""]
+  ],
+  "gemini": [
+    ["gemini-3-pro-preview", "Gemini 3 Pro Preview", ""],
+    ["gemini-3-flash-preview", "Gemini 3 Flash Preview", ""],
+    ["gemini-2.5-pro", "Gemini 2.5 Pro", ""],
+    ["gemini-2.5-flash", "Gemini 2.5 Flash", ""],
+    ["gemini-2.5-flash-lite", "Gemini 2.5 Flash Lite", ""]
+  ]
+}

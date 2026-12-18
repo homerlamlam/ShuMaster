@@ -4,9 +4,11 @@ import json, secrets, os, re, shutil, subprocess as sp, sys, threading, time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import native
+import model_catalog
+import papers
 
 BASE = Path(__file__).resolve().parent.parent
-FORMS = {"screen": 6, "quick": 46, "pro": 60}
+FORMS = {k: 2 * n for k, n in papers.COUNTS.items()}
 AGENTS = ("agy", "claude", "codex", "gemini")
 FILES = {
     "index.html": "text/html; charset=utf-8",
@@ -56,6 +58,37 @@ class Run:
         self.ticket = secrets.token_hex(16)
         self.state = {"phase": "idle"}
         self.files = {}
+        self.catalog = model_catalog.presets()
+        self.synced = {}
+        self.refresh_lock = threading.Lock()
+
+    def refresh(self, data):
+        with self.lock:
+            if data != {"ticket": self.ticket} or self.state.get("busy"):
+                raise ValueError("请在空闲时刷新页面")
+            if not self.refresh_lock.acquire(False):
+                raise ValueError("正在同步模型")
+        try:
+            clients = detect()
+            failed = []
+            for agent in model_catalog.COMMANDS:
+                if agent not in clients:
+                    continue
+                try:
+                    models = model_catalog.discover(agent)
+                except (OSError, RuntimeError, sp.SubprocessError, ValueError,
+                        KeyError, TypeError, AttributeError):
+                    failed.append(agent)
+                    continue
+                with self.lock:
+                    self.catalog[agent] = models
+                    self.synced[agent] = int(time.time())
+            with self.lock:
+                self.clients = clients
+                return dict(catalog=self.catalog.copy(), clients=clients,
+                            synced=self.synced.copy(), failed=failed)
+        finally:
+            self.refresh_lock.release()
 
     def snapshot(self):
         with self.lock:
@@ -83,14 +116,11 @@ class Run:
             ]
             if agent not in self.clients or form not in FORMS:
                 raise ValueError("选择可用的客户端和试卷")
-            if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,119}", model) or (
-                agent == "agy" and model == "default"
+            if not any(
+                [model, effort] in entry["options"].values()
+                for entry in self.catalog[agent].values()
             ):
-                raise ValueError("请输入有效的模型 ID")
-            if effort not in ("default", "low", "medium", "high", "xhigh", "max") or (
-                agent in ("agy", "gemini") and effort != "default"
-            ):
-                raise ValueError("该客户端不支持这个推理强度")
+                raise ValueError("模型或推理强度已不可用，请同步后重新选择")
             missing = [
                 k
                 for k in (
@@ -123,8 +153,6 @@ class Run:
                 effort,
                 "--id",
                 job,
-                "--workers",
-                "1",
                 "--recent-audit",
             ]
             self.ticket = secrets.token_hex(16)
@@ -150,6 +178,7 @@ class Run:
         root = self.base / "runs" / job
         stop = root.parent / (".stop-" + job)
         log = root.parent / (job + ".log")
+        active = set()
         last = ""
         try:
             with log.open("x", encoding="utf8") as fp:
@@ -184,15 +213,17 @@ class Run:
                                 "trial": "正在作答",
                             }[stage]
                             if task:
-                                phase += (
-                                    " · 开启组 " if arm == "on" else " · 关闭组 "
-                                ) + task
+                                active.add((arm, task))
+                                phase = f"正在作答 · {len(active)} 路进行中"
                             self.progress(phase=phase)
                         match = re.fullmatch(r"(\d+) / (\d+) (on|off) ([\w.-]+)", last)
                         if match:
                             n, total, arm, k = match.groups()
                             if k in (".", ".."):
                                 continue
+                            active.discard((arm, k))
+                            if active:
+                                self.progress(phase=f"正在作答 · {len(active)} 路进行中")
                             try:
                                 val = json.loads(
                                     (root / "runs" / arm / (k + ".json")).read_bytes()
@@ -300,7 +331,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.route()
         if (
-            path not in ("start", "stop")
+            path not in ("start", "stop", "models")
             or self.headers.get("Origin") != "http://" + self.server.host
             or self.headers.get("X-ShuMaster") != "1"
             or self.headers.get_content_type() != "application/json"
@@ -313,6 +344,8 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(n))
             if type(data) is not dict:
                 raise ValueError("请求格式不正确")
+            if path == "models":
+                return self.send(200, self.server.run.refresh(data))
             if path == "stop":
                 self.server.run.stop(data.get("id"))
             else:

@@ -1,5 +1,6 @@
 """Read only the summary files in returned archives."""
 
+from scripts import papers
 import json, sys, zipfile, csv, hashlib
 from pathlib import Path
 
@@ -13,7 +14,7 @@ def digest(p):
 def load_report(data, label, provider="codex", skillset="original", count=216):
     rows = data["rows"]
     profile = data["selection"].get("profile", "pro")
-    if profile not in ("screen", "quick", "pro"):
+    if profile not in papers.PROFILES:
         raise ValueError("Invalid form")
     expected = (
         json.loads((base / "frozen.json").read_bytes())
@@ -65,7 +66,7 @@ for path in sys.argv[1:]:
         data = json.loads(z.read("results.json"))
         profile = cfg.get("profile", "pro")
         if (
-            profile not in ("screen", "quick", "pro")
+            profile not in papers.PROFILES
             or data["selection"].get("profile", "pro") != profile
         ):
             raise ValueError("Unknown form")

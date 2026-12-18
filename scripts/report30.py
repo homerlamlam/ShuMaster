@@ -1,5 +1,6 @@
 """Audit a paired native run, then publish aggregate metrics and per-task evidence."""
 
+import papers
 import csv
 import re
 import json
@@ -146,15 +147,8 @@ def normalize(row):
 def build(root):
     freeze = read(root / "frozen.json")
     keys = freeze["chosen"]
-    reference = Path(__file__).resolve().parents[1]
     profile = freeze.get("profile", "pro")
-    if profile not in ("screen", "quick", "pro"):
-        raise ValueError("Unknown profile")
-    spec = (
-        reference / "frozen.json"
-        if profile == "pro"
-        else reference / "forms" / (profile + ".json")
-    )
+    spec = papers.path(profile)
     if len(set(keys)) != len(keys) or freeze != read(spec):
         raise ValueError("manifest")
     rows = []
@@ -199,8 +193,8 @@ def build(root):
             for r in rows
             if r["task"] not in ("shock-analysis-demand", "shock-analysis-supply")
         ]
-        if len(keys) == 30:
-            metrics[key + "_28"] = {a: mean(r[a][key] for r in clean) for a in ARMS}
+        if len(clean) != len(keys):
+            metrics[key + ("_28" if profile == "pro" else "_offline")] = {a: mean(r[a][key] for r in clean) for a in ARMS}
     allruns = [r[a] for r in rows for a in ARMS]
     start = min(x["start"] for x in allruns)
     metrics["wall"] = max(x["end"] for x in allruns) - start
@@ -245,14 +239,23 @@ def build(root):
 
 
 def render(out, rows, m, config):
-    title = {3: "极速体检", 23: "快速跑分", 30: "专业测评"}[len(rows)]
-    explain = {
-        3: "这三题用于定位值得复查的任务。单题占三分之一，请勿据此推断全卷涨跌或决定删除 Skill。",
-        23: "本卷保留全部七个领域，按 23 题实测等权计算。分数不会换算为 30 题成绩。",
-        30: "本卷包含完整的本地 30 题。",
-    }[len(rows)]
+    profile = config.get("profile", "pro")
+    if profile in papers.SPECIAL:
+        title = papers.SPECIAL[profile]["title"]
+        explain = "本卷覆盖全部工作类型。" if profile == "all" else "本卷仅测所选工作类型，不能外推到其他工作。"
+        explain += "两组比较整套 Skill 的开关效果。"
+    else:
+        title = {3: "极速体检", 23: "快速跑分", 30: "专业测评"}[len(rows)]
+        explain = {
+            3: "这三题用于定位值得复查的任务。单题占三分之一，请勿据此推断全卷涨跌或决定删除 Skill。",
+            23: "本卷保留全部七个领域，按 23 题实测等权计算。分数不会换算为 30 题成绩。",
+            30: "本卷包含完整的本地 30 题。",
+        }[len(rows)]
     network = ""
-    if len(rows) == 30:
+    if "continuous_offline" in m:
+        clean = m["continuous_offline"]
+        network = f"排除两道联网供需题后，关闭组 {clean['off']:.2f} 分，开启组 {clean['on']:.2f} 分。"
+    elif profile == "pro":
         network = f"两道供需冲击题依赖联网取数。排除它们后，连续分从 {m['continuous_28']['off']:.2f} 变为 {m['continuous_28']['on']:.2f}。"
 
     def delta(v):
@@ -377,7 +380,7 @@ a {{padding:8px 0}}
             + f"<td>{delta(r['on']['continuous'] - r['off']['continuous'])}</td><td>{escape(r['on']['reads'] or '—')}</td></tr>"
         )
     html += f"""</table></section><h2>如何解读</h2>
-<p>从 64 道有重复开关记录的 SkillsBench 题中筛出 34 道本机候选，再按难度、模型区分度、历史 Skill 区分度冻结 30 题。历史配套 Skill 和当前电脑安装的 Skill 有差异。开启组清单 {rows[0]["on"]["skill_count"]} 条，关闭组 0 条。Skill 名称来自文件读取或激活记录。关闭组禁用原生技能入口，无法证明所有文件都不可读。</p>
+<p>综合卷来自冻结的 30 道 SkillsBench 题。视频专项和全题库另含两道薯大师自制剪辑题。开启组清单 {rows[0]["on"]["skill_count"]} 条，关闭组 0 条。Skill 名称来自文件读取或激活记录。关闭组禁用原生技能入口，无法证明所有文件都不可读。</p>
 <p>整题奖励遵循各题脚本。连续分先计算每题通过测试的比例，再等权平均乘 100。两组共同跳过的检查不计入分母，单边跳过不算通过。Windows 本地移植，调整容器路径，两题用 IronCalc 代替 ssconvert。{network}结果仅适用于这套本地试卷，不能当作官方榜单成绩。</p>
 <p><a href="share.png">查看一图流</a>　<a href="pairs.csv">下载逐题 CSV</a>　<a href="selection.csv">选题指标 CSV</a>　<a href="results.json">查看测试明细 JSON</a></p></html>"""
     if config["provider"] == "agy":

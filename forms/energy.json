@@ -1,0 +1,18 @@
+{
+  "profile": "energy",
+  "title": "能源与控制",
+  "chosen": [
+    "energy-unit-commitment",
+    "energy-ac-optimal-power-flow",
+    "energy-market-pricing",
+    "grid-dispatch-operator",
+    "hvac-control"
+  ],
+  "labels": [
+    "发电机组组合",
+    "交流最优潮流",
+    "电力市场定价",
+    "电网调度",
+    "暖通控制"
+  ]
+}

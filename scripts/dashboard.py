@@ -1,5 +1,7 @@
 """Assemble the local audit page and benchmark controls."""
 
+import model_catalog
+import papers
 import csv
 import json
 import re
@@ -65,7 +67,11 @@ def build(folder, audit):
     template = template.replace(
         "</script></html>",
         "</script><script>"
-        + (assets / "runner.js").read_text("utf8")
+        + (assets / "runner.js").read_text("utf8").replace(
+            "__PAPERS__", json.dumps(papers.SPECIAL).replace("<", "\\u003c")
+        ).replace(
+            "__MODELS__", json.dumps(model_catalog.presets()).replace("<", "\\u003c")
+        )
         + "</script></html>",
     )
     html = template.replace("__DATA__", data)

@@ -1,0 +1,14 @@
+{
+  "profile": "video",
+  "title": "视频剪辑",
+  "chosen": [
+    "video-silence-remover",
+    "video-sequence",
+    "video-reframe"
+  ],
+  "labels": [
+    "去片头和静音",
+    "按脚本重排片段并同步音频",
+    "横屏转竖屏与主体裁切"
+  ]
+}

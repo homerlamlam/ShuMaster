@@ -1,0 +1,20 @@
+{
+  "profile": "finance",
+  "title": "金融与经济分析",
+  "chosen": [
+    "shock-analysis-demand",
+    "shock-analysis-supply",
+    "financial-modeling-qa",
+    "weighted-gdp-calc",
+    "invoice-fraud-detection",
+    "econ-detrending-correlation"
+  ],
+  "labels": [
+    "需求冲击",
+    "供给冲击",
+    "财务模型核查",
+    "加权 GDP",
+    "发票欺诈检测",
+    "经济序列去趋势与相关性"
+  ]
+}

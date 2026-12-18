@@ -1,0 +1,14 @@
+{
+  "profile": "office",
+  "title": "文档与演示",
+  "chosen": [
+    "exceltable-in-ppt",
+    "pptx-reference-formatting",
+    "offer-letter-generator"
+  ],
+  "labels": [
+    "在幻灯片中嵌入表格",
+    "按参考稿统一版式",
+    "生成录用通知书"
+  ]
+}

@@ -141,13 +141,29 @@ class TestSourceDataContent:
         data, _ = source_data
         assert 2000 <= len(data) <= 3000, f"Expected 2000-3000 SA2 regions, got {len(data)}"
 
-    def test_quarter_values_are_valid(self, source_data):
-        """Quarter column must contain valid Q1-Q4 values."""
-        data, headers = source_data
-        quarter_col = next((h for h in headers if "quarter" in h.lower()), None)
-        quarters_found = {row.get(quarter_col) for row in data if row.get(quarter_col)}
-        invalid = quarters_found - VALID_QUARTILES
-        assert not invalid, f"Invalid quarter values: {invalid}"
+    def test_quarter_values_are_valid(self, source_sheet, headers):
+        """Validate displayed quartiles without treating an uncached formula as blank."""
+        col = next((i for i, h in enumerate(headers, 1) if "quarter" in h), None)
+        assert col is not None, "Missing Quarter column"
+        # Keep the original workbook for pivot metadata and literal/formula distinction.
+        cached = load_workbook(OUTPUT_FILE, read_only=True, data_only=True)
+        try:
+            sheet = cached[source_sheet.title]
+            sheet.reset_dimensions()
+            values = sheet.iter_rows(min_row=2, min_col=col, max_col=col, values_only=True)
+            checked = 0
+            for row in range(2, source_sheet.max_row + 1):
+                cell = source_sheet.cell(row, col)
+                value = next(values, (None,))[0]
+                if cell.data_type == "f":
+                    assert value is not None, f"Missing Quarter formula cache at {cell.coordinate}"
+                elif cell.value is None or cell.value == "":
+                    continue
+                assert value in VALID_QUARTILES, f"Invalid Quarter at {cell.coordinate}: {value!r}"
+                checked += 1
+            assert checked, "No Quarter values"
+        finally:
+            cached.close()
 
     def test_state_values_are_valid(self, source_data):
         """STATE column must contain valid Australian states."""

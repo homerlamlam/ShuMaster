@@ -1,0 +1,14 @@
+{
+  "profile": "science",
+  "title": "科学数据分析",
+  "chosen": [
+    "mars-clouds-clustering",
+    "lake-warming-attribution",
+    "exoplanet-detection-period"
+  ],
+  "labels": [
+    "火星云层聚类",
+    "湖泊升温归因",
+    "系外行星周期检测"
+  ]
+}
