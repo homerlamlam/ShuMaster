@@ -1,0 +1,15 @@
+[[rule]]
+toolName = "activate_skill"
+decision = "deny"
+priority = 90
+
+[[rule]]
+toolName = "run_shell_command"
+commandPrefix = "python"
+decision = "allow"
+priority = 90
+
+[[rule]]
+toolName = ["google_web_search", "web_fetch"]
+decision = "deny"
+priority = 95

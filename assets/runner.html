@@ -1,0 +1,19 @@
+<section id="races">
+<div class="between"><h2>Skill 跑分</h2><div class="row">
+<select aria-label="选择原生客户端" id="client"></select>
+<input aria-label="模型 ID" id="model" placeholder="客户端默认模型" autocomplete="off" maxlength="120">
+<select id="effort" aria-label="推理强度"><option value="default">默认强度</option><option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select>
+</div></div>
+<div id="choices"></div>
+<div id="job" class="panel" hidden aria-live="polite">
+<div class="between"><b id="phase"></b><button id="stop">停止后续作答</button></div>
+<progress id="bar" max="100" value="0"></progress><p id="detail"></p><div class="row" id="links"></div></div>
+<p id="warn" role="alert"></p>
+<details id="costNote"><summary>估算取自四轮 Astra 历史记录，实际消耗因客户端和模型而异</summary>
+<p>按单并发，列出两组正式作答的中位数。Token 含缓存，不代表账单。首次准备、双探针和判分另计。</p>
+<div id="ranges"></div></details>
+<dialog id="confirmRun" aria-labelledby="confirmTitle">
+<h2 id="confirmTitle"></h2><p id="chosen"></p><p id="cost"></p>
+<p>将使用已登录客户端的额度，向其服务发送题目、可见 Skill 信息和工具输出，并在本机运行模型编写的代码。建议使用隔离环境。</p>
+<div class="row"><button id="back">返回</button><button class="primary" id="go">确认开始</button></div></dialog>
+</section>

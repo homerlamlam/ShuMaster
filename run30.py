@@ -1,0 +1,429 @@
+"""ShuMaster native paired runner for Windows."""
+
+import argparse, hashlib, json, os, re, shutil, subprocess as sp, sys, time, zipfile
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
+
+BASE = Path(__file__).resolve().parent
+sys.path.insert(0, str(BASE / "scripts"))
+import advanced as a
+import official as o
+import antigravity
+import native, pilot30, grade30, report30
+from native import require
+
+
+def sha(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def verify_files():
+    for path, digest in a.read(BASE / "manifest.json").items():
+        require(sha(BASE / path) == digest, "Changed file " + path)
+    keys = a.read(BASE / "frozen.json")["chosen"]
+    require(len(set(keys)) == len(keys) == 30, "Invalid form")
+
+
+def form_file(profile):
+    return (
+        BASE / "frozen.json"
+        if profile == "pro"
+        else BASE / "forms" / (profile + ".json")
+    )
+
+
+def prepare(root, form):
+    for env in ("env", "calculation"):
+        py = root / env / "Scripts/python.exe"
+        if not py.exists():
+            sp.run(["uv", "venv", "--python", "3.12.14", str(root / env)], check=True)
+        sp.run(
+            ["uv", "pip", "sync", "--python", str(py), str(BASE / (env + ".txt"))],
+            check=True,
+        )
+    shutil.copyfile(form, root / "frozen.json")
+    for k in a.read(form)["chosen"]:
+        shutil.copytree(BASE / "source" / k, root / "source" / k)
+
+
+def codex_context(ev):
+    (path,) = list(
+        (Path.home() / ".codex/sessions").glob("*/*/*/*" + ev["thread"] + ".jsonl")
+    )
+    contexts = {
+        (x["payload"]["model"], x["payload"].get("effort") or "default")
+        for x in map(json.loads, path.read_bytes().splitlines())
+        if x.get("type") == "turn_context"
+    }
+    ((model, effort),) = contexts
+    require(
+        a.MODEL in ("default", model) and a.EFFORT in ("default", effort),
+        "Unexpected Codex model/effort",
+    )
+    ev.update(model=model, effort=effort, method="session paths + SHA256")
+    return ev
+
+
+def probes(root, runner, config, resume):
+    if runner:
+        ev = runner.probes()
+    else:
+        if not resume:
+            a.stage(root)
+        a.runtime_probes(root)
+        ev = {
+            arm: codex_context(a.read(root / "evidence" / ("probe" + arm + ".json")))
+            for arm in ("on", "off")
+        }
+        require(ev["on"]["effort"] == ev["off"]["effort"], "Unequal effort")
+        a.MODEL = ev["on"]["model"]
+        a.EFFORT = ev["on"]["effort"]
+        config["effort"] = a.EFFORT
+    require(ev["on"]["thread"] != ev["off"]["thread"], "Reused probe session")
+    require(
+        ev["on"]["model"] == ev["off"]["model"],
+        "Probe model changed. Specify --model explicitly.",
+    )
+    require(ev["off"]["count"] == 0, "Control not empty")
+    require(
+        ev["on"]["count"] > 0,
+        "No enabled skills detected. Check the selected CLI profile before spending quota.",
+    )
+    config["model"] = ev["on"]["model"]
+    if resume:
+        require(
+            config["requested_model"]
+            == a.read(root / "config.json")["requested_model"],
+            "Requested model differs",
+        )
+    config["inventory"] = {arm: sorted(item["names"]) for arm, item in ev.items()}
+    config["skills"] = native.fingerprint(config["inventory"]["on"])
+    if not runner:
+        config["skills"] = native.fingerprint(
+            [r["sha256"] for r in a.read(root / "catalog.json")]
+        )
+    config["counts"] = {arm: item["count"] for arm, item in ev.items()}
+    config["evidence"] = ev["on"]["method"]
+    if config["provider"] == "agy":
+        print(
+            "Both agy probes wrote solve.py, ran it and verified output + Python environment."
+        )
+        print("Probe input tokens:", {arm: i["first_input"] for arm, i in ev.items()})
+        config["skill_evidence"] = "probe_report_not_session_inventory"
+    if resume:
+        require(config == a.read(root / "config.json"), "Client or skill set changed")
+    for arm, item in ev.items():
+        a.save(root / "evidence" / ("probe" + arm + ".json"), item)
+    print(
+        "Probe OK:",
+        config["provider"],
+        config["model"],
+        config["effort"],
+        config["counts"],
+        flush=True,
+    )
+
+
+def checkpoint(root, phase):
+    if (root.parent / (".stop-" + root.name)).is_file():
+        raise RuntimeError("SHU_USER_STOP")
+    print("SHU", phase, flush=True)
+
+
+def trial(root, runner, cfg, arm, k):
+    checkpoint(root, "trial " + arm + " " + k)
+    file = k + ".json"
+    dest = root / "runs" / arm / file
+    if dest.exists():
+        run = a.read(dest)
+    else:
+        require(
+            not (root / "trace" / arm / (k + ".jsonl")).exists(),
+            "Incomplete previous trace. Preserve it and use a new id.",
+        )
+        run = runner.solve(arm, k) if runner else a.solve(root, k, arm)
+    ev = a.read(root / "evidence" / arm / file)
+    if not runner:
+        codex_context(ev)
+    require(
+        not run["exit_code"] and run["usage"] and run["total"] > 0,
+        "Incomplete trial " + k,
+    )
+    require(
+        run["model"] == cfg["model"] == ev["model"] and run["effort"] == cfg["effort"],
+        "Model changed or fallback detected " + k,
+    )
+    require(
+        sorted(ev["names"]) == cfg["inventory"][arm]
+        and ev["count"] == cfg["counts"][arm],
+        "Skill inventory drift " + arm + " " + k,
+    )
+    require(
+        run["prompt_hash"] == a.read(root / "preflight" / arm / file)["prompt_hash"],
+        "Prompt changed",
+    )
+    return ev["thread"]
+
+
+def execute(root, runner, cfg):
+    require(sha(root / "frozen.json") == cfg["form"], "Form changed")
+    keys = a.read(root / "frozen.json")["chosen"]
+    jobs = [
+        (arm, k)
+        for i, k in enumerate(keys)
+        for arm in (("on", "off") if i % 2 == 0 else ("off", "on"))
+    ]
+    seen = set()
+    with ThreadPoolExecutor(2) as grader, ThreadPoolExecutor(cfg["workers"]) as pool:
+        pending = {}
+        grading = []
+        remaining = iter(jobs)
+        try:
+            while True:
+                for g in grading:
+                    if g.done():
+                        g.result()
+                while len(pending) < cfg["workers"]:
+                    job = next(remaining, None)
+                    if job is None:
+                        break
+                    pending[pool.submit(trial, root, runner, cfg, *job)] = job
+                if not pending:
+                    break
+                done, _ = wait(pending, return_when=FIRST_COMPLETED)
+                for future in done:
+                    thread = future.result()
+                    require(thread not in seen, "Repeated session")
+                    seen.add(thread)
+                    job = pending.pop(future)
+                    print(len(seen), "/", len(jobs), *job, flush=True)
+                    grading.append(grader.submit(grade30.grade, root, *job))
+            checkpoint(root, "grade")
+            for g in grading:
+                g.result()
+        except BaseException:
+            for f in pending:
+                f.cancel()
+            raise
+    require(len(seen) == len(jobs), "Incomplete paired experiment")
+    checkpoint(root, "export")
+    export_report(root, cfg)
+
+
+def export_report(root, cfg, python=None):
+    require(
+        sha(root / "frozen.json") == cfg["form"] == sha(form_file(cfg["profile"])),
+        "Form changed",
+    )
+    report30.build(root)
+    report = root / "report"
+    import csv
+
+    with (BASE / "baseline/selection.csv").open(encoding="utf-8-sig") as f:
+        source = {r["task"]: r for r in csv.DictReader(f)}
+    with (report / "selection.csv").open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(next(iter(source.values()))))
+        w.writeheader()
+        w.writerows(source[k] for k in a.read(root / "frozen.json")["chosen"])
+    a.save(report / "config.json", {k: v for k, v in cfg.items() if k != "inventory"})
+    sp.run(
+        [
+            str(python or root / "env/Scripts/python.exe"),
+            "-B",
+            str(BASE / "scripts/share.py"),
+            str(report / "results.json"),
+            str(report / "share.png"),
+        ],
+        check=True,
+    )
+    result = root / (root.name + "-return.zip")
+    with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in (
+            "index.html",
+            "results.json",
+            "pairs.csv",
+            "selection.csv",
+            "config.json",
+            "share.png",
+        ):
+            z.write(report / name, name)
+    print("RETURN:", result)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("mode", choices=["audit", "check", "probe", "run", "resume"])
+    p.add_argument(
+        "--agent", choices=["auto", "claude", "gemini", "codex", "agy"], default="auto"
+    )
+    p.add_argument("--form", choices=["screen", "quick", "pro"])
+    p.add_argument(
+        "--view", action="store_true", help="Open local static report after audit"
+    )
+    p.add_argument(
+        "--recent-audit",
+        action="store_true",
+        help="Reuse the last local scan for up to 5 minutes",
+    )
+    p.add_argument("--model", default="default")
+    p.add_argument("--effort", default="default")
+    p.add_argument("--id", default=time.strftime("%Y%m%d-%H%M%S"))
+    p.add_argument("--workers", type=int, choices=range(1, 7), default=1)
+    args = p.parse_args()
+    require(re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]{0,39}", args.id), "Invalid id")
+    require(
+        all(
+            re.fullmatch("[A-Za-z0-9][A-Za-z0-9_.-]{0,119}", v)
+            for v in (args.model, args.effort)
+        ),
+        "Invalid model/effort",
+    )
+    verify_files()
+    if args.mode in ("audit", "run", "resume"):
+        import health
+
+        report = None
+        if args.mode != "audit" and args.recent_audit:
+            report = max(
+                (BASE / "health").glob("*/audit.json"),
+                key=lambda x: x.stat().st_mtime,
+                default=None,
+            )
+            if report and not (
+                0 <= time.time() - report.stat().st_mtime <= 300
+                and report.with_name("index.html").is_file()
+            ):
+                report = None
+        if report:
+            print(
+                "Using recent local scan:", report.with_name("index.html"), flush=True
+            )
+            folder = report.parent
+        else:
+            folder = health.scan()
+        if args.mode == "audit":
+            if args.view:
+                from doctor import open_report
+
+                open_report(folder)
+            return
+    if args.mode in ("run", "resume") and not args.form:
+        p.error("Select --form screen (3), quick (23) or pro (30)")
+    profile = args.form or "screen"
+    form = form_file(profile)
+    selected = a.read(form)["chosen"]
+    require(
+        len(set(selected))
+        == len(selected)
+        == {"screen": 3, "quick": 23, "pro": 30}[profile]
+        and selected
+        == [k for k in a.read(BASE / "frozen.json")["chosen"] if k in selected],
+        "Invalid subset",
+    )
+    print("Form", profile, len(selected), "pairs", flush=True)
+    agent = native.select(args.agent)
+    if agent == "agy" and args.mode in ("run", "resume") and args.model == "default":
+        if sys.stdin.isatty():
+            print("Choose a model ID from agy models")
+            sp.run([*native.which("agy"), "models"], check=True)
+            args.model = input("Model ID: ").strip()
+        require(
+            args.model != "default"
+            and re.fullmatch("[A-Za-z0-9][A-Za-z0-9_.-]{0,119}", args.model),
+            "Use --model with an ID from agy models to keep both arms fixed",
+        )
+
+    for k in [
+        "OMP_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+    ]:
+        os.environ[k] = "1"
+    root = BASE / "runs" / args.id
+    o.BANK = BASE / "cards"
+    a.MODEL, a.EFFORT = args.model, args.effort
+    runner = (
+        None
+        if agent == "codex"
+        else (antigravity.Antigravity if agent == "agy" else native.Native)(
+            root, agent, args.model, args.effort
+        )
+    )
+    exe = native.which(agent)
+    version = sp.check_output(
+        [*exe, "--version"], timeout=60, text=True, encoding="utf8", errors="replace"
+    ).strip()
+    print(agent, version, flush=True)
+    if runner:
+        help_text = sp.check_output(
+            [*exe, "--help"],
+            env=runner.env,
+            stderr=sp.STDOUT,
+            timeout=60,
+            text=True,
+            encoding="utf8",
+            errors="replace",
+        )
+        for flag in (
+            ["--disable-slash-commands", "--output-format"]
+            if agent in ("claude", "agy")
+            else ["--policy", "--approval-mode", "--output-format"]
+        ):
+            require(flag in help_text, "Upgrade " + agent + " for " + flag)
+    if args.mode != "probe":
+        for name in (["git"] if not runner else []) + ["uv", "ffmpeg", "ffprobe"]:
+            require(shutil.which(name), "Missing executable " + name)
+    if args.mode == "check":
+        print("Files and programs OK. Run probe to check login and skills.")
+        return
+    resume = args.mode == "resume"
+    config = dict(
+        provider=agent,
+        id=args.id,
+        requested_model=args.model,
+        effort=args.effort,
+        desktop=False,
+        workers=args.workers,
+        cli=version,
+        profile=profile,
+        form=sha(form),
+        bundle=sha(BASE / "manifest.json"),
+    )
+    if not resume:
+        root.mkdir(parents=True)
+    else:
+        old = a.read(root / "config.json")
+        require(
+            all(old.get(k) == config[k] for k in config if k != "effort"),
+            "Incompatible resume arguments",
+        )
+    if agent == "agy" and not resume:
+        if args.mode == "probe":
+            # Lightweight PATH check. A full run checks the actual pinned environment.
+            sp.run(
+                [sys.executable, "-m", "venv", "--without-pip", str(root / "env")],
+                check=True,
+            )
+        else:
+            sp.run(["uv", "venv", "--python", "3.12.14", str(root / "env")], check=True)
+    checkpoint(root, "probe")
+    probes(root, runner, config, resume)
+    checkpoint(root, "prepare")
+    if resume:
+        require(config == old, "Environment changed")
+    else:
+        a.save(root / "config.json", config)
+    if args.mode == "probe":
+        return
+    if not resume:
+        prepare(root, form)
+        pilot30.setup(root, native=agent if runner else False)
+        a.save(root / "ready.json", True)
+    else:
+        require((root / "ready.json").exists(), "Incomplete setup. Use a new id.")
+    execute(root, runner, config)
+
+
+if __name__ == "__main__":
+    main()

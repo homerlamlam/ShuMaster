@@ -1,0 +1,30 @@
+{
+  "chosen": [
+    "manufacturing-fjsp-optimization",
+    "xlsx-recover-data",
+    "sales-pivot-analysis",
+    "manufacturing-codebook-normalization",
+    "energy-ac-optimal-power-flow",
+    "video-silence-remover",
+    "manufacturing-equipment-maintenance",
+    "ada-bathroom-plan-repair",
+    "financial-modeling-qa",
+    "exceltable-in-ppt",
+    "bike-rebalance",
+    "llm-prefix-cache-replay",
+    "weighted-gdp-calc",
+    "invoice-fraud-detection",
+    "exam-block-sequencing",
+    "lake-warming-attribution",
+    "lab-unit-harmonization",
+    "grid-dispatch-operator",
+    "3d-scan-calc",
+    "pptx-reference-formatting",
+    "econ-detrending-correlation",
+    "hvac-control",
+    "offer-letter-generator"
+  ],
+  "revision": "55bfe693f2a19f6b2f29aca3f54fe98b9d994668",
+  "profile": "quick",
+  "source_sha256": "a35a2f05107ddbedf0b1492ac7afc37fb7ccbacb0ca424f72796f282514d4351"
+}

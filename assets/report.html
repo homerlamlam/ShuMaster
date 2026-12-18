@@ -1,0 +1,153 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; media-src data:; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>薯大师 · 体检与跑分</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f5;color:#172f2b;font:16px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}main{margin:auto;max-width:1220px;padding:0 32px 80px}header,.row,.between,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.between{justify-content:space-between}header{padding:24px 0;border-bottom:1px solid #dce4df}header b{font-size:23px;letter-spacing:-1px}header b:before{content:'◫';color:#cef69b;background:#16493e;border-radius:10px;padding:1px 8px;margin-right:10px}header span,.muted,p{color:#536861}h1,h2,h3,p{margin:0}h1{font-size:32px;letter-spacing:-1px}h2{font-size:22px}section{margin-top:30px}button,input,select{font:inherit;background:white;border:1px solid #d7dfdb;border-radius:10px;color:inherit;padding:8px 14px;max-width:100%}button,select,summary{cursor:pointer}button:hover,summary:hover{background:#edf4ee}button.on,button.primary{background:#185748;color:white;border-color:#185748}button.primary:hover{background:#103e33}button:disabled{opacity:.55;cursor:default}.panel{background:white;border:1px solid #dfe5e0;border-radius:18px;overflow:hidden}.stage{margin-top:18px;padding:22px}.stage select{max-width:min(100%,460px)}#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:18px 0 12px}article{min-width:0}video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;border-radius:12px;background:#162924;margin:10px 0}article strong{font-size:18px}summary{padding:10px 0}article summary,article p{font-size:15px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.65 Consolas,"Microsoft YaHei",monospace;max-height:370px;overflow:auto;background:#f4f6f4;padding:14px;border-radius:10px}article>pre{height:230px}#context{border-top:1px solid #e8ebe9;padding-top:6px}header a,a{color:#12634e;text-decoration:none;font-weight:600}nav{margin:20px 0 14px;gap:8px}input{flex:1;min-width:140px}#groups{display:flex;flex-wrap:wrap;gap:4px}#groups button{border:none}#list details+details{border-top:1px solid #e5ebe6}#list summary{display:grid;grid-template-columns:minmax(0,1fr) 160px 120px 24px;gap:16px;align-items:center;padding:17px 22px;overflow-wrap:anywhere}#list summary:after{content:'＋';color:#59766c;font-size:20px}#list details[open] summary:after{content:'−'}#list b{display:block;font-size:18px;margin-bottom:3px}.tag{font-size:15px;padding:4px 11px;background:#eef1f1;color:#546461;border-radius:9px;text-align:center;justify-self:start}.good{background:#e0f4e5;color:#1c694b}.warn{background:#fff0d5;color:#86541c}.detail{padding:0 22px 20px;overflow-wrap:anywhere}.detail p{margin:8px 0}#empty{padding:24px}footer{margin:26px 0;color:#50665d}#task{font-weight:600}#name{margin-bottom:4px}.stage .row{gap:8px}.chip{background:none;border:0;padding:2px;display:inline-block;margin-left:12px;font-size:15px;vertical-align:middle;color:#17654b}.titlebar{margin:18px 0 0}#compare{scroll-margin-top:18px}#summary{margin-top:5px}#quick details{margin:12px 0}#quick p{padding:6px 0}#quick{overflow-wrap:anywhere}
+@media(max-width:800px){main{padding:0 14px 50px}header{padding:16px 0}h1{font-size:26px}#cards{grid-template-columns:1fr}.stage{padding:15px}#list summary{grid-template-columns:1fr auto;gap:8px;padding:14px}#list summary div{grid-column:1/-1}#list summary:after{display:none}#list summary>.muted{font-size:15px}nav input{flex-basis:100%}#groups button{padding:7px 9px}.row{max-width:100%}#task{width:100%}article>pre{height:160px}section{margin-top:22px}.detail{padding:0 14px 14px}}
+</style>
+<main><header><b>薯大师</b><div class="row"><span id="date"></span><a href="#inventory">全部 Skill ↓</a></div></header>
+<section id="benchmark" hidden></section><section id="compare"><div class="between"><div><h1>Skill 体检</h1><p id="summary"></p></div><div class="row" id="switch"></div></div>
+<div class="panel stage" id="stage" hidden>
+<div class="between"><select aria-label="选择实测任务" id="task"></select><div class="row"><button id="prev" aria-label="上一项">←</button><button id="next" aria-label="下一项">→</button><button id="play" class="primary">▶ 同步播放</button></div></div>
+<div class="titlebar"><h2 id="name"></h2><p id="purpose"></p></div>
+<div id="cards"></div><div id="context"></div></div><div id="quick"></div></section>
+<section id="inventory"><div class="between"><h2 id="count"></h2><div class="row"><select id="usage" aria-label="按使用情况筛选"><option value="">全部记录</option><option value="recent">最近 30 天</option><option value="used">有使用记录</option><option value="leads">仅有线索</option><option value="none">暂无记录</option><option value="desktop">Codex 会话清单</option><option value="copies">相同文件</option></select><select aria-label="按建议筛选" id="action"><option value="">全部建议</option></select></div></div>
+<nav><div id="groups"></div><input type="search" id="query" placeholder="搜索名称、用途或插件" aria-label="搜索 Skill"></nav>
+<div class="panel" id="list"></div></section>
+<footer><details><summary>数据范围与计算方法</summary><p id="method"></p><p>记录来自显式注入、已完成的 Skill 工具调用或读取 SKILL.md 的成功线索。主会话和子任务按会话归并，文档中提到技能名称不计入使用。旧版本和无法核实的调用单列。记录缺失时无法判断是否用过。运行目录仅保留在本机，分享前请核对个人路径及名称。</p></details></footer></main>
+<script>
+const data=__DATA__
+const $=id=>document.getElementById(id), add=(p,t,v='',c='')=>{let e=document.createElement(t);e.textContent=v;e.className=c;p.append(e);return e}
+function fold(p,text){let d=add(p,'details');add(d,'summary',text);return d}
+const rows=data.rows, work=data.samples, modes=['off','natural','explicit'], labels=['关闭','自然启用','明确使用']
+const videos=work.filter(w=>modes.every(m=>w[m].video)), matched=r=>work.find(w=>w.hash===r.hash&&w.name===r.name)
+$('date').textContent=(data.date||'').slice(0,10)
+const stats=data.summary,h=data.history
+$('summary').textContent=stats.entries+' 个本地条目 · '+stats.unique_names+' 个不同名称 · '+stats.plugins+' 个插件来源'
+const dash=$('quick'),summary=add(dash,'div','','row')
+for(const [n,title] of [[stats.used,'有使用记录'],[stats.recent,'近 30 天使用'],[stats.leads,'仅有线索'],[stats.no_trace,'暂无记录']]){
+ const tile=add(summary,'article','','panel stage');add(tile,'h1',n);add(tile,'strong',title)
+}
+add(dash,'p',Object.entries(stats.grouped).map(([k,v])=>k+' '+v).join('　·　')+'　·　相同文件 '+stats.duplicate_groups+' 组')
+const coverage=fold(dash,'查看历史覆盖与统计范围')
+if(h.catalog_rows)add(coverage,'p','Codex 最近清单 '+h.catalog_rows+' 项，其中 '+stats.desktop+' 项在本机匹配。其他客户端与系统目录也会计入本地条目。')
+add(coverage,'p','已扫描 '+h.logs+' 份日志或会话库，排除 '+h.excluded+' 份疑似评测记录。近 30 天属于有使用记录的子集。')
+
+for(const [k,c] of Object.entries(data.clients))add(coverage,'p',k+'　'+(c.scanned?'扫描 '+c.scanned+' 份':'未找到可用记录')+'　排除 '+c.excluded+' 份'+(c.errors?'　异常 '+c.errors:''))
+add(coverage,'p','Codex 合并为 '+h.codex_sessions+' 个会话'+(h.earliest_codex?'，最早开始于 '+h.earliest_codex:'')+'。Antigravity 数据库只识别部分读取线索。总计跳过异常 '+h.errors+' 项。')
+
+$('method').textContent='范围为本机已知个人、共享及内置目录，Codex 最近会话的插件清单或启用配置，以及 Claude 已安装插件。相同真实路径去重。未覆盖所有项目私有配置，条目总数不等于任一客户端实际可见数量。'
+function delta(w,m='explicit'){return !w.off.valid||!w[m].valid?'待复核':w[m].score>w.off.score?'提高':w[m].score<w.off.score?'下降':'持平'}
+if(work.length){
+ const q=fold($('quick'),'实测汇总')
+ for(const [i,m] of modes.entries())if(i){
+ const stats=['提高','持平','下降','待复核'].map(k=>k+' '+work.filter(w=>delta(w,m)===k).length)
+ add(q,'p',labels[i]+' 对比关闭　'+stats.join('　'))
+ }
+}
+let pool=[],pos=0
+function choose(items,i=0){
+ pool=items;pos=(i+items.length)%items.length
+ $('stage').hidden=false;$('task').replaceChildren()
+ items.forEach((w,n)=>add($('task'),'option',w.title).value=n)
+ $('task').value=pos
+ for(const b of $('switch').children)b.className=b.items===items?'on':''
+ $('prev').disabled=$('next').disabled=items.length<2
+ const w=items[pos],r=rows.find(x=>matched(x)===w)
+ $('name').textContent=w.name;$('purpose').textContent=r.intro
+ $('cards').replaceChildren();$('context').replaceChildren()
+ $('play').hidden=!videos.includes(w);$('play').textContent='▶ 同步播放'
+ modes.forEach((m,i)=>{
+  const x=w[m],a=add($('cards'),'article'),top=add(a,'div','','between')
+  add(top,'strong',labels[i]);add(top,'span',x.valid?x.score+' / 3':'待复核','tag '+(x.valid&&x.score===3?'good':''))
+  if(x.video){const v=add(a,'video');v.controls=true;v.muted=true;v.playsInline=true;v.preload='none';if(x.poster)v.poster=x.poster;v.src=x.video;v.onended=()=>{$('play').textContent='▶ 同步播放'}}
+  else add(a,'pre',x.source)
+  const d=fold(a,x.seconds.toFixed(1)+' 秒 · 评分依据')
+  add(d,'p',x.grade.flags.map((b,j)=>(b?'✓ ':'× ')+(j+1)).join('　'))
+  add(d,'p',x.grade.why);add(d,'p',(x.read?'检测到读取':'未检测到读取')+' · 基础检查'+(x.passed?'通过':'失败'))
+  add(d,'p',(x.model||'默认模型')+' · 未缓存输入 '+(x.input-x.cached)+' · 输出 '+x.output)
+  add(d,'pre',x.source)
+  let link=add(d,'a','下载交付文件');link.download=w.name+'-'+m+'.'+w.kind;link.href='data:text/plain;charset=utf-8,'+encodeURIComponent(x.source)
+ })
+ const d=fold($('context'),'任务与验收标准');add(d,'p',w.brief);const ol=add(d,'ol');w.rubric.forEach(s=>add(ol,'li',s));add(d,'pre',w.fixture);add(d,'p',w.advice)
+}
+$('prev').onclick=()=>choose(pool,pos-1);$('next').onclick=()=>choose(pool,pos+1);$('task').onchange=e=>choose(pool,+e.target.value)
+$('play').onclick=async()=>{
+ const vs=Array.from(document.querySelectorAll('video'))
+ if(vs.some(v=>!v.paused)){vs.forEach(v=>v.pause());$('play').textContent='▶ 同步播放';return}
+ vs.forEach(v=>v.currentTime=0)
+ try{await Promise.all(vs.map(v=>v.play()));$('play').textContent='Ⅱ 暂停'}catch{vs.forEach(v=>v.pause());$('play').textContent='重新播放'}
+}
+if(work.length){
+ for(const [title,items] of [['视频对比',videos],['全部实测',work]])if(items.length){let b=add($('switch'),'button',title+' '+items.length);b.items=items;b.onclick=()=>choose(items)}
+ choose(videos.length?videos:work)
+}
+if(data.runs?.length){const q=fold($('quick'),'快速抽测记录');for(const x of data.runs)add(q,'p',x.name+' · '+labels[modes.indexOf(x.mode)]+' · '+(x.valid?x.passed+'/'+x.checks:'无效')+' · '+x.seconds+' 秒')
+for(const t of data.tasks||[])add(q,'pre',t.prompt+'\n'+JSON.stringify(t.expected))}
+if(data.errors?.length)add($('quick'),'pre',data.errors.join('\n'))
+
+if(data.benchmark){
+ const root=$('benchmark'),b=data.benchmark,t=b.stats
+ root.hidden=false;$('compare').hidden=true
+ const pct=x=>x.toFixed(1)+'%',num=x=>x.toLocaleString('en-US'),clock=x=>Math.floor(Math.round(x)/60)+' 分 '+Math.round(x)%60+' 秒'
+ const avg=a=>a.reduce((u,v)=>u+v,0)/a.length
+ add(root,'h1','SkillsBench · '+b.rows.length+' / 87 题')
+ add(root,'p',b.settings.model+' · '+b.settings.effort+' · '+b.rows[0].catalog+' 个可见 Skill · Windows 本地移植')
+ const panel=add(root,'div','','panel stage')
+ const line=add(panel,'div','','between')
+ for(const [k,v] of [['本地平均得分',pct(t.score)],['模型阶段',clock(t.wall)],['含验收耗时',clock(t.through_check)],['Token 总数',num(t.total)]]){
+ const box=add(line,'div');add(box,'p',k);add(box,'h2',v)}
+ const stats=add(panel,'details')
+ add(stats,'summary','用量与时间明细')
+ add(stats,'p','缓存输入 '+num(t.cached_input_tokens)+' · 未缓存输入 '+num(t.uncached)+' · 输出 '+num(t.output_tokens))
+ add(stats,'p',b.settings.workers+' 路并发 · 各题模型耗时相加 '+clock(t.serial)+'。总耗时从第一题启动到最后验收，含人工排查等待，不含安装和单独补测。')
+ if(b.supplement){const x=b.supplement;add(stats,'p','含补测共 '+num(t.total+x.usage.input_tokens+x.usage.output_tokens)+' tokens。另计洪水数据联网补测 · '+clock(x.seconds)+' · '+num(x.usage.input_tokens+x.usage.output_tokens)+' tokens · 得分 '+x.verification.score)}
+ add(panel,'h3','同题参考 · GPT-5.5 / Codex')
+ add(panel,'p',t.paired_count+' 道共同题 · 本机 '+pct(t.paired_score)+'　无 Skill '+pct(t['without-skills'])+'　有 Skill '+pct(t['with-skills']))
+ const pts=v=>(v>=0?'+':'')+v.toFixed(1)
+ add(panel,'p','本地分差　'+pts(b.comparison['without-skills'].delta_points)+' / '+pts(b.comparison['with-skills'].delta_points)+' 个百分点。模型和环境不同，分差不能归因于 Skill。')
+ add(panel,'p','公开试次 '+b.comparison['without-skills'].trials+' / '+b.comparison['with-skills'].trials+'，每题 2–3 次。本地每题 1 次。')
+ const methods=fold(panel,'基准来源与限制')
+ add(methods,'p','CLI '+b.settings.cli+' · 固定任务版本 '+b.settings.commit.slice(0,10)+' · 公共数据快照 '+b.settings.snapshot.slice(0,10))
+ add(methods,'p','SkillsBench v1.1 · 官方 87 题总榜 GPT-5.5 / Codex 无 Skill '+b.full.without_skills_score+'%，有 Skill '+b.full.with_skills_score+'%。')
+ add(methods,'p','同题参考使用公开 PR2/3 历史试次，排除超时，逐题取均值后等权汇总，无障碍出行调度缺少非超时对照，未纳入分差。未复原最终榜单。当前配置每题一次，使用官方输入和验收断言，适配 Windows 路径并限制联网。洪水题首轮缺少外部观测。')
+ add(panel,'h3','逐题结果')
+ for(const r of b.rows){
+ const names={'bike-rebalance':'共享单车调度','dialogue-parser':'对话解析','exam-block-sequencing':'考试排期','sales-pivot-analysis':'销售数据透视表','invoice-fraud-detection':'发票异常识别','earthquake-plate-calculation':'地震与板块距离','manufacturing-codebook-normalization':'生产缺陷归类','econ-detrending-correlation':'经济数据去趋势','flood-risk-analysis':'洪水站点识别','lake-warming-attribution':'湖水升温归因','energy-market-pricing':'电力市场定价','xlsx-recover-data':'Excel 缺失值恢复','paratransit-routing':'无障碍出行调度'}
+ const x=r.verification,entry=fold(panel,(names[r.name]||r.name)+'　'+pct(x.score*100)+'　·　'+clock(r.seconds))
+ add(entry,'p',r.name+' · 通过 '+x.passed+'/'+x.tests+' 项检查 · '+num(r.usage.input_tokens+r.usage.output_tokens)+' tokens · '+(r.reads.length?'检测到读取 '+r.reads.join('、'):'未检测到直接读取'))
+ for(const failure of r.failed_checks||[])add(entry,'p',failure.reason)
+ if(r.skipped)add(entry,'p',r.skipped+' 项跳过')
+ for(const [m,v] of Object.entries(r.reference))add(entry,'p',(m==='without-skills'?'无 Skill':'有 Skill')+'参考 '+(v.length?pct(avg(v)*100)+' · '+v.length+' 次':'无有效试次'))
+ }
+}
+
+let group='全部'
+for(const a of new Set(rows.map(r=>r.action)))add($('action'),'option',a).value=a
+function draw(){
+ $('groups').replaceChildren();$('list').replaceChildren()
+ const search=$('query').value.trim().toLowerCase()
+ for(const g of ['全部','个人','插件','系统'])add($('groups'),'button',g,g===group?'on':'').onclick=()=>{group=g;draw()}
+ const u=$('usage').value
+ const list=rows.filter(r=>(group==='全部'||group===r.group)&&(!$('action').value||r.action===$('action').value)&&(!u||({recent:r.recent,used:r.sessions,leads:!r.sessions&&r.signals,none:!r.sessions&&!r.signals,desktop:r.desktop,copies:r.copies>1})[u])&&[r.name,r.description,r.intro,r.plugin,...r.clients].join(' ').toLowerCase().includes(search))
+ $('count').textContent='Skill 清单 · '+list.length
+ if(!list.length)add($('list'),'p','没有符合条件的 Skill').id='empty'
+ for(const r of list){
+ const w=matched(r),d=add($('list'),'details'),s=add(d,'summary'),info=add(s,'div')
+ const b=add(info,'b',r.name)
+ if(w)add(b,'button',(w.off.video?'▶ 视频对比':'查看实测')+' · 点名'+delta(w),'chip').onclick=e=>{e.preventDefault();choose(work,work.indexOf(w));$('compare').scrollIntoView()}
+ add(info,'p',r.intro)
+ add(info,'p',(r.sessions?r.sessions+' 个会话'+(r.last?'　最近 '+r.last:''):r.signals?'仅有待核实线索':'暂无使用记录')+(r.desktop?'　·　Codex 清单':''),'muted')
+ add(s,'span',r.plugin||r.group,'muted')
+ add(s,'span',r.action,'tag '+(r.sessions?'good':r.action==='核对副本'?'warn':''))
+ const inner=add(d,'div','','detail');add(inner,'b',r.note);if(w)add(inner,'p',w.advice)
+ add(inner,'p','近 30 天 '+r.recent+' 个会话　·　累计记录 '+r.reads+' 条　·　待核实 '+r.signals+' 条')
+ add(inner,'p',[...r.clients,Object.entries(r.evidence).map(([k,v])=>k+' × '+v).join(' / ')].filter(Boolean).join('　'))
+ if(r.namesakes>1)add(inner,'p','同名条目 '+r.namesakes+' 个，SKILL.md 内容相同的条目 '+r.copies+' 个。')
+ if(r.description!==r.intro)add(inner,'p',r.description)
+ if(r.links?.length)add(inner,'p','引用 '+r.links.join('、'))
+ if(r.issues?.length)add(inner,'p',r.issues.join(' · '))
+ add(inner,'code',r.path);if(r.fingerprint)add(inner,'p',r.fingerprint)
+ }}
+$('query').oninput=draw;$('usage').onchange=draw;$('action').onchange=draw;draw()
+</script></html>

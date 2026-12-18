@@ -1,0 +1,15 @@
+/health/
+/runs/
+__pycache__/
+*.pyc
+*.log
+*.zip
+.env*
+/comparison.csv
+/test-web-*/
+/health-test-*/
+/agy-test-*/
+.venv/
+.vscode/
+.idea/
+.DS_Store

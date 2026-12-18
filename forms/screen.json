@@ -1,0 +1,10 @@
+{
+  "chosen": [
+    "sales-pivot-analysis",
+    "manufacturing-equipment-maintenance",
+    "3d-scan-calc"
+  ],
+  "revision": "55bfe693f2a19f6b2f29aca3f54fe98b9d994668",
+  "profile": "screen",
+  "source_sha256": "a35a2f05107ddbedf0b1492ac7afc37fb7ccbacb0ca424f72796f282514d4351"
+}
