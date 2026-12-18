@@ -35,11 +35,29 @@
 |---|---:|---:|---:|---|
 | 极速体检 `screen` | 3 × 2 | 9 分钟 | 106 万 | 看具体交付差异 |
 | 快速跑分 `quick` | 23 × 2 | 68 分钟 | 822 万 | 估计全卷表现 |
-| 专业测评 `pro` | 30 × 2 | 100 分钟 | 1,172 万 | 当前题库的完整参照 |
+| 专业测评 `pro` | 30 × 2 | 100 分钟 | 1,172 万 | 原始 30 题的完整参照 |
 
 所有客户端和卷型默认最多同时作答 5 次（开启和关闭组合计）。实际耗时受最长单题、机器资源和服务限流影响。停止时已启动的调用仍可能消耗额度。
 
 表中串行数据来自四轮 Astra 历史记录，按两组正式作答累计，含缓存，未计安装、两次探针与判分。历史总量范围分别为 88–426 万、598–2,799 万、809–5,201 万。模型、缓存、硬件与客户端都会影响实际花费。短卷避开两道依赖外部数据的供需冲击题和易超时的 `energy-unit-commitment`。不同卷各自计分，不跨卷复用作答或混排成绩。
+
+### 按工作类型选择
+
+点击模型设置旁的「体检类型」，选择一个专项后可预览本卷所有任务。每题开关各答一次。切回「全部类型」可选三套综合卷或全题库 `all`（32 题，共 64 次正式作答）。类型按交付任务划分，同一题只归入一个专项。不同卷型不混排，专项成绩不能当成单个 Skill 的贡献。
+
+| 专项与命令行卷名 | 题数 | 工作内容 |
+|---|---:|---|
+| 视频剪辑 `video` | 3 | 去片头和静音、按脚本重排片段并同步音频、横屏转竖屏与主体裁切 |
+| Excel 与数据处理 `sheets` | 4 | 修复工作簿、销售透视分析、统一制造业编码、实验室单位换算 |
+| 文档与演示 `office` | 3 | 在幻灯片中嵌入表格、按参考稿统一版式、生成录用通知书 |
+| 编程与算法 `code` | 2 | 模拟大模型前缀缓存、并行文本检索 |
+| 金融与经济分析 `finance` | 6 | 需求冲击、供给冲击、财务模型核查、加权 GDP、发票欺诈检测、经济序列去趋势与相关性 |
+| 科学数据分析 `science` | 3 | 火星云层聚类、湖泊升温归因、系外行星周期检测 |
+| 工程设计与检测 `design` | 3 | 设备维护分析、无障碍卫生间平面修复、三维扫描计算 |
+| 能源与控制 `energy` | 5 | 发电机组组合、交流最优潮流、电力市场定价、电网调度、暖通控制 |
+| 排产与调度 `operations` | 3 | 柔性车间排产、共享单车再平衡、考试区块排序 |
+
+分类参考 [Anthropic Skills](https://github.com/anthropics/skills) 与 [Remotion Skills](https://github.com/remotion-dev/skills)，按本地可验证的交付物归类。金融卷含两道依赖外部数据的供需题，能源卷含长时求解题。新增视频题使用 FFmpeg 生成的测试图与分段音调，检查编码、时长、抽样画面和声音顺序，未评估叙事或审美。两道新增题在 selection.csv 中的历史指标留空。
 
 ## 架构与数据流
 
@@ -58,7 +76,7 @@
 | 改动位置 | 输入、职责和约束 |
 |---|---|
 | `doctor.py`、`health.py`、`local_profile.py` | 校验发布文件，按真实路径归并已知个人、共享、内置和插件目录，提取名称、简介与文件哈希。从 Codex 会话与归档、Claude 项目日志、Gemini 会话和 Antigravity 本地数据提取使用线索。按会话汇总，尽量合并子任务、排除已知评测。 |
-| `dashboard.py`、`report.html`、`runner.html/css/js` | 将体检结果与三卷控件内联到一张本机页面。离线 HTML 可看清单，启动评测需要本机服务。模板中的插入位置和页面元素 ID 必须与拼装代码、JS 同步。 |
+| `dashboard.py`、`report.html`、`runner.html/css/js` | 将体检结果与选卷控件内联到一张本机页面。离线 HTML 可看清单，启动评测需要本机服务。模板中的插入位置和页面元素 ID 必须与拼装代码、JS 同步。 |
 | `web_report.py` | 以随机临时路径提供页面，校验请求来源与操作票据。读取 `state`，通过 `start`、`stop` 控制任务，只提供指定成品下载。空闲且没有任务时约 15 分钟后退出。 |
 | 根目录 `run30.py` | 串联校验、探针、准备、作答、判分、导出。网页和命令行默认最多 5 路并发作答，命令行可用 `--workers` 指定 1–6 路，每题开关各答一次，相邻题交换先后。进度依赖标准输出中的 `SHU` 阶段和作答计数，改输出要同步改 `web_report.Run.watch`。 |
 | `native.py`、`antigravity.py`、`advanced.py`、`bench.py`、`skill_evidence.py` | 分别处理 Claude/Gemini、Antigravity、Codex 的命令、权限、用量和证据。只调整本次实验的配置。Codex 核对会话路径与哈希。Antigravity 探针还需实际执行 `python solve.py` 并验证输出，其清单来自探针自报，无法独立证明每题全部可见。排查 1.5.x 时，可按会话 ID 只读核对本机数据库中 `gen_metadata` 的 `<skills>` 清单和 `steps` 的工具调用。权限规则中的路径不计作读取。 |
@@ -109,11 +127,11 @@ python -B -m unittest discover
 python -B -c "import doctor, run30; doctor.verify(); run30.verify_files()"
 ```
 
-4. 可选离线检查。用 `python -B run30.py audit` 生成静态报告，追加 `--view` 可打开本机交互页面。用 `python -B run30.py check --agent agy --form screen` 检查本机程序，按实际客户端和卷型替换参数。两者均不作答。检查页面时覆盖三卷按钮、确认与返回、刷新、停止和结果下载，自动测试用模拟任务。
+4. 可选离线检查。用 `python -B run30.py audit` 生成静态报告，追加 `--view` 可打开本机交互页面。用 `python -B run30.py check --agent agy --form screen` 检查本机程序，按实际客户端和卷型替换参数。两者均不作答。检查页面时覆盖各卷按钮、确认与返回、刷新、停止和结果下载，自动测试用模拟任务。
 5. 复算完整卷需要 NumPy 2.2.3。在独立副本运行 `python -B scripts/replay30.py . method/banks.json`，程序断言 30 题及顺序一致，再对照生成的 `report/selection.csv` 与基准文件。该命令不重选短卷。发布前从干净副本重复校验并检查 `git status`，不要提交临时产物。
 
 仅在用户明确要求真实跑分时才使用命令行的 `probe`、`run`、`resume`。参数见 `python -B run30.py --help`。正式运行自带双探针。恢复时传原来的 `--id`、`--agent`、`--model`、`--effort`、`--form` 和 `--workers`。已有同卷回传包可用 `python -B compare.py a-return.zip b-return.zip` 离线比较。
 
 ## 来源与许可
 
-项目代码使用 [Apache 2.0](LICENSE)。清单解析和报告模板沿用 [SkillBench 许可](SkillBench-LICENSE) 下的代码。试题及判分资源来自 [BenchFlow SkillsBench 固定快照](https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668)，保留题卡作者信息与[上游许可](SkillsBench-LICENSE)。薯大师调整了 Windows 路径、部分表格计算与统计方式，成绩仅供本机对照，不属于官方排行榜。
+项目代码使用 [Apache 2.0](LICENSE)。清单解析和报告模板沿用 [SkillBench 许可](SkillBench-LICENSE) 下的代码。除自制视频题外，试题及判分资源来自 [BenchFlow SkillsBench 固定快照](https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668)，保留题卡作者信息与[上游许可](SkillsBench-LICENSE)。薯大师调整了 Windows 路径、部分表格计算与统计方式，成绩仅供本机对照，不属于官方排行榜。

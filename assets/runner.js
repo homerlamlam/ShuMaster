@@ -151,12 +151,13 @@ for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
 }
 function showTopic(){
  const all=topic.value==='all'
+ $('currentTopic').textContent=all?'全部类型':papers[topic.value].title
  for(const card of $('choices').children){
   const id=card.dataset.form
   card.hidden=all?(id in papers && id!=='all'):id!==topic.value
  }
  $('costNote').hidden=!all
- $('topicNote').textContent=all?'前三套为综合卷。选「全题库」覆盖所有类型，或在高级设置中选择专项。':'专项卷只筛选题目，仍对比整套 Skill 的开启与关闭。'
+ $('topicNote').textContent=all?'前三套为综合卷。选「全题库」覆盖所有类型，或点击「体检类型」选择专项。':'专项卷只筛选题目，仍对比整套 Skill 的开启与关闭。'
 }
 topic.onchange=showTopic
 showTopic()

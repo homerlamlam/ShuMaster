@@ -8,6 +8,7 @@
 #choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
 #choices article,#job {padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
 #choices article {display:flex;flex-direction:column}
+#choices article:nth-child(n+4) h3::before {display:none}
 #choices article:focus-within {border-color:var(--accent)}
 #choices h3 {display:flex;align-items:center;gap:10px;font-size:19px}
 #choices h3::before {content:"";width:23px;height:23px;background:var(--accent);mask:var(--symbol) center/contain no-repeat}
