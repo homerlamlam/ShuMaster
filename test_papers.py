@@ -123,12 +123,17 @@ class TopicTests(unittest.TestCase):
                 shutil.copytree(papers.BASE / "source" / task / "environment", src)
             pilot30.setup(root, keys=tasks[1:], native="agy")
             for task in tasks[1:]:
-                prompts = [
-                    a.read(root / "preflight" / arm / f"{task}.json")["prompt"]
+                records = [
+                    a.read(root / "preflight" / arm / f"{task}.json")
                     for arm in ("on", "off")
                 ]
+                prompts = [r["prompt"] for r in records]
+                self.assertEqual(records[0]["inputs"], records[1]["inputs"])
+                self.assertTrue(records[0]["inputs"])
                 self.assertEqual(prompts[0], prompts[1])
                 self.assertIn("edit.mp4", prompts[0])
                 if task not in papers.FIELD_TASKS:
                     self.assertIn("raw.mp4", prompts[0])
+                    self.assertEqual(records[0]["inputs"]["raw.mp4"], hashlib.sha256(
+                        (root / "on" / task / "raw.mp4").read_bytes()).hexdigest())
                 self.assertNotIn("本题指定使用", prompts[0])

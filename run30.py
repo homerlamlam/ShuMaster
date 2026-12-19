@@ -164,8 +164,14 @@ def check_resume(root, form):
     for task in a.read(form)["chosen"]:
         name = task + ".json"
         prompts = set()
+        inputs = None
         for arm in ("on", "off"):
             pre = record(root / "preflight" / arm / name)
+            require(isinstance(pre.get("inputs"), dict),
+                    f"Missing input snapshot: {arm} {task}. Use the original project version.")
+            if inputs is not None:
+                require(inputs == pre["inputs"], "Unequal initial inputs: " + task)
+            inputs = pre["inputs"]
             require(pre.get("count") == cfg["counts"][arm], f"Skill count changed: {arm} {task}")
             require(isinstance(pre.get("prompt"), str), f"Missing prompt: {arm} {task}")
             digest = hashlib.sha256(pre["prompt"].encode()).hexdigest()
@@ -194,6 +200,12 @@ def check_resume(root, form):
                 and not any((trace / (task + ext)).exists() for ext in (".jsonl", ".stderr")),
                 f"Incomplete previous trial: {arm} {task}. Preserve it and use a new id.",
             )
+            # Completed work is allowed to contain new and changed deliverables.
+            try:
+                actual = pilot30.input_snapshot(root / arm / task, inputs)
+            except (OSError, ValueError) as exc:
+                raise RuntimeError(f"Unexpected input files: {arm} {task}") from exc
+            require(actual == inputs, f"Changed input files: {arm} {task}")
         require(len(prompts) == 1, "Unequal prompts: " + task)
 
 

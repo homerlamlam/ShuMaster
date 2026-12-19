@@ -6,6 +6,23 @@ import official as o
 import skill_choice
 
 
+def input_snapshot(wd, expected=None):
+    """Record relative paths and content, including required empty directories."""
+    if wd.resolve() != wd.absolute():
+        raise ValueError("Unexpected input directory")
+    result = {}
+    for path in wd.rglob("*"):
+        name = path.relative_to(wd).as_posix()
+        if (expected is not None and name not in expected) or path.resolve() != path.absolute():
+            raise ValueError("Unexpected input path")
+        if path.is_dir():
+            result[name] = None
+        else:
+            with path.open("rb") as stream:
+                result[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+    return result
+
+
 def setup(root, keys=None, native=False, skill=""):
     for k in keys or a.read(root / "frozen.json")["chosen"]:
         src = root / "source" / k / "environment"
@@ -40,8 +57,13 @@ def setup(root, keys=None, native=False, skill=""):
             prompt = (
                 PROTOCOL + "Local task inputs: " + (files or "(none)") + "\n" + prompt
             )
+        first = None
         for arm in ["on", "off"]:
             prepare_work(root, arm, k)
+            inputs = input_snapshot(root / arm / k)
+            if first is not None and first != inputs:
+                raise ValueError(k)
+            first = inputs
             a.save(
                 root / "preflight" / arm / (k + ".json"),
                 dict(
@@ -49,21 +71,11 @@ def setup(root, keys=None, native=False, skill=""):
                         "count"
                     ],
                     limit=timeout,
+                    inputs=inputs,
                     prompt=prompt,
                     prompt_hash=hashlib.sha256(prompt.encode()).hexdigest(),
                 ),
             )
-
-        def hashes(arm):
-            wd = root / arm / k
-            return {
-                str(p.relative_to(wd)): hashlib.sha256(p.read_bytes()).hexdigest()
-                for p in wd.rglob("*")
-                if p.is_file()
-            }
-
-        if hashes("on") != hashes("off"):
-            raise ValueError(k)
 
 
 def prepare_work(root, arm, k):

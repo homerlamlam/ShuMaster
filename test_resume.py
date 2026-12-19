@@ -39,7 +39,7 @@ class ResumeTests(unittest.TestCase):
             for arm in ("on", "off"):
                 (self.root / arm / task).mkdir(parents=True)
                 a.save(self.root / "preflight" / arm / (task + ".json"), dict(
-                    count=int(arm == "on"), limit=30, prompt=task,
+                    count=int(arm == "on"), limit=30, prompt=task, inputs={},
                     prompt_hash=hashlib.sha256(task.encode()).hexdigest()))
         self.last = "3d-scan-calc"
 
@@ -134,8 +134,44 @@ class ResumeTests(unittest.TestCase):
     def test_finished_retry_is_allowed_and_default_codex_effort_is_rechecked(self):
         (self.root / "rejected/on" / self.last).mkdir(parents=True)
         self.save_trial("on")
+        (self.root / "on" / self.last / "answer.txt").write_text("a finished answer", "utf8")
         with self.assertRaises(ProbeBoundary):
             self.attempt(effort="default")
+
+    def test_new_file_in_unstarted_work_is_preserved_and_rejected(self):
+        extra = self.root / "off" / self.last / "extra.txt"
+        extra.write_text("extra", "utf8")
+        with self.assertRaisesRegex(RuntimeError, "input"):
+            self.attempt()
+        self.assertEqual(extra.read_text("utf8"), "extra")
+
+    def test_pristine_and_changed_task_inputs(self):
+        for arm in ("on", "off"):
+            pre = self.root / "preflight" / arm / (self.last + ".json")
+            inputs = {"data.txt": hashlib.sha256(b"same").hexdigest()}
+            a.save(pre, dict(a.read(pre), inputs=inputs))
+            (self.root / arm / self.last / "data.txt").write_bytes(b"same")
+        with self.assertRaises(ProbeBoundary):
+            self.attempt()
+        changed = self.root / "on" / self.last / "data.txt"
+        changed.write_bytes(b"edit")
+        with self.assertRaisesRegex(RuntimeError, "input"):
+            self.attempt()
+        self.assertEqual(changed.read_bytes(), b"edit")
+
+    def test_missing_input_in_unstarted_work(self):
+        for arm in ("on", "off"):
+            pre = self.root / "preflight" / arm / (self.last + ".json")
+            a.save(pre, dict(a.read(pre), inputs={"missing.txt": hashlib.sha256(b"lost").hexdigest()}))
+        with self.assertRaisesRegex(RuntimeError, "input"):
+            self.attempt()
+
+    def test_finished_and_unstarted_arms_must_have_started_equal(self):
+        self.save_trial("on")
+        pre = self.root / "preflight/on" / (self.last + ".json")
+        a.save(pre, dict(a.read(pre), inputs={"other": None}))
+        with self.assertRaisesRegex(RuntimeError, "input"):
+            self.attempt()
 
     def test_repeated_session_stops_before_probes(self):
         self.save_trial("on")
