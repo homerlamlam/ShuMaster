@@ -50,7 +50,7 @@
 | 模式 | 题数 × 两组 | 串行估时 | 总 Token 中位数 | 用途 |
 |---|---:|---:|---:|---|
 | 极速体检 `screen` | 3 × 2 | 9 分钟 | 106 万 | 看具体交付差异 |
-| 快速跑分 `quick` | 23 × 2 | 68 分钟 | 822 万 | 估计全卷表现 |
+| 快速跑分 `quick` | 23 × 2 | 68 分钟 | 822 万 | 选自 30 题专业卷，仅按本卷等权计分 |
 | 专业测评 `pro` | 30 × 2 | 100 分钟 | 1,172 万 | 原始 30 题的完整参照 |
 
 所有客户端和卷型默认最多同时作答 5 次（开启和关闭组合计）。实际耗时受最长单题、机器资源和服务限流影响。停止时已启动的调用仍可能消耗额度。
@@ -194,7 +194,7 @@ python -B -m unittest discover
 python -B -c "import doctor, run30; doctor.verify(); run30.verify_files()"
 ```
 
-4. 可选离线检查。用 `python -B run30.py audit` 生成静态报告，追加 `--view` 可打开本机交互页面。用 `python -B run30.py check --agent agy --form screen` 检查本机程序，按实际客户端和卷型替换参数。两者均不作答。检查页面时覆盖各卷按钮、确认与返回、刷新、停止和结果下载，自动测试用模拟任务。
+4. 可选离线检查。用 `python -B run30.py audit` 生成静态报告，追加 `--view` 可打开本机交互页面。用 `python -B run30.py check --agent agy --form screen` 检查本机程序，按实际客户端和卷型替换参数。两者均不作答。检查页面时覆盖各卷按钮、确认与返回、刷新、停止和结果下载，自动测试用模拟任务。若开发环境已有 Python Playwright 和 Chrome，可运行 `python -B method/audit_web.py --channel chrome`，或用 `--channel msedge` 检查 Edge。脚本只在临时目录生成样例，拦截页面请求，验证各卷次数、确认、断线和重连，不访问真实跑分服务。
 5. 复算完整卷需要 NumPy 2.2.3。在独立副本运行 `python -B scripts/replay30.py . method/banks.json`，程序断言 30 题及顺序一致，再对照生成的 `report/selection.csv` 与基准文件。该命令不重选短卷。发布前从干净副本重复校验并检查 `git status`，不要提交临时产物。
 
 仅在用户明确要求真实跑分时才使用命令行的 `probe`、`run`、`resume`。参数见 `python -B run30.py --help`。正式运行自带双探针。恢复时传原来的 `--id`、`--agent`、`--model`、`--effort`、`--form` 和 `--workers`。已有同卷回传包可用 `python -B compare.py a-return.zip b-return.zip` 离线比较。

@@ -32,8 +32,9 @@
 <details id="costNote"><summary>估算取自四轮 Astra 历史记录，实际消耗因客户端和模型而异</summary>
 <p>默认最多 5 路并发。卡片时间为两组串行作答的历史中位数，并发耗时受最长单题和客户端限流影响。Token 含缓存，不代表账单。首次准备、双探针和判分另计。</p>
 <div id="ranges"></div></details>
-<dialog id="confirmRun" aria-labelledby="confirmTitle">
-<h2 id="confirmTitle"></h2><p id="chosen"></p><p id="cost"></p>
-<p>将使用已登录客户端的额度，向其服务发送题目、可见 Skill 信息和工具输出，并在本机运行模型编写的代码。建议使用隔离环境。</p>
-<div class="row"><button id="back">返回</button><button class="primary" id="go">确认开始</button></div></dialog>
+<dialog id="confirmRun" aria-labelledby="confirmTitle" aria-describedby="chosen cost notice disclosure">
+<h2 id="confirmTitle"></h2><p id="chosen"></p><div id="cost"></div>
+<p id="notice">确认后将使用已登录客户端的额度。两次探针和可能的重试另计，停止后已发出的调用仍可能消耗额度。</p>
+<p id="disclosure">题目、可见 Skill 信息和工具输出将发送给模型服务。模型生成的代码会在本机执行，建议使用隔离环境。</p>
+<div class="row"><button id="back" autofocus>返回</button><button class="primary" id="go">确认开始</button></div></dialog>
 </section>

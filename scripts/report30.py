@@ -290,7 +290,7 @@ def render(out, rows, m, config, links=None):
         title = {3: "极速体检", 23: "快速跑分", 30: "专业测评"}[len(rows)]
         explain = {
             3: "这三题用于定位值得复查的任务。单题占三分之一，请勿据此推断全卷涨跌或决定删除 Skill。",
-            23: "本卷保留全部七个领域，按 23 题实测等权计算。分数不会换算为 30 题成绩。",
+            23: "题目选自 30 题专业卷，仅按本卷 23 题等权计分。成绩不折算为专业卷或全题库得分。",
             30: "本卷包含完整的本地 30 题。",
         }[len(rows)]
     field = any(r["task"] in papers.FIELD_TASKS for r in rows)

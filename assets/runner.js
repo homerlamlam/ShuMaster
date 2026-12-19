@@ -1,7 +1,7 @@
 (()=>{
 const forms={
  screen:['极速体检',3,'初步定位有差异的任务','9 分钟','106 万','9–30 分钟 · 88–426 万'],
- quick:['快速跑分',23,'估计全卷得分与变化','1 小时 8 分','822 万','53–185 分钟 · 598–2,799 万'],
+ quick:['快速跑分',23,'选自 30 题专业卷，按本卷计分','1 小时 8 分','822 万','53–185 分钟 · 598–2,799 万'],
  pro:['专业测评',30,'原版 30 题综合对照','1 小时 40 分','1,172 万','77–310 分钟 · 809–5,201 万']}
 const papers=__PAPERS__,previews=__PREVIEWS__,topic=$('topic')
 const videoTier=id=>id.startsWith('video-')
@@ -25,6 +25,8 @@ function lock(active){
  topic.disabled=skillBox.disabled=!!snapshot?.busy||posting
  for(const e of [familyBox,clientBox,modelBox,levelBox])e.disabled=(live&&(active||syncing))||(e!==familyBox&&!routes().length)
  $('syncModels').disabled=!live||!snapshot||snapshot.busy||posting||syncing
+ $('stop').disabled=posting||!snapshot?.busy
+ $('pastToggle').disabled=!snapshot
 }
 // A model can have multiple routes. Keep the exact CLI arguments on each one.
 const families=new Map()
@@ -37,6 +39,11 @@ function setup(list){
  const previous=familyBox.value
  families.clear()
  familyBox.replaceChildren()
+ if(!list.length){
+  add(familyBox,'option','未检测到客户端').value=''
+  showModels()
+  return
+ }
  const rank=k=>failed.includes(k)?2:synced[k]?0:1
  const agents=Object.keys(catalog).filter(k=>list.includes(k)).sort((a,b)=>rank(a)-rank(b))
  for(const agent of agents){
@@ -112,7 +119,9 @@ function showSource(){
   modelBox.replaceChildren(new Option('等待客户端提供模型',''))
   levelBox.replaceChildren(new Option('暂无可选强度',''))
   clientBox.options[0].textContent='暂无匹配客户端'
-  $('modelStatus').textContent=familyBox.value+' 尚未接入。请在本机客户端配置该系列，再点「同步模型」。支持 Codex、Antigravity 模型清单和 Claude Code 兼容配置。'
+  $('modelStatus').textContent=available.length
+   ?familyBox.value+' 尚未接入。请在本机客户端配置该系列，再点「同步模型」。'
+   :'仍可查看下方的 Skill 清单。要跑分，请确认已安装并登录 Codex、Claude Code、Gemini CLI 或 Antigravity 客户端，再点「同步模型」。'
   lock(!snapshot||snapshot.busy||posting||!available.length)
   return
  }
@@ -146,7 +155,7 @@ for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
   for(let i=0;i<4;i++)add(mark,'i','',i<=tier?'filled':'')
  }
  const top=add(card,'div','','between')
- add(top,'h3',videoTier(id)?title.split(' · ')[1]:title);add(top,'span',n+' 题','tag');add(card,'p',desc)
+ add(top,'h3',videoTier(id)?title.split(' · ')[1]:title);add(top,'span',n+' 题 × 2 组','tag');add(card,'p',desc)
  const tasks=previews[id]||papers[id].labels.map(label=>({label}))
  if(tasks.length){
   let parent=card
@@ -162,10 +171,10 @@ for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
   })
  }
  const metrics=add(card,'div','','metrics')
- for(const [label,v] of (minutes?[['串行参考',minutes],['预计 Token',tokens]]:[['两组作答',2*n+' 次'],['耗时与用量','暂无实测']])){
+ for(const [label,v] of (minutes?[['串行参考',minutes],['Token 中位数',tokens]]:[['两组作答',2*n+' 次'],['耗时与用量','暂无实测']])){
   const el=add(metrics,'div');add(el,'small',label);add(el,'strong',v)
  }
- const btn=add(card,'button','开始'+(videoTier(id)?title.split(' · ')[1]:title),'primary');buttons.push(btn)
+ const btn=add(card,'button','选择'+(videoTier(id)?title.split(' · ')[1]:title),'primary');buttons.push(btn)
  btn.onclick=()=>{
   if(!snapshot||snapshot.busy||posting)return
   const {agent,entry}=selected()
@@ -173,9 +182,18 @@ for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
   const [model,effort]=entry.options[levelBox.value]
   request={form:id,agent,model,effort,skill:skillBox.value,ticket:snapshot.ticket}
   $('confirmTitle').textContent=title+' · '+n+' 题'
-  $('chosen').textContent=[entry.label,levelBox.selectedOptions[0].textContent,clients[agent],request.skill?'指定 Skill · '+request.skill:'模型自主选择 Skill'].join(' / ')
-  $('cost').textContent='双探针通过后最多 5 路并发，共 '+2*n+' 次作答。停止后，已启动的作答仍可能消耗额度。'+(minutes?'历史串行参考 '+minutes+'，约 '+tokens+' Token。':'暂无可靠的耗时和 Token 估计。')+(['pro','all','finance'].includes(id)?'含联网取数题。':'')+(['pro','all','energy'].includes(id)?'含长时间求解题，可能超时。':'')
-  if(request.skill)$('cost').textContent+=' 开启组每题指定同一个 Skill。探针未找到唯一匹配时，正式作答前停止。'
+  $('chosen').textContent=[modelBox.selectedOptions[0].textContent,levelBox.selectedOptions[0].textContent,clients[agent],request.skill?'指定 Skill · '+request.skill:'模型自主选择 Skill'].join(' / ')
+  const cost=$('cost')
+  cost.replaceChildren()
+  add(cost,'strong','共 '+2*n+' 次正式作答 · 最多 5 路并发')
+  add(cost,'div','Skill 开启和关闭各答 '+n+' 题。'+(id==='quick'?'选自 30 题专业卷，仅按这 23 题等权计分。':''))
+  if(minutes){
+   add(cost,'div','串行中位数　'+minutes+' · '+tokens+' Token','estimate')
+   add(cost,'small','四轮 Astra 范围　'+range+' Token（含缓存）')
+  }else add(cost,'div','暂无可靠的耗时和 Token 估计。','estimate')
+  if(['pro','all','finance'].includes(id))add(cost,'div','含联网取数题。')
+  if(['pro','all','energy'].includes(id))add(cost,'div','含长时间求解题，可能超时。')
+  if(request.skill)add(cost,'div','开启组每题指定同一个 Skill。探针未找到唯一匹配时，正式作答前停止。')
   $('confirmRun').showModal()
  }
  if(range)add($('ranges'),'p',title+'　'+range+' Token')
@@ -197,7 +215,7 @@ $('back').onclick=()=>$('confirmRun').close()
 async function api(path,body){
  const res=await fetch('./'+path,body?{method:'POST',headers:{'Content-Type':'application/json','X-ShuMaster':'1'},body:JSON.stringify(body)}:{cache:'no-store'})
  const value=await res.json()
- if(!res.ok)throw Error(value.error||'请重新打开本机报告。')
+ if(!res.ok)throw Object.assign(Error(value.error||'请重新打开本机报告。'),{rejected:true})
  return value
 }
 let pastItems=[],pastSkipped=0
@@ -244,18 +262,20 @@ function toggleHistory(){
  $('pastToggle').setAttribute('aria-expanded',String(show))
  if(show){loadHistory();$('past').scrollIntoView({block:'start'})}
 }
-$('pastToggle').disabled=true
 $('pastToggle').onclick=toggleHistory
 $('pastClose').onclick=()=>{toggleHistory();$('pastToggle').focus()}
 $('pastRefresh').onclick=loadHistory
 $('pastQuery').oninput=displayHistory
 $('pastState').onchange=displayHistory
 function render(s){
+ if($('confirmRun').open&&(s.busy||s.ticket!==request.ticket)){
+  $('confirmRun').close()
+  $('warn').textContent='本机任务已变化，请核对最新状态后重新选卷。'
+ }
  if(s.busy){skillBox.value=s.skill||''}
  if(s.busy&&s.form!==snapshot?.form){topic.value=videoTier(s.form)?'video':s.form in papers?s.form:'all';showTopic()}
  const first=!snapshot,finished=snapshot?.busy&&!s.busy
  snapshot=s
- $('pastToggle').disabled=false
  if(first&&location.hash==='#history'&&$('past').hidden)toggleHistory()
  if(finished&&!$('past').hidden)loadHistory()
  if(!clientBox.options.length){setup(s.clients);syncModels()}
@@ -276,23 +296,50 @@ function render(s){
  }else if(s.failed||s.stopped)add($('links'),'p','运行编号 '+s.id+' · 日志保存在本机 runs 目录')
 }
 function schedule(){clearTimeout(timer);timer=setTimeout(poll,snapshot?.busy?2000:25000)}
+function disconnected(){
+ $('confirmRun').close()
+ snapshot=null
+ lock(true)
+ $('warn').textContent='暂时无法连接本机服务，正在重连。先前的任务可能仍在运行，请勿重复启动。若链接已过期，请重新打开薯大师查看跑分历史。'
+}
 async function poll(){
  if(posting)return
+ const previous=snapshot
  try{
    const state=await api('state')
-   if(!posting){if(!snapshot)$('warn').textContent=''; render(state)}
- }catch(e){snapshot=null;lock(true);$('warn').textContent='本地服务已断开，请让 Agent 重新打开薯大师。'}
+   // Ignore an older poll if a start/stop response has already replaced it.
+   if(posting||previous!==snapshot)return
+   if(!snapshot)$('warn').textContent=''
+   render(state)
+ }catch(e){
+   if(posting||previous!==snapshot)return
+   disconnected()
+ }
  schedule()
 }
 async function post(action,body){
- if(posting)return
- posting=true;lock(true);$('warn').textContent='';$('stop').disabled=true
- try{render(await api(action,body));if(action==='start')$('job').scrollIntoView({block:'nearest'})}
- catch(e){$('warn').textContent=e.message}
- finally{posting=false;$('stop').disabled=false;lock(!snapshot||snapshot.busy||!available.length);schedule()}
+ if(posting||!snapshot)return
+ clearTimeout(timer)
+ posting=true;lock(true);$('warn').textContent=''
+ try{
+  render(await api(action,body))
+ }catch(e){
+  // A lost reply does not mean the command failed. Only retry the read.
+  try{
+   render(await api('state'))
+   $('warn').textContent=e.rejected?e.message:'未收到操作回执，已重新读取本机状态。请核对当前任务。'
+  }catch{disconnected()}
+ }finally{
+  posting=false;lock(!snapshot||snapshot.busy||!available.length);schedule()
+ }
+ if(action==='start'&&snapshot?.busy)$('job').scrollIntoView({block:'nearest'})
 }
-$('go').onclick=()=>{$('confirmRun').close();post('start',request)}
-$('stop').onclick=()=>post('stop',{id:snapshot.id})
+$('go').onclick=()=>{
+ if(!$('confirmRun').open||!snapshot||snapshot.busy||request.ticket!==snapshot.ticket)return
+ $('confirmRun').close()
+ post('start',request)
+}
+$('stop').onclick=()=>{if(snapshot?.busy&&!snapshot.stopping)post('stop',{id:snapshot.id})}
 lock(true)
 if(live){
  poll()
