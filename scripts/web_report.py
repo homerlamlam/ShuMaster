@@ -460,5 +460,10 @@ def serve(folder):
         server.timeout = 2
         marker = folder / "session.url.txt"
         marker.write_text(server.link, "ascii")
-        while server.run.snapshot().get("busy") or time.monotonic() - server.last < 900:
+        while True:
+            if server.run.snapshot().get("busy"):
+                # A long job can finish with no tabs open. Leave time to return.
+                server.last = time.monotonic()
+            elif time.monotonic() - server.last >= 900:
+                break
             server.handle_request()

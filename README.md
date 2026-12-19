@@ -134,7 +134,7 @@
 |---|---|
 | `doctor.py`、`health.py`、`local_profile.py` | 校验发布文件，按真实路径归并已知个人、共享、内置和插件目录，提取名称、简介与文件哈希。从 Codex 会话与归档、Claude 项目日志、Gemini 会话和 Antigravity 本地数据提取使用线索。按会话汇总，尽量合并子任务、排除已知评测。 |
 | `dashboard.py`、`report.html`、`runner.html/css/js` | 将体检结果与选卷控件内联到一张本机页面。离线 HTML 可看清单，启动评测需要本机服务。模板中的插入位置和页面元素 ID 必须与拼装代码、JS 同步。 |
-| `web_report.py` | 以随机临时路径提供页面，校验请求来源与操作票据。读取 `state`，通过 `start`、`stop` 控制任务，只提供指定成品下载。空闲且没有任务时约 15 分钟后退出。 |
+| `web_report.py` | 以随机临时路径提供页面，校验请求来源与操作票据。读取 `state`，通过 `start`、`stop` 控制任务，只提供指定成品下载。任务运行中保持服务。任务结束或最后一次访问后，以较晚者为准，空闲约 15 分钟后退出。 |
 | 根目录 `run30.py` | 串联校验、探针、准备、作答、判分、导出。网页和命令行默认最多 5 路并发作答，命令行可用 `--workers` 指定 1–6 路，每题开关各答一次，相邻题交换先后。进度依赖标准输出中的 `SHU` 阶段和作答计数，改输出要同步改 `web_report.Run.watch`。 |
 | `native.py`、`antigravity.py`、`advanced.py`、`bench.py`、`skill_evidence.py` | 分别处理 Claude/Gemini、Antigravity、Codex 的命令、权限、用量和证据。只调整本次实验的配置。Codex 核对会话路径与哈希。Antigravity 探针还需实际执行 `python solve.py` 并验证输出，其清单来自探针自报，无法独立证明每题全部可见。排查 1.5.x 时，可按会话 ID 只读核对本机数据库中 `gen_metadata` 的 `<skills>` 清单和 `steps` 的工具调用。权限规则中的路径不计作读取。 |
 | `pilot30.py`、`grade30.py`、`official.py`、`calc_sheets.py` | 按题复制相同初始输入，将 /app 与 /root 映射至工作目录。交付物复制后再跑上游 pytest。每题在独立 checks 目录中生成 pytest.ini 并指定该目录为收集根目录，避免 Windows 下使用 `-c NUL` 时遍历盘符根目录。两道表格题用 IronCalc 重算。销售透视题的 Quarter 列读取工作簿保存的公式结果，公式缺缓存或结果不在 Q1–Q4 时判该项失败。uv 按 `env.txt` 和 `calculation.txt` 分别创建 Python 3.12.14 环境。 |

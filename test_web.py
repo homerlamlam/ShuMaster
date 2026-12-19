@@ -1,6 +1,6 @@
 """Offline tests for the local web controller. No sessions or model requests."""
 
-import json, sys, threading, unittest, time, uuid, shutil, io
+import json, sys, threading, unittest, time, uuid, shutil, io, tempfile
 from pathlib import Path
 from unittest.mock import patch
 from http.client import HTTPConnection
@@ -42,6 +42,37 @@ class RunnerTests(unittest.TestCase):
                 [(arm, task) for task in tasks for arm in ("on", "off")],
             )
             export.assert_called_once()
+
+
+class ReportLifetimeTests(unittest.TestCase):
+    def test_long_run_keeps_link_available_for_idle_period_after_completion(self):
+        # A closed tab sends no requests while the job is running.
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(web.run_history, "register"),
+            patch.object(web, "detect", return_value=[]),
+            patch.object(web, "time") as clock,
+        ):
+            base = Path(folder)
+            (base / "audit.json").write_text('{"rows":[]}', "utf8")
+            (base / "index.html").write_text("report", "utf8")
+            clock.monotonic.return_value = 0
+            server = web.make_server(b"report")
+            server.run.progress(busy=True)
+
+            def tick():
+                now = clock.monotonic.return_value
+                if now == 1200:
+                    server.run.progress(busy=False, success=True)
+                clock.monotonic.return_value += 2
+                self.assertLessEqual(now, 2110)
+
+            with patch.object(web, "make_server", return_value=server), patch.object(
+                server, "handle_request", tick
+            ):
+                web.serve(base)
+            self.assertGreaterEqual(clock.monotonic.return_value, 2100)
+            self.assertLessEqual(clock.monotonic.return_value, 2102)
 
 
 class LocalTests(unittest.TestCase):

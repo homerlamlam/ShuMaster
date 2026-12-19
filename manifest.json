@@ -2,7 +2,7 @@
   ".gitattributes": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da",
   ".gitignore": "4f904725aa43db8a6d87c623c50a3b21a77c66be25ab47bf18626ac3ebf42ac8",
   "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-  "README.md": "9839af570654c27edaa6ad7d4c12f78f73b864f80d3760897d84224b11913d1e",
+  "README.md": "cc6bcc6fb502e85dbbc7486ebb4cf8c054c33b15918e832d2bf0fb621c6e60d9",
   "SkillBench-LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
   "SkillsBench-LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
   "assets/models.json": "0896f25e1b64a0abb0229f9820036d8fa808d9410f2f2f7537fcacf98da509ad",
@@ -130,7 +130,7 @@
   "scripts/skill_choice.py": "207862201620c2d6bab2b139e42ed86420cfdd261b3586ca49ed6e5d6e58ad3d",
   "scripts/skill_evidence.py": "c1b910d847a364ad8cdedbfcc7118c2bc8394ee94f2fb5dfe25a7d3bce631b12",
   "scripts/tri_forms.py": "39134e9330c3297ed356b6f0c2f738bb9b82351d3eb0f94c01882392d51dfd9e",
-  "scripts/web_report.py": "3fef146c6e672016b75b28dfc5c1c327919f5df5300434bdf1130e9e996b3a93",
+  "scripts/web_report.py": "b6969fb0fdb2f5d2fbfcfab3a65471289adc27d9bb0dbc5c049dbca822606fe1",
   "source/3d-scan-calc/environment/Dockerfile": "35ef5b0ff40cbfa1e98d34e28390d738afdb66bfdaa5120216565dd200844051",
   "source/3d-scan-calc/environment/material_density_table.md": "72a9aca1b634f8cf9d6e29beed47f8d31796d727a3017b616b32e10d953d9f64",
   "source/3d-scan-calc/environment/scan_data.stl": "d7f6193b534e9feacd21e8de1fd193c1cf7cf22f80915bb04b86a89e0dbc17a8",
@@ -438,5 +438,5 @@
   "test_papers.py": "aaf2d9462a5692a47e6a2be4ce58245ed0ed084c54696eb6a54592f0674ce5b6",
   "test_sales.py": "06aa23c00864488b21188cdc27a1c5ebccfd3fd839e5b7c50d35bf85eb1e272a",
   "test_verifier.py": "f59c109ceaedd81a025c34a6787a5a73bad5a090520a60a96fe220870f03a82b",
-  "test_web.py": "17c849edd432e289304b0f6d3214939af731794c609626330085f1edd5c501f1"
+  "test_web.py": "7de4600d1eac06df51fdbdaf37dd6702062ab625a687a9af2ba79cff49200413"
 }
