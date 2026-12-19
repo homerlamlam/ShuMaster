@@ -1,0 +1,145 @@
+"""Check resume eligibility in an isolated fixture. No real scan, CLI or model."""
+import hashlib
+import io
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import run30
+from run30 import a, papers
+import health
+import run_history
+
+
+class ProbeBoundary(Exception):
+    """The next step would spend model quota."""
+
+
+class ResumeTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.base = Path(temp.name)
+        self.root = self.base / "runs" / "sample"
+        form = papers.path("screen")
+        shutil.copyfile(form, self.base / "screen.json")
+        a.save(self.base / "manifest.json", {"screen.json": run30.sha(form)})
+        self.root.mkdir(parents=True)
+        shutil.copyfile(form, self.root / "frozen.json")
+        self.cfg = dict(provider="codex", id="sample", requested_model="demo", skill="",
+                        effort="medium", workers=5, desktop=False, cli="fixture", profile="screen",
+                        form=run30.sha(form), bundle=run30.sha(self.base / "manifest.json"))
+        a.save(self.root / "config.json", self.cfg)
+        a.save(self.root / "ready.json", True)
+        for task in papers.read("screen")["chosen"]:
+            for arm in ("on", "off"):
+                (self.root / arm / task).mkdir(parents=True)
+                a.save(self.root / "preflight" / arm / (task + ".json"), dict(
+                    count=int(arm == "on"), limit=30, prompt=task,
+                    prompt_hash=hashlib.sha256(task.encode()).hexdigest()))
+        self.last = "3d-scan-calc"
+
+    def attempt(self, effort="medium"):
+        args = run30.parse_args(["resume", "--id", "sample", "--agent", "codex", "--model",
+                                 "demo", "--form", "screen", "--effort", effort])
+        with (
+            patch.object(run30, "BASE", self.base),
+            patch.object(run30, "parse_args", return_value=args),
+            patch.object(run30.o, "BANK", self.base, create=True),
+            patch.object(a, "MODEL", "demo", create=True),
+            patch.object(a, "EFFORT", "medium", create=True),
+            patch.dict(os.environ),
+            patch.object(health, "scan", return_value=self.base),
+            patch.object(run_history, "register"),
+            patch.object(run30.native, "which", return_value=["fixture"]),
+            patch.object(run30.shutil, "which", return_value="fixture"),
+            patch.object(run30.sp, "check_output", return_value="fixture"),
+            patch.object(run30, "probes", side_effect=ProbeBoundary),
+            patch("sys.stdout", new_callable=io.StringIO),
+        ):
+            run30.main()
+
+    def test_prepared_run_reaches_probe_boundary(self):
+        with self.assertRaises(ProbeBoundary):
+            self.attempt()
+
+    def save_trial(self, arm):
+        name = self.last + ".json"
+        pre = a.read(self.root / "preflight" / arm / name)
+        a.save(self.root / "runs" / arm / name,
+               dict(prompt_hash=pre["prompt_hash"], exit_code=0, total=5, usage=[{"input_tokens": 5}]))
+        a.save(self.root / "evidence" / arm / name, dict(thread="finished"))
+
+    def test_finished_retry_is_allowed_and_default_codex_effort_is_rechecked(self):
+        (self.root / "rejected/on" / self.last).mkdir(parents=True)
+        self.save_trial("on")
+        with self.assertRaises(ProbeBoundary):
+            self.attempt(effort="default")
+
+    def test_repeated_session_stops_before_probes(self):
+        self.save_trial("on")
+        self.save_trial("off")
+        with self.assertRaisesRegex(RuntimeError, "Repeated session"):
+            self.attempt()
+
+    def test_broken_evidence_is_preserved(self):
+        self.save_trial("on")
+        evidence = self.root / "evidence/on" / (self.last + ".json")
+        evidence.write_bytes(b'{"thread":')
+        with self.assertRaisesRegex(RuntimeError, self.last):
+            self.attempt()
+        self.assertEqual(evidence.read_bytes(), b'{"thread":')
+
+    def test_stop_request_is_preserved(self):
+        marker = self.root.parent / ".stop-sample"
+        marker.touch()
+        with self.assertRaisesRegex(RuntimeError, "SHU_USER_STOP"):
+            self.attempt()
+        self.assertTrue(marker.exists())
+
+    def test_incomplete_preparation_stops_before_probes(self):
+        a.save(self.root / "ready.json", False)
+        with self.assertRaisesRegex(RuntimeError, "Incomplete setup"):
+            self.attempt()
+
+    def test_changed_form_stops_before_probes(self):
+        a.save(self.root / "frozen.json", papers.read("quick"))
+        with self.assertRaisesRegex(RuntimeError, "Form changed"):
+            self.attempt()
+
+    def test_incomplete_saved_result_stops_before_probes(self):
+        a.save(self.root / "runs/on" / (self.last + ".json"), {"exit_code": 1})
+        with self.assertRaisesRegex(RuntimeError, self.last):
+            self.attempt()
+
+    def test_mismatched_pair_stops_before_probes(self):
+        path = self.root / "preflight/off" / (self.last + ".json")
+        a.save(path, dict(a.read(path), prompt="changed", prompt_hash=hashlib.sha256(b"changed").hexdigest()))
+        with self.assertRaisesRegex(RuntimeError, self.last):
+            self.attempt()
+
+    def test_partial_trace_in_last_pair_stops_before_probes(self):
+        trace = self.root / "trace/off" / (self.last + ".jsonl")
+        trace.parent.mkdir(parents=True)
+        trace.write_bytes(b"partial")
+        with self.assertRaisesRegex(RuntimeError, self.last):
+            self.attempt()
+        self.assertEqual(trace.read_bytes(), b"partial")
+
+    def test_unfinished_fallback_stops_before_probes(self):
+        (self.root / "rejected/on" / self.last).mkdir(parents=True)
+        with self.assertRaisesRegex(RuntimeError, self.last):
+            self.attempt()
+
+    def test_changed_prompt_stops_before_probes(self):
+        path = self.root / "preflight/off" / (self.last + ".json")
+        a.save(path, dict(a.read(path), prompt="changed"))
+        with self.assertRaisesRegex(RuntimeError, self.last):
+            self.attempt()
+
+    def test_changed_explicit_effort_stops_before_probes(self):
+        with self.assertRaisesRegex(RuntimeError, "Incompatible resume"):
+            self.attempt(effort="high")

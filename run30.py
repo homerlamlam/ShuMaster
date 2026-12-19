@@ -127,6 +127,53 @@ def checkpoint(root, phase):
     print(f"SHU {phase}\n", end="", flush=True)
 
 
+def check_resume(root, form):
+    """Reject incomplete pairs before probes or other workers can spend quota."""
+    def record(path):
+        try:
+            value = a.read(path)
+        except (OSError, ValueError) as exc:
+            raise RuntimeError("Unreadable record: " + str(path.relative_to(root))) from exc
+        require(isinstance(value, dict), "Invalid record: " + path.name)
+        return value
+
+    ready = root / "ready.json"
+    require(ready.is_file() and a.read(ready) is True, "Incomplete setup. Use a new id.")
+    require(sha(root / "frozen.json") == sha(form), "Form changed")
+    sessions = set()
+    for task in a.read(form)["chosen"]:
+        name = task + ".json"
+        prompts = set()
+        for arm in ("on", "off"):
+            pre = record(root / "preflight" / arm / name)
+            require(isinstance(pre.get("prompt"), str), f"Missing prompt: {arm} {task}")
+            digest = hashlib.sha256(pre["prompt"].encode()).hexdigest()
+            require(digest == pre.get("prompt_hash"), f"Prompt changed: {arm} {task}")
+            prompts.add(digest)
+            saved = root / "runs" / arm / name
+            evidence = root / "evidence" / arm / name
+            if saved.is_file():
+                run = record(saved)
+                require(
+                    run.get("exit_code") == 0 and run.get("usage") and (run.get("total") or 0) > 0
+                    and run.get("prompt_hash") == digest,
+                    f"Incomplete previous trial: {arm} {task}. Preserve it and use a new id.",
+                )
+                thread = record(evidence).get("thread")
+                require(isinstance(thread, str) and thread, f"Missing session: {arm} {task}")
+                require(thread not in sessions, f"Repeated session: {arm} {task}")
+                sessions.add(thread)
+                continue
+            trace = root / "trace" / arm
+            require(
+                (root / arm / task).is_dir() and not evidence.exists()
+                and not (root / "rejected" / arm / task).exists()
+                and not any((trace / (task + ext)).exists() for ext in (".jsonl", ".stderr")),
+                f"Incomplete previous trial: {arm} {task}. Preserve it and use a new id.",
+            )
+        require(len(prompts) == 1, "Unequal prompts: " + task)
+
+
 def trial(root, runner, cfg, arm, k):
     checkpoint(root, "trial " + arm + " " + k)
     file = k + ".json"
@@ -289,6 +336,9 @@ def main():
         "Invalid model/effort",
     )
     verify_files()
+    root = BASE / "runs" / args.id
+    if args.mode == "resume":
+        check_resume(root, papers.path(args.form))
     if args.mode in ("audit", "run", "resume"):
         import health
 
@@ -340,7 +390,6 @@ def main():
         "NUMEXPR_NUM_THREADS",
     ]:
         os.environ[k] = "1"
-    root = BASE / "runs" / args.id
     o.BANK = BASE / "cards"
     a.MODEL, a.EFFORT = args.model, args.effort
     runner = (
@@ -398,8 +447,10 @@ def main():
         root.mkdir(parents=True)
     else:
         old = a.read(root / "config.json")
+        # Codex resolves "default" to an actual effort during its probes.
+        resolve_effort = agent == "codex" and args.effort == "default"
         require(
-            all(old.get(k) == config[k] for k in config if k != "effort"),
+            all(old.get(k) == v for k, v in config.items() if k != "effort" or not resolve_effort),
             "Incompatible resume arguments",
         )
     if agent == "agy" and not resume:
