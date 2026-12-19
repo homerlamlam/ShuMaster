@@ -21,12 +21,12 @@ class HistoryTests(unittest.TestCase):
         self.path = self.root / ".agents/skills/demo/SKILL.md"
         save(self.path, "---\nname: demo\ndescription: Personal demo\n---")
 
-    def log(self, name, cwd="daily", success=True, session="day"):
+    def log(self, name, cwd="daily", success=True, session="day", command=None):
         call = dict(
             type="function_call",
             name="shell_command",
             arguments=json.dumps(
-                dict(command='Get-Content "$HOME/.agents/skills/demo/SKILL.md"')
+                dict(command=command or 'Get-Content "$HOME/.agents/skills/demo/SKILL.md"')
             ),
             call_id=name,
         )
@@ -81,6 +81,59 @@ class HistoryTests(unittest.TestCase):
             [m[k] for k in ("entries", "unique_names", "duplicate_groups", "no_trace")],
             [2, 1, 1, 2],
         )
+
+    def test_writing_skill_files_is_not_usage(self):
+        path = self.path.as_posix()
+        commands = [
+            f"open('{path}', 'w').write('text')",
+            f"open('{path}', mode='ab')",
+            f"open('{path}', 'x')",
+            f"open('{path}', encoding='utf8', mode='w')",
+            f"open('{path}', mode=unknown)",
+            f"open('{path}', 'r+').write('update')",
+            f"Path('{path}').write_text('text')",
+        ]
+        for i, command in enumerate(commands):
+            self.log(f"write-{i}", command=command)
+        row, = health.Audit(self.root).run()["rows"]
+        self.assertEqual((row["sessions"], row["reads"], row["signals"]), (0, 0, 0))
+
+    def test_skill_backups_and_printed_commands_are_not_reads(self):
+        path = self.path.as_posix()
+        commands = [
+            f"Get-Content '{path}.bak'",
+            f"cat '{path}-old'",
+            f'Get-Content -LiteralPath "{path} (copy)"',
+            f"type('{path}')",
+            f'echo "Get-Content {path}"',
+            f"Write-Output 'cat {path}'",
+            f"print('Get-Content {path}')",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertEqual(list(health.actions(command, self.root, self.root)), [])
+
+    def test_read_only_skill_commands_still_count(self):
+        path = self.path.as_posix()
+        commands = [
+            f"open('{path}').read()",
+            f"open(r'{self.path}', 'r').read()",
+            f"open('{path}', 'rb').read()",
+            f"open('{path}', encoding='utf8').read()",
+            f"open('{path}', mode='rt', encoding='utf8')",
+            f"Path('{path}').read_text('utf8')",
+            f"Path(r'{self.path}').read_bytes()",
+            f"Get-Content -LiteralPath '{path}' | Out-String",
+            f"""tools.exec_command({{cmd: "Get-Content -LiteralPath '{path}'"}})""",
+            f'Get-Content("{path}")',
+            f"Get-Content {path}; Write-Host done",
+            f"cat '{path}'",
+            f"type '{path}'",
+            f"readFileSync('{path}', 'utf8')",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertEqual(list(health.actions(command, self.root, self.root)), [health.norm(path)])
 
     def test_other_clients(self):
         one = dict(

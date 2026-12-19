@@ -53,6 +53,17 @@ def logical(x):
     )
 
 
+def read_only_open(tail):
+    # Only count calls with a known read mode. Never evaluate recorded code.
+    return re.match(
+        r"""(?x)["']\s*
+        (?:,\s*(?:mode\s*=\s*)?["'](?:r[bt]?|[bt]r)["']\s*)?
+        (?:,\s*(?:encoding|errors|newline|buffering)\s*=\s*[^,)]+)*
+        ,?\s*\)""",
+        tail,
+    ) is not None
+
+
 def actions(cmd, home, cwd):
     cmd = re.sub("/+", "/", str(cmd).replace(chr(92), "/"))
     cmd = re.sub(
@@ -60,11 +71,27 @@ def actions(cmd, home, cwd):
     )
     # Require an actual read operation, never a directory listing, path mention or file write.
     for m in re.finditer(
-        r"""(?ix)(?:\b(?:Get-Content|cat|type|head|more|readfileSync|readfile|open)\b[\s(]+(?:(?:-literalpath|-path|-raw|-encoding\s+\w+|-n\s+\d+)\s+)*["'\x60 ]*|(?:path\s*\(\s*["']))((?:[A-Z]:/|/|\.\.?/)?[^"'\x60\r\n;|<>]{1,400}?/SKILL\.md)\b""",
+        r"""(?ix)\b(?:
+            (?:Get-Content|cat|type|head|more)\s+
+            (?:(?:-literalpath|-path|-raw|-encoding\s+\w+|-n\s+\d+)\s+)*
+            |(?:Get-Content|cat|readfileSync|readfile|open|path)\s*\(\s*[ru]?(?=["'])
+        )
+        (?P<quote>["'\x60]?)
+        (?P<path>[^"'\x60\r\n;|<>]{1,400}?/SKILL\.md)
+        (?=$|[\s"'\x60,);|&<>])""",
         cmd,
     ):
-        raw = m[1].strip()
+        raw = m["path"].strip()
         if "(" in raw or ")" in raw or "=" in raw:
+            continue
+        if m["quote"] and not cmd.startswith(m["quote"], m.end()):
+            continue
+        if re.search(
+            r"""(?i)\b(?:(?:echo|write-output|write-host)\s+["']?|print\s*\(\s*["'])[ \t]*$""",
+            cmd[max(0, m.start() - 80):m.start()],
+        ):
+            continue
+        if re.match(r"(?i)open\b", m[0]) and not read_only_open(cmd[m.end() : m.end() + 512]):
             continue
         if re.match(r"(?i)path\s*\(", m[0]) and not re.match(
             r"""["']\s*\)\.read_(?:text|bytes)""", cmd[m.end() :]
