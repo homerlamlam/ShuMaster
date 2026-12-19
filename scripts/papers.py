@@ -25,19 +25,24 @@ COUNTS = {**STANDARD, **{k: len(v["chosen"]) for k, v in SPECIAL.items()}}
 
 
 def validate():
-    bank = read("pro")["chosen"]
-    full = SPECIAL["all"]["chosen"]
-    video = SPECIAL["video-all"]
+    # Verify all cross-paper relationships against the same fresh selections.
+    forms = {key: read(key) for key in PROFILES}
+    bank = forms["pro"]["chosen"]
+    full = forms["all"]["chosen"]
+    video = forms["video-all"]
+    screen = forms["screen"]["chosen"]
+    if screen != [t for t in forms["quick"]["chosen"] if t in screen]:
+        raise ValueError("Screen must be an ordered subset of quick")
     if (len(full) != 64 or full[:30] != bank or len(set(full)) != len(full)
             or video["chosen"] != [t for t in full if t.startswith("video-") or t in FIELD_TASKS]):
         raise ValueError("Invalid video bank")
     labels = dict(zip(video["chosen"], video["labels"], strict=True))
     if (len(FIELD_TASKS) != 5 or not FIELD_TASKS.items() <= labels.items()
-            or not FIELD_TASKS.keys() <= set(SPECIAL["video-quick"]["chosen"])):
+            or not FIELD_TASKS.keys() <= set(forms["video-quick"]["chosen"])):
         raise ValueError("Incomplete field tasks")
     previous = set()
     for key, count in VIDEO.items():
-        spec = SPECIAL[key]
+        spec = forms[key]
         tasks = spec["chosen"]
         if (len(tasks) != count or not previous < set(tasks)
                 or not set(tasks) <= labels.keys()
@@ -46,8 +51,7 @@ def validate():
         previous = set(tasks)
     if full != bank + video["chosen"][1:]:
         raise ValueError("Invalid full bank")
-    for key in PROFILES:
-        spec = read(key)
+    for key, spec in forms.items():
         tasks = spec["chosen"]
         if (spec.get("profile", "pro") != key or not tasks
                 or len(tasks) != COUNTS[key]
@@ -55,5 +59,5 @@ def validate():
             raise ValueError(f"Invalid form {key}")
         if key in TOPICS and len(spec["labels"]) != len(tasks):
             raise ValueError(f"Invalid task labels {key}")
-    if sorted(t for k in TOPICS for t in SPECIAL[k]["chosen"]) != sorted(full):
+    if sorted(t for k in TOPICS for t in forms[k]["chosen"]) != sorted(full):
         raise ValueError("Topics must partition the full bank")

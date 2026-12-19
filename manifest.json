@@ -119,7 +119,7 @@
   "scripts/native.py": "e9f4cb9516d5d7df39e91bd60f5f46d34acd83dff9f09985006fe9f9d4e04ddc",
   "scripts/off-policy.toml": "1a2a64184b0c5547c35c06766238cefdea0031426dfc132a61dcc3567901f232",
   "scripts/official.py": "601438dd25da2f32e0ae5dcbcfad6a24f6822b8d8a24a1e28acc4971ba838d24",
-  "scripts/papers.py": "c7a28e6adbea20e9055c8eb73569c2b68b403e9a41e085bbac43d99b46ea0279",
+  "scripts/papers.py": "8d5f2d2feaa24204186e994c5140778b28254241fdf8938bb23dda2460fbdde4",
   "scripts/pilot30.py": "205fa20f8c6f01ed2842ee10722dd170485414bd2de3b1bf54f94c60eaa4ed85",
   "scripts/rebuild_manifest.py": "90242ee56d3667eea1235933d68c1e6b0466df0145e8a497c14d3cb8fa16dad5",
   "scripts/replay30.py": "76b3b402192400fb271d62b69465a4a9a7d6cb05134d5211d28f2d93a0b9803f",
@@ -435,7 +435,7 @@
   "test_field.py": "8e27e48d337728ee9f5f9b06e67eb4de5d91eb0a5b9cb7f883bb262b6731da4f",
   "test_health.py": "a60607c7e3bbef7757dc646d1b99f8cbfe3be1ef2a4c83d8123ee53369a67687",
   "test_native.py": "f2343389c150f7d2bc8d00689c60f587f973c2fd74bcc0c609958cbc20cb8c27",
-  "test_papers.py": "29a9ebb03901e49f35ef596a6fa06761b5a7f8ca8bcc4a6e8fb29387624439bc",
+  "test_papers.py": "aaf2d9462a5692a47e6a2be4ce58245ed0ed084c54696eb6a54592f0674ce5b6",
   "test_sales.py": "06aa23c00864488b21188cdc27a1c5ebccfd3fd839e5b7c50d35bf85eb1e272a",
   "test_verifier.py": "f59c109ceaedd81a025c34a6787a5a73bad5a090520a60a96fe220870f03a82b",
   "test_web.py": "17c849edd432e289304b0f6d3214939af731794c609626330085f1edd5c501f1"

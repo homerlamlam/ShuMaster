@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from run30 import a, papers, pilot30
 
@@ -25,6 +26,23 @@ class TopicTests(unittest.TestCase):
             self.assertTrue((papers.BASE / "cards" / (task + ".md")).is_file())
         with self.assertRaises(ValueError):
             papers.path("../frozen")
+
+    def assert_invalid_selection(self, form, first):
+        read = papers.read
+        changed = read(form)
+        changed["chosen"][0] = first
+        with patch.object(papers, "read", lambda key: changed if key == form else read(key)):
+            with self.assertRaises(ValueError):
+                papers.validate()
+
+    def test_screen_cannot_include_a_pro_only_task(self):
+        # First in pro, so this replacement preserves order and size.
+        self.assertNotIn("shock-analysis-demand", papers.read("quick")["chosen"])
+        self.assert_invalid_selection("screen", "shock-analysis-demand")
+
+    def test_fresh_topic_selection_cannot_overlap_another_topic(self):
+        # A new, still ordered selection on disk must not use cached membership.
+        self.assert_invalid_selection("code", "exceltable-in-ppt")
 
     def test_combined_previews(self):
         from dashboard import combined_previews
