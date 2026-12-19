@@ -303,11 +303,12 @@ def render(out, rows, m, config, links=None):
     if config.get("regraded"):
         explain = "离线复判 · 沿用原作答、用量和耗时，未重新调用模型。" + explain
     network = ""
-    if "continuous_offline" in m:
-        clean = m["continuous_offline"]
-        network = f"排除两道联网供需题后，关闭组 {clean['off']:.2f} 分，开启组 {clean['on']:.2f} 分。"
-    elif profile == "pro":
-        network = f"两道供需冲击题依赖联网取数。排除它们后，连续分从 {m['continuous_28']['off']:.2f} 变为 {m['continuous_28']['on']:.2f}。"
+    clean = m.get("continuous_offline") or m.get("continuous_28")
+    if clean:
+        network = (
+            f"<p>排除两道依赖联网取数的供需题后，余下 {len(rows) - 2} 题的连续分为"
+            f"关闭组 {clean['off']:.2f} 分，开启组 {clean['on']:.2f} 分。</p>"
+        )
 
     def delta(v):
         color = "var(--positive)" if v > 0 else "var(--negative)" if v < 0 else "var(--muted)"
@@ -401,7 +402,7 @@ a {{padding:8px 0}}
 <div class="compare">{bars}</div>
 <p>{c["win"]} 题上升　{c["loss"]} 题下降　{c["tie"]} 题持平</p>
 <p><b>开启组 {recorded}/{len(rows)} 题有读取或注入记录。</b>无记录的题仍参与配对，分差不能归因于某个 Skill。</p></div>
-<p>{explain}</p><p>分差用未舍入的成绩计算，再保留两位小数。每组每题只跑一次。双侧符号检验 p = {c["sign_p"]:.3f}，仅作方向参考。</p>
+<p>{explain}</p>{network}<p>分差用未舍入的成绩计算，再保留两位小数。每组每题只跑一次。双侧符号检验 p = {c["sign_p"]:.3f}，仅作方向参考。</p>
 <h2>成绩与用量</h2>
 <section><table><thead><tr><th>同一套试题</th><th>关闭</th><th>开启</th></tr></thead>"""
     for label, key, fmt in [
@@ -459,7 +460,7 @@ a {{padding:8px 0}}
         )
     html += f"""</table></section><h2>如何解读</h2>
 <p>综合卷来自冻结的 30 道 SkillsBench 题。开启组清单 {rows[0]["on"]["skill_count"]} 条，关闭组 0 条。Skill 名称来自文件读取或激活记录。关闭组禁用原生技能入口，无法证明所有文件都不可读。</p>
-<p>整题奖励遵循各题脚本。连续分先计算每题通过测试的比例，再等权平均乘 100。两组共同跳过的检查不计入分母，单边跳过不算通过。Windows 本地移植，调整容器路径，两题用 IronCalc 代替 ssconvert。{network}结果仅适用于这套本地试卷，不能当作官方榜单成绩。</p>
+<p>整题奖励遵循各题脚本。连续分先计算每题通过测试的比例，再等权平均乘 100。两组共同跳过的检查不计入分母，单边跳过不算通过。Windows 本地移植，调整容器路径，两题用 IronCalc 代替 ssconvert。结果仅适用于这套本地试卷，不能当作官方榜单成绩。</p>
 <p id="exports"><a href="share.png">查看一图流</a>　<a href="pairs.csv">下载逐题 CSV</a>　<a href="selection.csv">选题指标 CSV</a>　<a href="results.json">查看测试明细 JSON</a></p></html>"""
     if field:
         start = html.index("<p>综合卷来自冻结")

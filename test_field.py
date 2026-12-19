@@ -162,12 +162,12 @@ class FieldTests(unittest.TestCase):
             self.assertNotIn("rubric.json", left["prompt"])
             self.assertFalse((self.root / "on" / k / "verifier").exists())
 
-    def prepare_report(self):
+    def prepare_report(self, step=1):
         root = self.root
         a.save(root / "frozen.json", self.form)
         a.save(
             root / "config.json",
-            dict(profile="video-quick", skill=self.target, provider="codex", workers=5),
+            dict(profile=self.form["profile"], skill=self.target, provider="codex", workers=5),
         )
         for arm in report30.ARMS:
             on = arm == "on"
@@ -205,7 +205,7 @@ class FieldTests(unittest.TestCase):
                     ),
                 )
                 dest = root / "verify" / arm / "checks" / k
-                pts = 71.125 + i if on else 67.75
+                pts = 71.125 + i * step if on else 67.75
                 field = dict(points=pts, metrics={"示例": pts})
                 a.save(
                     dest / "score.json",
@@ -240,6 +240,20 @@ class FieldTests(unittest.TestCase):
             self.assertIn(token, text)
         self.assertNotIn("逐题测试通过数", text)
         self.assertIn("on_metrics", (report / "pairs.csv").read_text("utf-8-sig"))
+
+    def test_full_bank_report_keeps_network_exclusion_scores(self):
+        self.form = papers.read("all")
+        self.keys = self.form["chosen"]
+        self.prepare_report(step=0)
+        with contextlib.redirect_stdout(io.StringIO()):
+            report30.build(self.root)
+        report = self.root / "report"
+        scores = a.read(report / "results.json")["summary"]["continuous_offline"]
+        # 57 ordinary full marks and five measured results remain.
+        self.assertAlmostEqual(scores["off"], (5700 + 5 * 67.75) / 62)
+        self.assertAlmostEqual(scores["on"], (5700 + 5 * 71.125) / 62)
+        text = (report / "index.html").read_text("utf8")
+        self.assertRegex(text, r"供需[^<]+97\.40[^<]+97\.67")
 
     def test_changed_scores_or_control_reads_abort(self):
         self.prepare_report()
