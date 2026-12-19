@@ -81,7 +81,19 @@ def entry(root, active, names, current):
     rows = result.get("rows") or []
     summary = result.get("summary", {})
     paper = result.get("selection") or data(root / "frozen.json")
-    first = rows[0]["on"] if rows else {}
+    profile = paper.get("profile") or cfg.get("profile")
+    on_rows = [r.get("on") or {} for r in rows]
+    first = on_rows[0] if on_rows else {}
+    arms = ("off", "on")
+    scores = {arm: summary.get(arm, {}).get("continuous") for arm in arms}
+    totals = [summary.get(arm, {}).get("total") for arm in arms]
+    valid_scores = all(type(v) in (int, float) and 0 <= v <= 100 for v in scores.values())
+    # Old summary-only reports may not list the original selection.
+    chosen = paper.get("chosen")
+    paired = chosen is None or (
+        [r.get("task") for r in rows] == chosen
+        and all(isinstance(r.get(arm), dict) and r[arm] for r in rows for arm in arms)
+    )
     stamp = re.match(r"web-(\d{8}-\d{6})-", job)
     when = (datetime.strptime(stamp[1], "%Y%m%d-%H%M%S") if stamp else
             datetime.fromtimestamp(root.stat().st_mtime))
@@ -93,7 +105,7 @@ def entry(root, active, names, current):
     status = "未完成"
     if root == active:
         status = "运行中"
-    elif rows and "index.html" in files:
+    elif rows and "index.html" in files and paired and valid_scores:
         status = "复判" if job.endswith("-regraded") else "已完成"
     elif (root.parent / (".stop-" + job)).exists():
         status = "已停止"
@@ -102,21 +114,22 @@ def entry(root, active, names, current):
     identifier = "history-" + key(root)
     item = dict(id=identifier, job=job, date=when.strftime("%Y-%m-%d %H:%M:%S"),
                 source=str(root.parent.parent), status=status,
-                title=paper.get("title") or {"screen": "极速体检", "quick": "快速跑分", "pro": "专业测评"}.get(cfg.get("profile")) or cfg.get("profile") or "未记录卷型",
+                title=paper.get("title") or {"screen": "极速体检", "quick": "快速跑分", "pro": "专业测评"}.get(profile) or profile or "未记录卷型",
                 agent=result.get("agent") or cfg.get("provider", ""),
                 model=first.get("model") or cfg.get("model") or cfg.get("requested_model", ""),
                 effort=first.get("effort") or cfg.get("effort", ""),
                 skill=cfg.get("skill") or result.get("skill") or "",
-                count=len(rows) or len(paper.get("chosen", [])),
-                evidence=sum(bool(r["on"].get("reads") or r["on"].get("injected")) for r in rows),
+                count=len(chosen or rows),
+                evidence=sum(bool(r.get("reads") or r.get("injected")) for r in on_rows),
                 files=list(files))
     item["different"] = any(
-        r.get("task") in current and r["on"].get("verifier") != current[r["task"]]
-        for r in rows
+        r.get("task") in current and r[arm].get("verifier") != current[r["task"]]
+        for r in rows for arm in arms if r.get(arm)
     )
-    for arm in ("off", "on"):
-        item[arm] = summary.get(arm, {}).get("continuous")
-    item["tokens"] = sum(summary.get(a, {}).get("total") or 0 for a in ("off", "on"))
+    complete = status in ("已完成", "复判")
+    for arm in arms:
+        item[arm] = scores[arm] if complete else None
+    item["tokens"] = sum(totals) if complete and all(type(v) is int and v >= 0 for v in totals) else None
     return item, files
 
 

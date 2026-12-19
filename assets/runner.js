@@ -236,7 +236,8 @@ function displayHistory(){
   if(Number.isFinite(r.on)&&Number.isFinite(r.off)){
    const d=r.on-r.off
    add(scores,'strong','关闭 '+r.off.toFixed(2)+' → 开启 '+r.on.toFixed(2)+'　'+(d>0?'+':'')+d.toFixed(2))
-   add(scores,'small','开启组有读取或注入记录 '+r.evidence+'/'+r.count+' · '+r.tokens.toLocaleString()+' Token')
+   const usage=Number.isFinite(r.tokens)?r.tokens.toLocaleString()+' Token':'用量记录不全'
+   add(scores,'small','开启组有读取或注入记录 '+r.evidence+'/'+r.count+' · '+usage)
   }
   for(const [file,label] of [['index.html','查看报告'],['pairs.csv','逐题 CSV'],['return.zip','回传包']]){
    if(!r.files.includes(file))continue

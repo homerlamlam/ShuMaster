@@ -42,6 +42,7 @@ class Fixture:
     def __init__(self, html):
         self.html = html
         self.starts = []
+        self.history = []
         self.clients = ["codex"]
         self.state = dict(phase="idle", ticket="sample")
         self.disconnected = self.drop_reply = False
@@ -58,6 +59,8 @@ class Fixture:
         if path == "models":
             return route.fulfill(json=dict(catalog=model_catalog.presets(),
                                            clients=self.clients, synced={}, failed=[]))
+        if path == "history":
+            return route.fulfill(json=dict(items=self.history, skipped=0))
         if path == "start":
             payload = req.post_data_json
             self.starts.append(payload)
@@ -103,6 +106,20 @@ class WebTests(unittest.TestCase):
         self.assertIn("探针", text)
         self.page.get_by_role("button", name="返回").click()
         self.assertEqual(self.fixture.starts, [])
+
+    def test_history_without_token_total_can_still_open_its_report(self):
+        self.fixture.history = [
+            dict(id="old", job="sample", title="极速体检", date="2026-12-18", status="已完成",
+                 source="demo", count=3, evidence=1, on=70, off=80, tokens=None,
+                 files=["index.html"])
+        ]
+        self.open()
+        self.page.locator("#pastToggle").click()
+        self.page.locator("#pastRefresh:enabled").wait_for()
+        past = self.page.locator("#pastRows")
+        self.assertIn("-10.00", past.inner_text())
+        self.assertNotIn("0 Token", past.inner_text())
+        self.assertEqual(past.get_by_role("link").count(), 1)
 
     def test_no_client_then_sync_first_available_family(self):
         self.fixture.clients = []
