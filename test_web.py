@@ -323,6 +323,8 @@ class LocalTests(unittest.TestCase):
             self.assertEqual(code, 200)
             v = json.loads(body)
             self.assertEqual(v["total"], 6)
+            self.assertEqual((v["agent"], v["model"], v["effort"]),
+                             ("agy", "gemini-4-neon-medium", "default"))
             self.assertEqual(
                 self.call("start", {**self.data, "ticket": v["ticket"]})[0], 400
             )

@@ -66,7 +66,8 @@ class Fixture:
             self.starts.append(payload)
             self.state = dict(phase="正在作答", ticket="started", busy=True, id="sample",
                               done=0, total=46, start=time(), tokens=0, form=payload["form"],
-                              model=payload["model"], agent=payload["agent"], skill=payload["skill"])
+                              model=payload["model"], effort=payload["effort"],
+                              agent=payload["agent"], skill=payload["skill"])
             if self.drop_reply:
                 return route.abort()
         elif path == "stop":
@@ -185,6 +186,25 @@ class WebTests(unittest.TestCase):
         self.fixture.state["ticket"] = "new"
         self.page.clock.fast_forward(26000)
         self.dialog.wait_for(state="hidden", timeout=1500)
+        self.assertEqual(self.fixture.starts, [])
+
+    def test_reopen_active_job_shows_the_requested_model_and_restores_controls(self):
+        self.fixture.clients = ["codex", "agy"]
+        self.fixture.state = dict(phase="正在作答", ticket="accepted", busy=True, id="test-job",
+                                  done=4, total=6, start=time(), tokens=1234, form="screen",
+                                  agent="agy", model="gemini-4-neon-medium", effort="default", skill="")
+        self.page.goto(self.fixture.url)
+        self.page.locator("#stop:enabled").wait_for()
+        job = self.page.locator("#job").inner_text()
+        for text in ("Antigravity", "gemini-4-neon-medium", "客户端默认", "4 / 6"):
+            self.assertIn(text, job)
+        self.assertFalse(self.page.locator("#model").is_visible())
+        self.assertTrue(self.quick.is_disabled())
+        self.fixture.state.update(busy=False, stopped=True, end=time(), phase="已停止")
+        self.page.clock.fast_forward(3000)
+        self.page.locator("#model:enabled").wait_for()
+        self.assertIn("已停止", self.page.locator("#job").inner_text())
+        self.assertTrue(self.quick.is_enabled())
         self.assertEqual(self.fixture.starts, [])
 
     def test_escape_and_repeated_confirm(self):

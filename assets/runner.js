@@ -279,7 +279,9 @@ function render(s){
  snapshot=s
  if(first&&location.hash==='#history'&&$('past').hidden)toggleHistory()
  if(finished&&!$('past').hidden)loadHistory()
- if(!clientBox.options.length){setup(s.clients);syncModels()}
+ // A new tab's preset selectors may describe a different client than the active job.
+ $('settings').hidden=$('modelInfo').hidden=!!s.busy
+ if(!s.busy&&!clientBox.options.length){setup(s.clients);syncModels()}
  lock(s.busy||!available.length||posting)
  if(s.phase==='idle')return
  $('job').hidden=false
@@ -287,7 +289,8 @@ function render(s){
  $('stop').hidden=!s.busy||s.stopping
  $('bar').max=s.total;$('bar').value=s.done
  const secs=Math.max(0,Math.floor((s.end||Date.now()/1000)-s.start))
- $('detail').textContent=clients[s.agent]+' · '+s.done+' / '+s.total+' 次作答 · '+Math.floor(secs/60)+' 分 '+secs%60+' 秒 · 已完成题目 '+s.tokens.toLocaleString()+' Token'
+ $('requested').textContent='请求模型　'+s.model+' · '+clients[s.agent]+' · 推理强度 '+(levels[s.effort]||s.effort||'未记录')
+ $('detail').textContent=s.done+' / '+s.total+' 次作答 · '+Math.floor(secs/60)+' 分 '+secs%60+' 秒 · 已完成题目 '+s.tokens.toLocaleString()+' Token'
  $('links').replaceChildren()
  if(s.success){
   add($('links'),'b',s.score.toFixed(2)+' 分　'+(s.delta>0?'+':'')+s.delta.toFixed(2))

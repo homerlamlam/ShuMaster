@@ -32,6 +32,8 @@
 .metrics strong {font-size:16px}
 #job {background:var(--cream);padding:18px;border-radius:var(--radius)}
 #job {margin:16px 0;overflow-wrap:anywhere}
+#job p {text-wrap:balance}
+#requested {margin-top:8px}
 #stop {color:var(--negative)}
 #links a {padding-block:10px}
 #links {gap:20px;margin-top:8px}

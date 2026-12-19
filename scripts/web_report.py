@@ -188,6 +188,7 @@ class Run:
                 id=job,
                 agent=agent,
                 model=model,
+                effort=effort,
                 form=form,
                 phase="正在检查运行环境",
                 busy=True,
