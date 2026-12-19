@@ -2,7 +2,9 @@
 
 from scripts import papers
 import json, sys, zipfile, csv, hashlib
+from math import isclose, isfinite
 from pathlib import Path
+from statistics import mean
 
 base = Path(__file__).resolve().parent
 
@@ -11,39 +13,75 @@ def digest(p):
     return hashlib.sha256((base / p).read_bytes()).hexdigest()
 
 
-def load_report(data, label, provider="codex", skillset="original", count=216):
+def check_summary(rows, summary):
+    """Cross-check the exported numbers against the paired task records."""
+    for arm in ("off", "on"):
+        items = [row[arm] for row in rows]
+        for key in ("score", "continuous"):
+            values = [item[key] for item in items]
+            if (not all(type(v) in (float, int) and 0 <= v <= 100 for v in values)
+                    or not isclose(mean(values), summary[arm][key], abs_tol=1e-8)):
+                raise ValueError(f"Inconsistent {arm} {key}")
+        if (not all(type(x["total"]) is int and x["total"] > 0
+                    and isfinite(x["seconds"]) and x["seconds"] >= 0 for x in items)
+                or sum(x["total"] for x in items) != summary[arm]["total"]
+                or not isclose(sum(x["seconds"] for x in items), summary[arm]["seconds"], abs_tol=1e-8)):
+            raise ValueError(f"Inconsistent {arm} usage")
+        uncached = [x["uncached_plus_output"] for x in items]
+        expected = None if None in uncached else sum(uncached)
+        if expected != summary[arm]["uncached_plus_output"]:
+            raise ValueError(f"Inconsistent {arm} uncached usage")
+    for key in ("score", "continuous"):
+        delta = mean(row["on"][key] - row["off"][key] for row in rows)
+        if not isclose(delta, summary[key]["delta"], abs_tol=1e-8):
+            raise ValueError(f"Inconsistent {key} delta")
+    trials = [row[arm] for row in rows for arm in ("off", "on")]
+    start = min(x["start"] for x in trials)
+    for key, end in (("wall", "end"), ("with_grading", "verified")):
+        elapsed = max(x[end] for x in trials) - start
+        if not isfinite(elapsed) or not isclose(elapsed, summary[key], abs_tol=1e-8):
+            raise ValueError(f"Inconsistent {key}")
+
+
+def load_report(data, cfg):
     rows = data["rows"]
+    provider = cfg.get("provider", "codex")
+    count = cfg.get("counts", {}).get("on", 216)
     profile = data["selection"].get("profile", "pro")
     if profile not in papers.PROFILES:
         raise ValueError("Invalid form")
-    expected = (
-        json.loads((base / "frozen.json").read_bytes())
-        if profile == "pro"
-        else json.loads((base / "forms" / (profile + ".json")).read_bytes())
-    )
     if (
-        data["selection"] != expected
+        cfg.get("profile", "pro") != profile
+        or cfg["form"] != digest(papers.path(profile))
+        or data["selection"] != papers.read(profile)
         or [r["task"] for r in rows] != data["selection"]["chosen"]
     ):
         raise ValueError("Different form")
     m = data["summary"]
     configs = {(r[a]["model"], r[a]["effort"]) for r in rows for a in ("on", "off")}
     ((model, effort),) = configs
+    if (cfg.get("skill", "") != data.get("skill", "")
+            or provider != data.get("agent", provider)
+            or cfg.get("model", model) != model or cfg.get("effort", effort) != effort):
+        raise ValueError("Different client or model settings")
     for x in rows:
+        if not x["on"]["prompt_hash"] or x["on"]["prompt_hash"] != x["off"]["prompt_hash"]:
+            raise ValueError("Different paired prompts")
         verifier = digest("source/" + x["task"] + "/verifier/test_outputs.py")
         for a in ("on", "off"):
             if x[a]["verifier"] != verifier or x[a]["skill_count"] != (
                 count if a == "on" else 0
             ):
                 raise ValueError("Different verifier or inventory count")
+    check_summary(rows, m)
     return [
-        label,
+        cfg["id"],
         profile,
         provider,
         model,
         effort,
         count,
-        skillset,
+        cfg["skills"][:12],
         data.get("skill") or "auto",
         *[round(m[a]["continuous"], 3) for a in ("off", "on")],
         round(m["continuous"]["delta"], 3),
@@ -59,40 +97,30 @@ def load_report(data, label, provider="codex", skillset="original", count=216):
     ]
 
 
-rows = []
-form = None
-for path in sys.argv[1:]:
-    with zipfile.ZipFile(path) as z:
-        cfg = json.loads(z.read("config.json"))
-        data = json.loads(z.read("results.json"))
+def main(paths):
+    if not paths:
+        raise SystemExit("Usage: python compare.py first-return.zip [other-return.zip ...]")
+    rows = []
+    form = None
+    for path in paths:
+        with zipfile.ZipFile(path) as z:
+            cfg = json.loads(z.read("config.json"))
+            data = json.loads(z.read("results.json"))
         profile = cfg.get("profile", "pro")
-        if (
-            cfg.get("skill", "") != data.get("skill", "")
-            or profile not in papers.PROFILES
-            or data["selection"].get("profile", "pro") != profile
-        ):
-            raise ValueError("Unknown form")
-        if form and form != profile:
+        if form is not None and form != profile:
             raise ValueError("Compare only identical forms")
         form = profile
-        if cfg["form"] != digest(
-            "frozen.json" if profile == "pro" else "forms/" + profile + ".json"
-        ):
-            raise ValueError("Different form")
-        rows.append(
-            load_report(
-                json.loads(z.read("results.json")),
-                cfg["id"],
-                cfg.get("provider", "codex"),
-                cfg["skills"][:12],
-                cfg.get("counts", {}).get("on", 216),
-            )
-        )
+        rows.append(load_report(data, cfg))
 
-with open("comparison.csv", "w", newline="", encoding="utf-8-sig") as f:
-    writer = csv.writer(f)
-    writer.writerow(
-        "run profile provider model effort skill_count skill_set assigned_skill off on delta reward_delta tokens_off tokens_on uncached_plus_output_off uncached_plus_output_on seconds_off seconds_on wall_seconds graded_seconds".split()
-    )
-    writer.writerows(rows)
-print("comparison.csv", len(rows), "rows")
+    # Open the output only after every input has passed validation.
+    with open("comparison.csv", "w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f)
+        writer.writerow(
+            "run profile provider model effort skill_count skill_set assigned_skill off on delta reward_delta tokens_off tokens_on uncached_plus_output_off uncached_plus_output_on seconds_off seconds_on wall_seconds graded_seconds".split()
+        )
+        writer.writerows(rows)
+    print("comparison.csv", len(rows), "rows")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

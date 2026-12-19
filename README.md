@@ -201,6 +201,8 @@ python -B -c "import doctor, run30; doctor.verify(); run30.verify_files()"
 
 仅在用户明确要求真实跑分时才使用命令行的 `probe`、`run`、`resume`。参数见 `python -B run30.py --help`。正式运行自带双探针。恢复时传原来的 `--id`、`--agent`、`--model`、`--effort`、`--form` 和 `--workers`。已有同卷回传包可用 `python -B compare.py a-return.zip b-return.zip` 离线比较。
 
+比较时会核对卷型、逐题开关配对、模型设置、判分脚本和汇总数字。所有输入通过后才写入当前目录的 `comparison.csv`。未传回传包或其中任一包校验失败时，原表保持不变。这些核对只能发现记录间的不一致，无法验证回传来源。
+
 ## 来源与许可
 
 项目代码使用 [Apache 2.0](LICENSE)。清单解析和报告模板沿用 [SkillBench 许可](SkillBench-LICENSE) 下的代码。除自制视频题外，试题及判分资源来自 [BenchFlow SkillsBench 固定快照](https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668)，保留题卡作者信息与[上游许可](SkillsBench-LICENSE)。薯大师调整了 Windows 路径、部分表格计算与统计方式，成绩仅供本机对照，不属于官方排行榜。
