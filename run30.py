@@ -127,6 +127,25 @@ def checkpoint(root, phase):
     print(f"SHU {phase}\n", end="", flush=True)
 
 
+def check_trial_config(run, ev, cfg, arm, task, *, before_probes=False):
+    """Use the same configuration checks for saved and newly completed work."""
+    require(run.get("k") == task and run.get("arm") == arm,
+            f"Wrong trial record: {arm} {task}")
+    # Codex stores the model in the rollout. trial() still validates that
+    # session after the probes, including when reusing an existing answer.
+    pending = before_probes and cfg["provider"] == "codex" and "model" not in ev
+    require(
+        run.get("model") == cfg["model"] and run.get("effort") == cfg["effort"]
+        and (pending or ev.get("model") == cfg["model"]),
+        "Model changed or fallback detected " + task,
+    )
+    require(
+        isinstance(ev.get("names"), list) and sorted(ev["names"]) == cfg["inventory"][arm]
+        and ev.get("count") == run.get("skill_count") == cfg["counts"][arm],
+        "Skill inventory drift " + arm + " " + task,
+    )
+
+
 def check_resume(root, form):
     """Reject incomplete pairs before probes or other workers can spend quota."""
     def record(path):
@@ -140,12 +159,14 @@ def check_resume(root, form):
     ready = root / "ready.json"
     require(ready.is_file() and a.read(ready) is True, "Incomplete setup. Use a new id.")
     require(sha(root / "frozen.json") == sha(form), "Form changed")
+    cfg = record(root / "config.json")
     sessions = set()
     for task in a.read(form)["chosen"]:
         name = task + ".json"
         prompts = set()
         for arm in ("on", "off"):
             pre = record(root / "preflight" / arm / name)
+            require(pre.get("count") == cfg["counts"][arm], f"Skill count changed: {arm} {task}")
             require(isinstance(pre.get("prompt"), str), f"Missing prompt: {arm} {task}")
             digest = hashlib.sha256(pre["prompt"].encode()).hexdigest()
             require(digest == pre.get("prompt_hash"), f"Prompt changed: {arm} {task}")
@@ -159,7 +180,9 @@ def check_resume(root, form):
                     and run.get("prompt_hash") == digest,
                     f"Incomplete previous trial: {arm} {task}. Preserve it and use a new id.",
                 )
-                thread = record(evidence).get("thread")
+                ev = record(evidence)
+                check_trial_config(run, ev, cfg, arm, task, before_probes=True)
+                thread = ev.get("thread")
                 require(isinstance(thread, str) and thread, f"Missing session: {arm} {task}")
                 require(thread not in sessions, f"Repeated session: {arm} {task}")
                 sessions.add(thread)
@@ -193,15 +216,7 @@ def trial(root, runner, cfg, arm, k):
         not run["exit_code"] and run["usage"] and run["total"] > 0,
         "Incomplete trial " + k,
     )
-    require(
-        run["model"] == cfg["model"] == ev["model"] and run["effort"] == cfg["effort"],
-        "Model changed or fallback detected " + k,
-    )
-    require(
-        sorted(ev["names"]) == cfg["inventory"][arm]
-        and ev["count"] == cfg["counts"][arm],
-        "Skill inventory drift " + arm + " " + k,
-    )
+    check_trial_config(run, ev, cfg, arm, k)
     require(
         run["prompt_hash"] == a.read(root / "preflight" / arm / file)["prompt_hash"],
         "Prompt changed",
