@@ -2,7 +2,7 @@
   ".gitattributes": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da",
   ".gitignore": "4f904725aa43db8a6d87c623c50a3b21a77c66be25ab47bf18626ac3ebf42ac8",
   "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-  "README.md": "b4dbd4a4b71026fdfa3740af81e957035f18ea77d9620546f5e830c1b5894611",
+  "README.md": "ec8bbd337158a9d996b8e45c08442dd4da3026e21a9b985d454dd05a9d214349",
   "SkillBench-LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
   "SkillsBench-LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
   "assets/models.json": "0896f25e1b64a0abb0229f9820036d8fa808d9410f2f2f7537fcacf98da509ad",
@@ -98,6 +98,7 @@
   "frozen.json": "a35a2f05107ddbedf0b1492ac7afc37fb7ccbacb0ca424f72796f282514d4351",
   "just-fries.png": "712de82ed4d89a35811ae3ab743df16211c73fe7b0582fbe8f8b02c3bb0ae22c",
   "method/audit_field.py": "98c2992c2565d1bd241db3a15fd21271af9cf8f92ec19dceab8139fef948c76a",
+  "method/audit_sheet_candidates.py": "12a3e4dbbc87fb4f6fd42d2e2c750c110206d13876f7fa4bee52ce0ccf905401",
   "method/audit_video.py": "0ec32b112b03260ba712487dbd7a1a9edb9a2a9fdc8277666edf9ff6fd173a38",
   "method/audit_web.py": "4d0cce743897e2ea4f91b78a208f97278345c96ca41a4f1780fe36115d3572d3",
   "method/banks.json": "a23597a31bfc9b1efd7b5c299493fe31dba2d123c0e9c0381e560848034e55a8",
@@ -441,6 +442,7 @@
   "test_papers.py": "05d044c889a29abbe069993402217a505e531d422e62b4632f1891401c7e01ba",
   "test_resume.py": "61999dcd61e89962db1811c6cc8a8e973435499fab502e371d4739380720d5ea",
   "test_sales.py": "06aa23c00864488b21188cdc27a1c5ebccfd3fd839e5b7c50d35bf85eb1e272a",
+  "test_sheet_candidates.py": "3a286459cbdb5a5506e4ad2d947855cfc5197df8654c3e67c5e89ee581dc07a4",
   "test_verifier.py": "f59c109ceaedd81a025c34a6787a5a73bad5a090520a60a96fe220870f03a82b",
   "test_web.py": "b916571d406e4a682f140dec76ebc9eeea27acb92141c864dec460950c8b7bcc"
 }

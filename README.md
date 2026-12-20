@@ -166,6 +166,19 @@
 - 完整卷从 64 道有重复配对记录的任务中筛出 34 道适合本机的候选题。`tri_forms.py` 按历史通过率分五档，用其他题的表现衡量模型强弱，取各配置开关均值差的平方扣除抽样方差后求均值，衡量 Skill 区分度。这个指标不说明收益方向。用种子 20261247 抽取 4,096 份候选卷，冻结 30 题。指标见 `baseline/selection.csv`，复算输入见 `method/banks.json`。
 - 短卷基于四轮 Astra 记录选取。极速卷用于初筛，留一轮重新选题时分差方向只命中 2/4。快速卷兼顾开启分、关闭分和分差的平均绝对误差，固定 23 题长度留一验证的分差误差为 0.76 分。长度选择用过这些记录，属于开发期估计。另六组历史配置按上游奖励验证的分差误差为 3.80 分，两者不可合并。仓库提供已冻结的短卷，不包含个人原始回测记录。下一次验证应先固定题目，再用独立的新模型记录检查误差。
 
+### 维护者离线筛选表格题
+
+`method/audit_sheet_candidates.py` 用于检查候选题的目标区域能否区分不同交付。不会启动客户端、联网、执行工作簿中的程序或修改正式题库。先按 `env.txt` 准备 Python 环境，自行将 [SpreadsheetBench 固定快照](https://huggingface.co/datasets/KAKA22/SpreadsheetBench/tree/ab0b742b0fc95b946f212d80ac7771b5531272e4) 的两个原始压缩包放在独立目录。数据及许可见[上游项目](https://github.com/RUCKBReasoning/SpreadsheetBench/tree/49b73a94775fb489063f60ca1865e3a650079a79)，本仓库不包含这两个数据包。
+
+```powershell
+python -B method/audit_sheet_candidates.py D:\data\spreadsheetbench_912_v0.1.tar.gz D:\data\spreadsheetbench_verified_400.tar.gz --output D:\data\screening.json
+```
+
+可以只传其中一个文件。核对压缩包摘要后逐题配对，兼容两种命名方式，输出到新文件。完整包与 Verified 有重合，按版本、原题号与用例号定位。保留两个版本的结果，同一题不能重复赋权。
+
+- 每例比较参考副本、原样交卷、空白目标和一个错误值。先查 `error`。范围无效或工作表缺失等异常需要单独复核。原样或空白能通过时先核题意和判分范围，例如删除任务的正确结果可能就是空白。
+- 值比较参考[上游判分器](https://github.com/RUCKBReasoning/SpreadsheetBench/blob/49b73a94775fb489063f60ca1865e3a650079a79/evaluation/evaluation.py)，使用保存的值，普通数值按两位小数比较。未重新计算公式，不能据此判定格式、代码、区外变化或真实技能增益。检查器另记公式缓存、错误值和同坐标可复制的示例区域。示例检测只检查名称疑似结果或示例的其他工作表，命中需要人工确认。
+
 ## 本机数据和故障定位
 
 | 位置 | 用途 |
