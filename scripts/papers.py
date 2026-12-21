@@ -7,7 +7,9 @@ STANDARD = {"screen": 3, "quick": 23, "pro": 30}
 VIDEO = {"video-screen": 3, "video-quick": 10, "video-pro": 20, "video-all": 35}
 TOPICS = ("video-all", "sheets", "office", "code", "finance", "science", "design", "energy", "operations")
 FIELD_TASKS = json.loads((BASE / "method/field_tasks.json").read_bytes())
-PROFILES = (*STANDARD, *VIDEO, *TOPICS[1:], "all")
+TRIALS = {"trial7": 7, "trial18": 18}
+LOCAL = {"trial36": 36, "office8": 8, "dev8": 8, "media8": 8}
+PROFILES = (*STANDARD, *LOCAL, *TRIALS, *VIDEO, *TOPICS[1:], "all")
 
 
 def path(key):
@@ -41,6 +43,17 @@ def validate():
             or not FIELD_TASKS.keys() <= set(forms["video-quick"]["chosen"])):
         raise ValueError("Incomplete field tasks")
     previous = set()
+    for key, count in TRIALS.items():
+        spec = forms[key]
+        tasks = spec["chosen"]
+        if (len(tasks) != count or not previous < set(tasks)
+                or tasks != [t for t in bank if t in tasks]
+                or "financial-modeling-qa" in tasks
+                or any(len(spec[field]) != count or not all(spec[field])
+                       for field in ("labels", "reasons", "abilities"))):
+            raise ValueError("Invalid third-party trial " + key)
+        previous = set(tasks)
+    previous = set()
     for key, count in VIDEO.items():
         spec = forms[key]
         tasks = spec["chosen"]
@@ -51,7 +64,23 @@ def validate():
         previous = set(tasks)
     if full != bank + video["chosen"][1:]:
         raise ValueError("Invalid full bank")
+    import local_trials
+    extended = set(forms["trial36"]["chosen"])
+    if forms["trial36"]["chosen"][:18] != forms["trial18"]["chosen"]:
+        raise ValueError("Professional trial must start with the standard paper")
+    if extended - set(forms["trial18"]["chosen"]) != set(local_trials.TASKS) - {"exp-declip-task01"}:
+        raise ValueError("Invalid professional task set")
     for key, spec in forms.items():
+        if key in LOCAL:
+            tasks = spec["chosen"]
+            if (spec["profile"] != key or len(set(tasks)) != len(tasks) or len(tasks) != LOCAL[key]
+                    or not set(tasks) <= extended | {"exp-declip-task01"}
+                    or any(len(spec[f]) != len(tasks) or not all(spec[f])
+                           for f in ("labels", "reasons", "abilities", "origins"))
+                    or spec["origins"] != [local_trials.TASKS[t]["origin"] if t in local_trials.TASKS
+                                          else "SB:" + t for t in tasks]):
+                raise ValueError("Invalid local trial " + key)
+            continue
         tasks = spec["chosen"]
         if (spec.get("profile", "pro") != key or not tasks
                 or len(tasks) != COUNTS[key]

@@ -10,6 +10,7 @@ import advanced as a
 import official as o
 import antigravity
 import skill_choice
+import local_trials
 import native, pilot30, grade30, report30, papers, model_catalog
 from native import require
 
@@ -35,7 +36,14 @@ def prepare(root, form):
         )
     shutil.copyfile(form, root / "frozen.json")
     for k in a.read(form)["chosen"]:
-        shutil.copytree(BASE / "source" / k, root / "source" / k)
+        stage_task(root, k)
+
+
+def stage_task(root, k):
+    folder = root / "source" / k
+    shutil.copytree(BASE / "source" / k, folder)
+    if k in local_trials.TASKS:
+        local_trials.stage(folder, k)
 
 
 def codex_context(ev):
@@ -363,6 +371,12 @@ def main():
         "Invalid model/effort",
     )
     verify_files()
+    if args.mode in ("run", "resume"):
+        selected = papers.read(args.form)["chosen"]
+        local_trials.validate(selected)
+        for task in selected:
+            if task in local_trials.TASKS:
+                pilot30.read_card(BASE / "cards" / (task + ".md"))
     root = BASE / "runs" / args.id
     if args.mode == "resume":
         check_resume(root, papers.path(args.form))

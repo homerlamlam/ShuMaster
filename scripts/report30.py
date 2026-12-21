@@ -129,6 +129,8 @@ def collect(root, arm, k):
         verified=grade["end"],
         cases=result,
     )
+    if "fraction" in grade:
+        data["local_fraction"] = grade["fraction"]
     if k in papers.FIELD_TASKS:
         field = grade["field"]
         values = ET.parse(dest / "tests.xml").findall(".//property[@name='field']")
@@ -169,7 +171,9 @@ def normalize(row):
         item = row[a]
         item["raw_tests"] = len(left)
         item["tests"] = len(left) - shared
-        if "metrics" not in item:
+        if "local_fraction" in item:
+            item["continuous"] = 100 * item["local_fraction"]
+        elif "metrics" not in item:
             item["continuous"] = 100 * item["passed"] / item["tests"]
 
 
@@ -285,6 +289,8 @@ def render(out, rows, m, config, links=None):
     if profile in papers.SPECIAL:
         title = papers.SPECIAL[profile]["title"]
         explain = "本卷覆盖全部工作类型。" if profile == "all" else "本卷仅测所选工作类型，不能外推到其他工作。"
+        if profile in papers.LOCAL:
+            explain = "本卷仅反映所选任务。新增任务按整题记录通过，连续分取实际检查比例或原评分器奖励。"
         explain += "两组比较整套 Skill 的开关效果。"
     else:
         title = {3: "极速体检", 23: "快速跑分", 30: "专业测评"}[len(rows)]
@@ -426,13 +432,13 @@ a {{padding:8px 0}}
         html += f"<tr><td>{label}</td>{stat(key, fmt)}</tr>"
     html += f"""</table></section><p>两组交错运行，最多 {config["workers"]} 路并发。首次启动到最后交卷 {m["wall"] / 60:.1f} 分钟，到判分结束 {m["with_grading"] / 60:.1f} 分钟。Token 取自正式会话，未计准备与探针。缓存量不能直接换算为账单。{"推理强度按请求设置。DEFAULT 表示使用客户端默认值。缓存明细缺失时按零计。" if config["provider"] != "codex" else ""}</p>
 <p>每题等权。开启后总 Token 变化 {100 * (m["on"]["total"] / m["off"]["total"] - 1):+.1f}%{note}</p><h2 id="tasks">逐题测试通过数</h2><section><table><thead><tr><th>按分差绝对值排序</th><th>关闭</th><th>开启</th><th>连续分差</th><th>读取或注入记录</th></tr></thead>"""
-    if field or skill:
+    if field or skill or profile in papers.LOCAL:
         html = html.replace("逐题测试通过数", "逐题交付分与 Skill 记录")
     for r in sorted(
         rows, key=lambda r: -abs(r["on"]["continuous"] - r["off"]["continuous"])
     ):
         link = (links or {}).get(r["task"], "")
-        if field or skill:
+        if field or skill or profile in papers.LOCAL:
             spec = papers.SPECIAL.get(profile, {})
             label = papers.FIELD_TASKS.get(r["task"], r["task"])
             if spec.get("labels"):
@@ -462,6 +468,14 @@ a {{padding:8px 0}}
 <p>综合卷来自冻结的 30 道 SkillsBench 题。开启组清单 {rows[0]["on"]["skill_count"]} 条，关闭组 0 条。Skill 名称来自文件读取或激活记录。关闭组禁用原生技能入口，无法证明所有文件都不可读。</p>
 <p>整题奖励遵循各题脚本。连续分先计算每题通过测试的比例，再等权平均乘 100。两组共同跳过的检查不计入分母，单边跳过不算通过。Windows 本地移植，调整容器路径，两题用 IronCalc 代替 ssconvert。结果仅适用于这套本地试卷，不能当作官方榜单成绩。</p>
 <p id="exports"><a href="share.png">查看一图流</a>　<a href="pairs.csv">下载逐题 CSV</a>　<a href="selection.csv">选题指标 CSV</a>　<a href="results.json">查看测试明细 JSON</a></p></html>"""
+    if profile in papers.LOCAL:
+        start = html.index("<p>综合卷来自冻结")
+        end = html.index('<p id="exports">', start)
+        html = html[:start] + (
+            "<p>本卷使用第三方原题和本地判分适配。每题等权，连续分按各题测试通过比例或原始质量奖励计算。"
+            "工程项目在断网 Linux 运行，仓库任务按补丁回归判分。办公协作仅比较模拟终态，"
+            "部分任务增加交付完整性检查。结果只用于同卷对比，不代表官方榜单分数。</p>"
+        ) + html[end:]
     if field:
         start = html.index("<p>综合卷来自冻结")
         end = html.index('<p id="exports"><a href="share.png">', start)

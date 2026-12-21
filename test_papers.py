@@ -12,6 +12,39 @@ from run30 import a, papers, pilot30
 
 
 class TopicTests(unittest.TestCase):
+    def test_third_party_trials(self):
+        papers.validate()
+        short, standard = (papers.read(key)["chosen"] for key in papers.TRIALS)
+        self.assertEqual((len(short), len(standard)), (7, 18))
+        self.assertLess(set(short), set(standard))
+        self.assertTrue(set(standard) <= set(papers.read("pro")["chosen"]))
+        self.assertNotIn("financial-modeling-qa", standard)
+        self.assert_invalid_selection("trial7", "field-story")
+        self.assert_invalid_selection("trial18", "financial-modeling-qa")
+
+    def test_local_trial_membership(self):
+        import local_trials
+        papers.validate()
+        union = set()
+        for key, count in papers.LOCAL.items():
+            paper = papers.read(key)
+            self.assertEqual(len(set(paper["chosen"])), count)
+            self.assertEqual(len(paper["origins"]), count)
+            union.update(paper["chosen"])
+            self.assert_invalid_selection(key, "field-story")
+        self.assertEqual(len(union), 37)
+        self.assertEqual(union - set(papers.read("trial18")["chosen"]), set(local_trials.TASKS))
+        for task in local_trials.TASKS:
+            self.assertTrue((papers.BASE / "cards" / (task + ".md")).is_file())
+            self.assertTrue((papers.BASE / "source" / task / "verifier/test_outputs.py").is_file())
+
+    def test_local_comparison_uses_raw_fraction(self):
+        import report30
+        row = {arm: dict(cases={"delivery": "failure"}, passed=0,
+                         local_fraction=ratio) for arm, ratio in [("off", 0.25), ("on", 0.75)]}
+        report30.normalize(row)
+        self.assertEqual([row[a]["continuous"] for a in ("off", "on")], [25, 75])
+
     def test_bank(self):
         papers.validate()
         self.assertEqual(len(papers.TOPICS), 9)

@@ -4,6 +4,7 @@ import hashlib, re, shutil
 import advanced as a
 import official as o
 import skill_choice
+from local_cards import read_card
 
 
 def input_snapshot(wd, expected=None):
@@ -26,7 +27,7 @@ def input_snapshot(wd, expected=None):
 def setup(root, keys=None, native=False, skill=""):
     for k in keys or a.read(root / "frozen.json")["chosen"]:
         src = root / "source" / k / "environment"
-        meta, body = (o.BANK / (k + ".md")).read_text("utf8").split("---", 2)[1:]
+        meta, body = read_card(o.BANK / (k + ".md")).split("---", 2)[1:]
         timeout = int(
             float(re.search(r"(?m)^agent:\s*\n\s*timeout_sec: ([0-9.]+)", meta)[1])
         )

@@ -1,6 +1,7 @@
 """Verify copies of completed trials; retain original outputs."""
 
 import sys
+import json
 import time
 import os
 import shutil
@@ -23,6 +24,14 @@ def grade(root, arm, k):
         lock.rmdir()
 
 
+def has_graph(path):
+    try:
+        graph = json.loads(path.read_bytes())
+        return isinstance(graph, dict) and bool(graph.get("nodes"))
+    except (FileNotFoundError, ValueError, UnicodeError):
+        return False
+
+
 def _grade(root, arm, k):
     out = root / "verify" / arm
     src = root / "source" / k / "verifier"
@@ -30,6 +39,23 @@ def _grade(root, arm, k):
     if (dest / "score.json").exists():
         return
     work = out / "work" / k
+    import local_trials
+    if k in local_trials.TASKS:
+        # Preserve interrupted attempts without mixing their files with a retry.
+        if work.exists():
+            work.rename(work.with_name(k + ".partial-" + str(time.time_ns())))
+        work.mkdir(parents=True)
+        source = root / arm / k
+        files = local_trials.deliverables(source, k)
+        if k == "dialogue-parser" and not has_graph(source / "dialogue.json"):
+            files = []
+        for path in files:
+            target = work / path.relative_to(source)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+        dest.mkdir(parents=True, exist_ok=True)
+        local_trials.verify(k, work, dest, o.digest(src / "test_outputs.py"))
+        return
     shutil.copytree(root / arm / k, work, dirs_exist_ok=True, ignore=shutil.ignore_patterns('.gemini','.git','.agents'))
     if k in ("weighted-gdp-calc", "shock-analysis-demand"):
         x = "gdp.xlsx" if k == "weighted-gdp-calc" else "test_demand.xlsx"

@@ -142,7 +142,11 @@ def build(root, rows, labels):
         nav += '</nav>'
         prompts = {a: prompt(root, a, task, r[a]) for a in ("off", "on")}
         card = Path(__file__).resolve().parents[1] / "cards" / (task + ".md")
-        body = card.read_text("utf8").split("---", 2)[-1].strip() if card.exists() else ""
+        from local_cards import read_card
+        try:
+            body = read_card(card).split("---", 2)[-1].strip()
+        except (OSError, ValueError):
+            body = ""
         if not body or not all(body in p for p in prompts.values()):
             body = "当前题卡与记录无法核对，请以各组实际提示词为准。"
         same = r["off"]["prompt_hash"] == r["on"]["prompt_hash"]

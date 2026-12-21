@@ -12,7 +12,7 @@ add(topic,'option','视频剪辑 · 4 档').value='video'
 for(const [id,paper] of Object.entries(papers)){
  const n=paper.chosen.length
  if(id!=='all'&&!videoTier(id))add(topic,'option',paper.title+' · '+n+' 题').value=id
- forms[id]=[paper.title,n,videoText[id]||(id==='all'?'覆盖全部 9 个专项':'仅测该类型的实际交付')]
+ forms[id]=[paper.title,n,paper.description||videoText[id]||(id==='all'?'覆盖全部 9 个专项':'仅测该类型的实际交付')]
 }
 const clients={agy:'Antigravity',codex:'Codex',gemini:'Gemini CLI',claude:'Claude Code'}
 const buttons=[],live=location.protocol==='http:'&&location.hostname==='127.0.0.1'
@@ -159,7 +159,7 @@ for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
  const tasks=previews[id]||papers[id].labels.map(label=>({label}))
  if(tasks.length){
   let parent=card
-  if(videoTier(id)||previews[id]){
+  if(videoTier(id)||previews[id]||papers[id]?.reasons){
    parent=add(card,'details','','taskPreview')
    add(parent,'summary','查看 '+tasks.length+' 道题目')
   }else card.classList.add('special')
@@ -168,6 +168,11 @@ for(const [id,[title,n,desc,minutes,tokens,range]] of Object.entries(forms)){
    const field=papers[id]?.chosen[i].startsWith('field-')
    const item=add(list,'li',field?'实战 · '+label:label)
    if(topic)add(item,'small',' · '+topic)
+   const trial=papers[id]
+   if(trial?.reasons){
+    add(item,'div','选题理由　'+trial.reasons[i])
+    add(item,'div','考查能力　'+trial.abilities[i])
+   }
   })
  }
  const metrics=add(card,'div','','metrics')
@@ -205,7 +210,7 @@ function showTopic(){
   card.hidden=all?(id in papers && id!=='all'):topic.value==='video'?!videoTier(id):id!==topic.value
  }
  $('costNote').hidden=!all
- $('topicNote').textContent=all?'':topic.value==='video'?'四档逐级嵌套，实战题按交付质量连续计分。每题开关各答一次，均为独立新作答。短卷尚未经过独立模型回测。':'专项卷只筛选题目，仍对比整套 Skill 的开启与关闭。'
+ $('topicNote').textContent=all?'':papers[topic.value]?.reasons?'SkillsBench 原题，每题开关各答一次。试测结果仅限本卷，尚未验证跨配置稳定性。':topic.value==='video'?'四档逐级嵌套，实战题按交付质量连续计分。每题开关各答一次，均为独立新作答。短卷尚未经过独立模型回测。':'专项卷只筛选题目，仍对比整套 Skill 的开启与关闭。'
 }
 topic.onchange=showTopic
 if(['#video','#video-field'].includes(location.hash))topic.value='video'

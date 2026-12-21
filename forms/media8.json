@@ -1,0 +1,55 @@
+{
+  "profile": "media8",
+  "title": "第三方媒体试测",
+  "description": "第三方原题，本地适配。依赖本地授权素材与判分环境，已完成两轮实测。",
+  "chosen": [
+    "video-silence-remover",
+    "exp-content-cut-mkbhd-task01",
+    "exp-disfluency-interview-3-task01",
+    "exp-voicebank-denoise-task01",
+    "exp-dereverb-task01",
+    "exp-color-shot-gobelins-task01",
+    "threejs-structure-parser",
+    "exp-declip-task01"
+  ],
+  "labels": [
+    "去除视频静音段",
+    "按内容删除指定片段",
+    "剪除采访口误",
+    "人声降噪",
+    "减少录音混响",
+    "修复局部镜头调色",
+    "解析三维场景结构",
+    "修复削波录音"
+  ],
+  "reasons": [
+    "现卷中可直接测试真实媒体交付的第三方题",
+    "需要理解要删的内容，同时交付连续视频",
+    "与按时长去静音不同，必须保留有效语句",
+    "可以用干净参考评估去噪是否损伤人声",
+    "空间反射与稳定噪声需要不同处理方式",
+    "只检查全片平均颜色会掩盖误改",
+    "补足二维音视频之外的素材处理",
+    "高振幅失真可检验单纯调小音量是否有效"
+  ],
+  "abilities": [
+    "检测静音边界、裁切片段并保持音画同步",
+    "定位剪点、保留其余画面并维持音画同步",
+    "定位口误边界、拼接采访并保持声音连续",
+    "抑制背景噪声并保持语音波形和时长",
+    "压低混响尾音、保留原声并校准输出",
+    "发现异常区间、匹配邻近镜头并保护其他帧",
+    "提取 Three.js 场景层级和对象关系",
+    "重建受损波峰、控制失真和保留未损区间"
+  ],
+  "origins": [
+    "SB:video-silence-remover",
+    "AV:exp-content-cut-mkbhd-task01",
+    "AV:exp-disfluency-interview-3-task01",
+    "AV:exp-voicebank-denoise-task01",
+    "AV:exp-dereverb-task01",
+    "AV:exp-color-shot-gobelins-task01",
+    "SB:threejs-structure-parser",
+    "AV:exp-declip-task01"
+  ]
+}

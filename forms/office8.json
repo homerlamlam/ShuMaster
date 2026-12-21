@@ -1,0 +1,55 @@
+{
+  "profile": "office8",
+  "title": "第三方办公试测",
+  "description": "第三方原题，本地适配。依赖本地授权素材与判分环境，已完成两轮实测。",
+  "chosen": [
+    "pptx-reference-formatting",
+    "offer-letter-generator",
+    "exceltable-in-ppt",
+    "enron-1328",
+    "court-form-filling",
+    "enterprise-information-search",
+    "workspace-18",
+    "workspace-25"
+  ],
+  "labels": [
+    "补齐幻灯片参考文献",
+    "按模板制作录用通知",
+    "修复演示中的汇率表",
+    "建立汇总透视表",
+    "填写多字段 PDF 表单",
+    "跨企业文档查证",
+    "从来信建立带地点的邀请",
+    "按待办清单分派邮件"
+  ],
+  "reasons": [
+    "需要定位缺失引用并真正修改文件，便于核对最终交付",
+    "常见办公交付，文字正确也可能破坏原模板",
+    "截图看似正确也可能留下错误的嵌入工作簿",
+    "补上标准卷缺少的 Excel 数据汇总",
+    "已有 47 项参考检查，便于定位填错和漏填",
+    "未作答也能通过一项检查，需要看整题证据",
+    "时间、地点和参与者分散在邮件里，漏一步会改变结果",
+    "可发现收件人与任务对应错误"
+  ],
+  "abilities": [
+    "识别悬空文献标题、补全引用和保持版式",
+    "提取录用条件、替换字段和保持 Word 格式",
+    "定位嵌入对象、推导汇率和写回原文件",
+    "按期间聚合金额并把透视结果落在指定工作表",
+    "把案情映射到表单字段并交付可读取文件",
+    "检索多份材料、关联事实并汇总答案",
+    "提取信息、设定时长并向模拟联系人发出邀请",
+    "读取文件、拆分职责并核对模拟发件箱"
+  ],
+  "origins": [
+    "SB:pptx-reference-formatting",
+    "SB:offer-letter-generator",
+    "SB:exceltable-in-ppt",
+    "WT:Backward_EnronFuse.1328",
+    "SB:court-form-filling",
+    "SB:enterprise-information-search",
+    "AD:workspace/UserTask18",
+    "AD:workspace/UserTask25"
+  ]
+}
