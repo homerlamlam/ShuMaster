@@ -253,14 +253,51 @@ def samples(task):
     if key == "DS:299":
         good = ds299()["reference_code"].encode()
         return {name:good}, {name:good.replace(b".ravel()", b".ravel(order='F')")}
-    if key.startswith("SP:"):
-        return {name: records()[key]["query"].encode()}, {name: b"SELECT 0"}
-    if key.startswith("EV:"):
+    if key.startswith(("SP:", "EV:")):
         row = records()[key]
-        return {name: (row["prompt"] + row["canonical_solution"]).encode()}, {name: (row["prompt"] + "    return None\n").encode()}
+        before, after = {
+            "SP:battle_death/493": ("DESC", "ASC"),
+            "SP:car_1/98": (" < ", " > "),
+            "SP:concert_singer/33": ("EXCEPT", "INTERSECT"),
+            "SP:pets_1/72": ("max(", "min("),
+            "EV:HumanEval/95": ("if keys == []: return False", "if keys == []: return True"),
+            "EV:HumanEval/146": ("str(num)[-1]", "str(num)[0]"),
+            "EV:HumanEval/149": ("if s < t", "if s > t"),
+            "EV:HumanEval/154": ("range(0, len(b))", "range(0, 1)"),
+        }[key]
+        sql = key.startswith("SP:")
+        body = row["query"] if sql else row["canonical_solution"]
+        prefix = "" if sql else row["prompt"]
+        if body.count(before) != 1:
+            raise ValueError(key)
+        return {name: (prefix + body).encode()}, {name: (prefix + body.replace(before, after)).encode()}
     if key.startswith("SB:"):
         if key in ("SB:fix-visual-stability", "SB:react-performance-debugging"):
             good = frontend().oracle(key)
+            if key == "SB:react-performance-debugging":
+                # Ensure interactive controls have handlers, and avoid loading a
+                # general-purpose maths bundle for a handful of sample statistics.
+                page = "src/app/compare/page.tsx"
+                good[page] = good[page].replace(b"import { useState,", b"import { useEffect, useState,").replace(
+                    b"  const [activeTab,", b"  const [ready, setReady] = useState(false);\n"
+                    b"  useEffect(() => setReady(true), []);\n  const [activeTab,").replace(
+                    b"<button data-testid=", b"<button disabled={!ready} data-testid=")
+                panel = "src/components/AdvancedAnalysis.tsx"
+                good[panel] = good[panel].replace(
+                    b"import { mean, std, median, quantileSeq, variance } from 'mathjs';", b"""
+function mean(xs: number[]) { return xs.reduce((a,b) => a+b, 0) / xs.length; }
+function variance(xs: number[]) {
+  const m = mean(xs);
+  return xs.reduce((v,x) => v + (x-m)**2, 0) / Math.max(1, xs.length-1);
+}
+function std(xs: number[]) { return Math.sqrt(variance(xs)); }
+function quantileSeq(xs: number[], q: number) {
+  const a = xs.slice().sort((x,y) => x-y);
+  const p = q*(a.length-1), i = Math.floor(p);
+  return a[i] + (p-i)*(a[Math.ceil(p)]-a[i]);
+}
+function median(xs: number[]) { return quantileSeq(xs, 0.5); }
+""")
             target = "src/components/ThemeProvider.tsx" if key.endswith("stability") else "src/app/api/checkout/route.ts"
             return good, good | {target:frontend().inputs(key)[target]}
         if key == "SB:data-to-d3":

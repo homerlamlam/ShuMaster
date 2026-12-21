@@ -33,6 +33,8 @@ class Contract(unittest.TestCase):
             self.assertRegex(row["topic"],r"^DEV-(0[1-9]|10)$")
             self.assertIn(row["status"], ("pending","review","ready"))
             self.assertTrue(row["source_url"].startswith("https://"))
+            self.assertRegex(row["source_version"], r"^[0-9a-f]{40}$")
+            self.assertIn(row["source_version"], row["source_url"])
             self.assertTrue(row["files"])
             if key in a.catalog():
                 self.assertFalse(a.catalog()[key]["运行编号"])
@@ -51,6 +53,12 @@ class Contract(unittest.TestCase):
             count = sum(t["topic"]==row["topic"] and t["status"]=="ready" for t in TASKS)
             self.assertEqual(int(row["ready"]),count)
             self.assertEqual(int(row["total"]),count+int(row["existing"]))
+            for target in (3,5):
+                self.assertEqual(int(row[f"gap_to_{target}"]), max(0,target-int(row["total"])))
+
+    def test_single_line_records(self):
+        lines = (HERE/"tasks.json").read_text(encoding="utf8").splitlines()
+        self.assertEqual([json.loads(line.rstrip(",")) for line in lines[1:-1]], TASKS)
 
     def test_inputs(self):
         for row in TASKS:
