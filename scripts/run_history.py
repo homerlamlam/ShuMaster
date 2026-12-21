@@ -137,6 +137,11 @@ def scan(bases, active, names):
     items, routes, skipped = [], {}, 0
     current = {f.parent.parent.name: hashlib.sha256(f.read_bytes()).hexdigest()
                for f in (Path(__file__).resolve().parents[1] / "source").glob("*/verifier/test_outputs.py")}
+    if __package__:
+        from . import domain_bridge
+    else:
+        import domain_bridge
+    current.update({t: domain_bridge.fingerprint(t) for t in domain_bridge.TASKS})
     for base in bases:
         try:
             roots = list((base / "runs").iterdir())

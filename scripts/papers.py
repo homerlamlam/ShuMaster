@@ -1,5 +1,9 @@
 """Shared allowlist for the CLI, web controller, reports and archive comparison."""
 import json
+if __package__:
+    from . import domain_bridge
+else:
+    import domain_bridge
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
@@ -9,7 +13,8 @@ TOPICS = ("video-all", "sheets", "office", "code", "finance", "science", "design
 FIELD_TASKS = json.loads((BASE / "method/field_tasks.json").read_bytes())
 TRIALS = {"trial7": 7, "trial18": 18}
 LOCAL = {"trial36": 36, "office8": 8, "dev8": 8, "media8": 8}
-PROFILES = (*STANDARD, *LOCAL, *TRIALS, *VIDEO, *TOPICS[1:], "all")
+DOMAINS = domain_bridge.FORMS
+PROFILES = (*STANDARD, *DOMAINS, *LOCAL, *TRIALS, *VIDEO, *TOPICS[1:], "all")
 
 
 def path(key):
@@ -71,6 +76,19 @@ def validate():
     if extended - set(forms["trial18"]["chosen"]) != set(local_trials.TASKS) - {"exp-declip-task01"}:
         raise ValueError("Invalid professional task set")
     for key, spec in forms.items():
+        if key in DOMAINS:
+            tasks = spec["chosen"]
+            if (spec["profile"] != key or not tasks or len(set(tasks)) != len(tasks)
+                    or tasks != DOMAINS[key]
+                    or not set(tasks) <= set(domain_bridge.TASKS) | set(full) | set(local_trials.TASKS)
+                    or any(len(spec[f]) != len(tasks) or not all(spec[f])
+                           for f in ("labels", "reasons", "abilities", "origins", "topics"))):
+                raise ValueError("Invalid domain paper " + key)
+            for task, topic, source in zip(tasks, spec["topics"], spec["origins"], strict=True):
+                row = domain_bridge.TASKS.get(task) or domain_bridge.REGISTRY["legacy"][task]
+                if row["topic"] != topic or row["source_id"] != source or key.split("-")[1] != topic[:3].lower():
+                    raise ValueError("Wrong domain task metadata: " + task)
+            continue
         if key in LOCAL:
             tasks = spec["chosen"]
             if (spec["profile"] != key or len(set(tasks)) != len(tasks) or len(tasks) != LOCAL[key]

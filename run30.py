@@ -11,6 +11,7 @@ import official as o
 import antigravity
 import skill_choice
 import local_trials
+import domain_bridge
 import native, pilot30, grade30, report30, papers, model_catalog
 from native import require
 
@@ -36,10 +37,13 @@ def prepare(root, form):
         )
     shutil.copyfile(form, root / "frozen.json")
     for k in a.read(form)["chosen"]:
-        stage_task(root, k)
+        if k not in domain_bridge.TASKS or not (root / "source" / k / "prompt.txt").is_file():
+            stage_task(root, k)
 
 
 def stage_task(root, k):
+    if k in domain_bridge.TASKS:
+        return domain_bridge.stage(root, k)
     folder = root / "source" / k
     shutil.copytree(BASE / "source" / k, folder)
     if k in local_trials.TASKS:
@@ -503,6 +507,11 @@ def main():
             )
         else:
             sp.run(["uv", "venv", "--python", "3.12.14", str(root / "env")], check=True)
+    if args.mode == "run":
+        for task in selected:
+            if task in domain_bridge.TASKS:
+                checkpoint(root, "input " + task)
+                stage_task(root, task)
     checkpoint(root, "probe")
     probes(root, runner, config, resume)
     checkpoint(root, "prepare")

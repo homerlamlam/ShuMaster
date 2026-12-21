@@ -424,7 +424,17 @@ def book_path(name):
 
 def gdp_prepare(w):
     import openpyxl
-    openpyxl.load_workbook(book_path("weighted-gdp-calc"),keep_links=False).save(w/"gdp.xlsx")
+    import io
+    import zipfile
+    # Freeze ZIP and core-property timestamps so successive runs have identical inputs.
+    data = io.BytesIO()
+    openpyxl.load_workbook(book_path("weighted-gdp-calc"), keep_links=False).save(data)
+    with zipfile.ZipFile(data) as source, zipfile.ZipFile(w/"gdp.xlsx", "w") as dest:
+        for name in sorted(source.namelist()):
+            payload = source.read(name)
+            if name == "docProps/core.xml":
+                payload = re.sub(rb"(<dcterms:modified[^>]*>)[^<]*", rb"\g<1>2000-01-01T00:00:00Z", payload)
+            dest.writestr(zipfile.ZipInfo(name), payload, compress_type=zipfile.ZIP_DEFLATED)
     return candidates(2)[-1]["题面或任务说明"] + """
 离线限定版。实际年份在 Task 第9行（原文第10行为空），Data 第4行。原名保存。
 为避免执行提交文件，仅评以下规范公式结构，不接受静态值或其它等价写法。

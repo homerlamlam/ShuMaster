@@ -1,6 +1,6 @@
 # 薯大师 · ShuMaster
 
-[68 专项开发交接](research/HANDOFF.md) · [覆盖表](research/coverage.csv) · [离线索引](research/index.html)（下载后本地打开）。四套第三方试测卷需要另备本地题面与判分素材，普通体检不依赖这些外部文件。
+[八领域整合版与复测方法](research/INTEGRATION.md) · [68 项覆盖进度](research/progress.csv) · [逐题明细](research/integrated.csv) · [离线浏览与成绩导入](research/domains.html)（下载后本地打开）。领域卷需另备本地素材和判分环境，普通体检不依赖这些外部文件。
 
 用自己的 Windows Agent 查看这台电脑装了哪些 Skill、哪些有使用记录，再按需比较同一模型开启与关闭整套 Skill 后的交付质量、耗时和 Token。静态扫描不调用模型，跑分需要用户在页面上确认。
 

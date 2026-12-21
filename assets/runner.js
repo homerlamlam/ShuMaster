@@ -210,7 +210,7 @@ function showTopic(){
   card.hidden=all?(id in papers && id!=='all'):topic.value==='video'?!videoTier(id):id!==topic.value
  }
  $('costNote').hidden=!all
- $('topicNote').textContent=all?'':papers[topic.value]?.reasons?'SkillsBench 原题，每题开关各答一次。试测结果仅限本卷，尚未验证跨配置稳定性。':topic.value==='video'?'四档逐级嵌套，实战题按交付质量连续计分。每题开关各答一次，均为独立新作答。短卷尚未经过独立模型回测。':'专项卷只筛选题目，仍对比整套 Skill 的开启与关闭。'
+ $('topicNote').textContent=all?'':papers[topic.value]?.reasons?'第三方题目，每题开关各答一次。试测结果仅限本卷，尚未验证跨配置稳定性。':topic.value==='video'?'四档逐级嵌套，实战题按交付质量连续计分。每题开关各答一次，均为独立新作答。短卷尚未经过独立模型回测。':'专项卷只筛选题目，仍对比整套 Skill 的开启与关闭。'
 }
 topic.onchange=showTopic
 if(['#video','#video-field'].includes(location.hash))topic.value='video'

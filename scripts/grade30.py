@@ -44,7 +44,10 @@ def _grade(root, arm, k):
     if (dest / "score.json").exists():
         return
     work = out / "work" / k
+    import domain_bridge
     import local_trials
+    if k in domain_bridge.TASKS:
+        return domain_bridge.grade(root, arm, k, dest, work)
     if k in local_trials.TASKS:
         # Preserve interrupted attempts without mixing their files with a retry.
         if work.exists():

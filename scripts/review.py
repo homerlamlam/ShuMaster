@@ -176,7 +176,9 @@ def build(root, rows, labels):
         card = Path(__file__).resolve().parents[1] / "cards" / (task + ".md")
         from local_cards import read_card
         try:
-            body = read_card(card).split("---", 2)[-1].strip()
+            stored = root / "source" / task / "prompt.txt"
+            body = (stored.read_text("utf8").strip() if stored.is_file()
+                    else read_card(card).split("---", 2)[-1].strip())
         except (OSError, ValueError):
             body = ""
         if not body or not all(body in p for p in prompts.values()):

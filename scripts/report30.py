@@ -262,6 +262,16 @@ def build(root):
         writer = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for row in flat for k in row)))
         writer.writeheader()
         writer.writerows(flat)
+    if profile in papers.DOMAINS:
+        with (out / "topics.csv").open("w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(["专项", "题数", "关闭均分", "开启均分", "题号"])
+            topics = freeze["topics"]
+            for topic in dict.fromkeys(topics):
+                subset = [r for r, tag in zip(rows, topics, strict=True) if tag == topic]
+                writer.writerow([topic, len(subset), *[
+                    round(mean(r[arm]["continuous"] for r in subset), 3) for arm in ARMS
+                ], " | ".join(r["task"] for r in subset)])
     render(
         out,
         rows,
@@ -289,7 +299,7 @@ def render(out, rows, m, config, links=None):
     if profile in papers.SPECIAL:
         title = papers.SPECIAL[profile]["title"]
         explain = "本卷覆盖全部工作类型。" if profile == "all" else "本卷仅测所选工作类型，不能外推到其他工作。"
-        if profile in papers.LOCAL:
+        if (profile in papers.LOCAL or profile in papers.DOMAINS):
             explain = "本卷仅反映所选任务。新增任务按整题记录通过，连续分取实际检查比例或原评分器奖励。"
         explain += "两组比较整套 Skill 的开关效果。"
     else:
@@ -432,13 +442,13 @@ a {{padding:8px 0}}
         html += f"<tr><td>{label}</td>{stat(key, fmt)}</tr>"
     html += f"""</table></section><p>两组交错运行，最多 {config["workers"]} 路并发。首次启动到最后交卷 {m["wall"] / 60:.1f} 分钟，到判分结束 {m["with_grading"] / 60:.1f} 分钟。Token 取自正式会话，未计准备与探针。缓存量不能直接换算为账单。{"推理强度按请求设置。DEFAULT 表示使用客户端默认值。缓存明细缺失时按零计。" if config["provider"] != "codex" else ""}</p>
 <p>每题等权。开启后总 Token 变化 {100 * (m["on"]["total"] / m["off"]["total"] - 1):+.1f}%{note}</p><h2 id="tasks">逐题测试通过数</h2><section><table><thead><tr><th>按分差绝对值排序</th><th>关闭</th><th>开启</th><th>连续分差</th><th>读取或注入记录</th></tr></thead>"""
-    if field or skill or profile in papers.LOCAL:
+    if field or skill or (profile in papers.LOCAL or profile in papers.DOMAINS):
         html = html.replace("逐题测试通过数", "逐题交付分与 Skill 记录")
     for r in sorted(
         rows, key=lambda r: -abs(r["on"]["continuous"] - r["off"]["continuous"])
     ):
         link = (links or {}).get(r["task"], "")
-        if field or skill or profile in papers.LOCAL:
+        if field or skill or (profile in papers.LOCAL or profile in papers.DOMAINS):
             spec = papers.SPECIAL.get(profile, {})
             label = papers.FIELD_TASKS.get(r["task"], r["task"])
             if spec.get("labels"):
@@ -468,7 +478,7 @@ a {{padding:8px 0}}
 <p>综合卷来自冻结的 30 道 SkillsBench 题。开启组清单 {rows[0]["on"]["skill_count"]} 条，关闭组 0 条。Skill 名称来自文件读取或激活记录。关闭组禁用原生技能入口，无法证明所有文件都不可读。</p>
 <p>整题奖励遵循各题脚本。连续分先计算每题通过测试的比例，再等权平均乘 100。两组共同跳过的检查不计入分母，单边跳过不算通过。Windows 本地移植，调整容器路径，两题用 IronCalc 代替 ssconvert。结果仅适用于这套本地试卷，不能当作官方榜单成绩。</p>
 <p id="exports"><a href="share.png">查看一图流</a>　<a href="pairs.csv">下载逐题 CSV</a>　<a href="selection.csv">选题指标 CSV</a>　<a href="results.json">查看测试明细 JSON</a></p></html>"""
-    if profile in papers.LOCAL:
+    if (profile in papers.LOCAL or profile in papers.DOMAINS):
         start = html.index("<p>综合卷来自冻结")
         end = html.index('<p id="exports">', start)
         html = html[:start] + (
@@ -492,6 +502,17 @@ a {{padding:8px 0}}
         )
     if links:
         html = html.replace('<h2 id="tasks">', '<p>点击逐题成绩中的「查看明细」对照题目、提示词、回复和交付物。明细仅保存在本机，不随回传包分享。</p><h2 id="tasks">', 1)
+    if profile in papers.DOMAINS:
+        spec = papers.SPECIAL[profile]
+        sections = []
+        for tag in dict.fromkeys(spec["topics"]):
+            group = [r for r, topic in zip(rows, spec["topics"], strict=True) if topic == tag]
+            values = "".join(f"<td>{mean(r[arm]['continuous'] for r in group):.2f}</td>" for arm in ARMS)
+            sections.append(f"<tr><td>{escape(tag)}</td><td>{len(group)}</td>{values}</tr>")
+        table = ("<h2>专项成绩</h2><section><table><tr><th>专项</th><th>题数</th>"
+                 "<th>关闭</th><th>开启</th></tr>" + "".join(sections) + "</table>"
+                 "<p>按不同任务等权平均。单题成绩仅代表本次交付，未测专项不计零分。</p></section>")
+        html = html.replace('<h2 id="tasks">', table + '<h2 id="tasks">')
     (out / "index.html").write_text(html, encoding="utf8")
 
 

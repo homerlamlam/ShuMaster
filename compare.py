@@ -67,7 +67,9 @@ def load_report(data, cfg):
     for x in rows:
         if not x["on"]["prompt_hash"] or x["on"]["prompt_hash"] != x["off"]["prompt_hash"]:
             raise ValueError("Different paired prompts")
-        verifier = digest("source/" + x["task"] + "/verifier/test_outputs.py")
+        verifier = (papers.domain_bridge.fingerprint(x["task"])
+                    if x["task"] in papers.domain_bridge.TASKS
+                    else digest("source/" + x["task"] + "/verifier/test_outputs.py"))
         for a in ("on", "off"):
             if x[a]["verifier"] != verifier or x[a]["skill_count"] != (
                 count if a == "on" else 0
