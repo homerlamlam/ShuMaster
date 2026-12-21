@@ -10,6 +10,11 @@ from pathlib import Path
 import advanced as a
 import official as o
 
+GRADED_BOOKS = {
+    "weighted-gdp-calc": "gdp.xlsx",
+    "shock-analysis-demand": "test_demand.xlsx",
+}
+
 
 def grade(root, arm, k):
     lock = root / "verify" / arm / "locks" / k
@@ -57,8 +62,8 @@ def _grade(root, arm, k):
         local_trials.verify(k, work, dest, o.digest(src / "test_outputs.py"))
         return
     shutil.copytree(root / arm / k, work, dirs_exist_ok=True, ignore=shutil.ignore_patterns('.gemini','.git','.agents'))
-    if k in ("weighted-gdp-calc", "shock-analysis-demand"):
-        x = "gdp.xlsx" if k == "weighted-gdp-calc" else "test_demand.xlsx"
+    if k in GRADED_BOOKS:
+        x = GRADED_BOOKS[k]
         if (work / x).is_file():
             sp.run(
                 [

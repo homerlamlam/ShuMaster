@@ -50,6 +50,37 @@ def prompt(root, arm, task, row):
     return "提示词缺失或与运行记录不符。"
 
 
+def workbook_note(root, arm, task, files):
+    """Compare the actual grading copy, never the potentially edited work directory."""
+    from grade30 import GRADED_BOOKS
+
+    name = GRADED_BOOKS.get(task)
+    if not name:
+        return ""
+    original = root / "source" / task / "environment" / name
+    graded = root / "verify" / arm / "work" / task / name
+    state = "缺少可读的原件或判分副本，无法核对。"
+    try:
+        if all(p.resolve(strict=True) == p and p.is_file() and p.stat().st_nlink == 1
+               for p in (original, graded)):
+            same = original.stat().st_size == graded.stat().st_size
+            if same:
+                with original.open("rb") as src, graded.open("rb") as copy:
+                    for block in iter(lambda: src.read(65536), b""):
+                        if block != copy.read(len(block)):
+                            same = False
+                            break
+            if same:
+                state = "判分副本与原始输入相同。"
+                if any(f.suffix.lower() == ".xlsx" for _, _, _, f in files):
+                    state += "还有另存的工作簿，请核对交付文件名。"
+            else:
+                state = "判分副本与原始输入不同。"
+    except (OSError, RuntimeError):
+        pass
+    return f'<p class="workbook"><b>判分文件 · {escape(name)}</b><br>{state}</p>'
+
+
 def outputs(root, arm, task, dest, prefix):
     work = root / arm / task
     src = root / "source" / task / "environment"
@@ -73,7 +104,7 @@ def outputs(root, arm, task, dest, prefix):
             if original.exists():
                 continue
             files.append((ext not in MEDIA, ext not in (".mp4", ".webm"), rel.as_posix(), f))
-    blocks = []
+    blocks = [workbook_note(root, arm, task, files)]
     for i, (_, _, name, f) in enumerate(sorted(files)):
         ext = f.suffix.lower()
         target = prefix + str(i) + (ext if ext in MEDIA else ".bin")
@@ -108,6 +139,7 @@ main {display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0 12px}
 article {padding:22px;background:var(--wash);border-radius:var(--radius)}
 article+article {background:var(--cream)}
 article p {margin:10px 0 14px}
+.workbook {padding:10px 14px;background:white;border-radius:10px;overflow-wrap:anywhere}
 pre {font:inherit;white-space:pre-wrap;max-height:22em;overflow:auto;margin:6px 0 10px;line-height:1.75}
 details,article div {border-top:1px solid #173e8324}
 details pre {background:white;padding:16px;font-size:14px;border-radius:10px}
