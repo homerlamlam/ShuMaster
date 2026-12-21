@@ -1,0 +1,163 @@
+﻿id,专项,原题号,输入,交付,私有参考,判分,限制,参考/空交/反例
+sci-sb-gravitational-wave-detection,SCI-01,SB:gravitational-wave-detection,data/PyCBC_T2_2.gwf,detection_results.csv,gold,signals · 指标阈值,对照上游数据，未运行原模型,100/0/0
+sci-sb-earthquake-phase-association,SCI-03,SB:earthquake-phase-association,"data/stations.csv, data/wave.mseed",results.csv,gold,quake · 一对一 F1,对照上游数据，未运行原模型,100/0/0
+sci-kra-environment-easy-2,SCI-04,KRA:environment-easy-2,"water-body-testing-2002.csv, water-body-testing-2003.csv, water-body-testing-2004.csv, water-body-testing-2005.csv, water-body-testing-2006.csv, water-body-testing-2007.csv, water-body-testing-2008.csv, water-body-testing-2009.csv, water-body-testing-2010.csv, water-body-testing-2011.csv, water-body-testing-2012.csv, water-body-testing-2013.csv, water-body-testing-2014.csv, water-body-testing-2015.csv, water-body-testing-2016.csv, water-body-testing-2017.csv, water-body-testing-2018.csv, water-body-testing-2019.csv, water-body-testing-2020.csv, water-body-testing-2021.csv, water-body-testing-2022.csv, water-body-testing-2023.csv",answer.json,gold,compare · 末项比对,不评中间步骤，近似题采用本地格式,100/0/0
+sci-kra-environment-easy-3,SCI-04,KRA:environment-easy-3,"water-body-testing-2012.csv, water-body-testing-2013.csv",answer.json,gold,compare · 末项比对,不评中间步骤，近似题采用本地格式,100/0/0
+sci-kra-environment-easy-5,SCI-04,KRA:environment-easy-5,"monthly_precipitations_boston.csv, monthly_precipitations_chatham.csv, monthly_precipitations_amherst.csv, monthly_precipitations_ashburnham.csv",answer.json,gold,compare · 末项比对,不评中间步骤，近似题采用本地格式,100/0/0
+sci-sci-35,SCI-05,SCI:35,题面,solution.py,solution → tests / HDF5,vm · 10 项等权,断网 QEMU、NumPy；仅固定测试集,100/0/0
+sci-sci-38,SCI-05,SCI:38,题面,solution.py,solution → tests / HDF5,vm · 10 项等权,断网 QEMU、NumPy；仅固定测试集,100/0/0
+sci-sci-42,SCI-05,SCI:42,题面,solution.py,solution → tests / HDF5,vm · 10 项等权,断网 QEMU、NumPy；仅固定测试集,100/0/0
+sci-sb-radar-vital-signs,SCI-06,SB:radar-vital-signs,"recordings/rec_001.json, recordings/rec_001.bin, recordings/rec_002.json, recordings/rec_002.bin, recordings/rec_003.json, recordings/rec_003.bin, recordings/rec_004.json, recordings/rec_004.bin, recordings/rec_005.json, recordings/rec_005.bin, recordings/rec_006.json, recordings/rec_006.bin, recordings/rec_007.json, recordings/rec_007.bin, recordings/rec_008.json, recordings/rec_008.bin, recordings/rec_009.json, recordings/rec_009.bin, recordings/rec_010.json, recordings/rec_010.bin, recordings/rec_011.json, recordings/rec_011.bin, recordings/rec_012.json, recordings/rec_012.bin, recordings/rec_013.json, recordings/rec_013.bin, recordings/rec_014.json, recordings/rec_014.bin, recordings/rec_015.json, recordings/rec_015.bin",results.csv,gold,signals · 指标阈值,对照上游数据，未运行原模型,100/0/0
+sci-kra-archeology-easy-4,SCI-07,KRA:archeology-easy-4,climateMeasurements.xlsx,answer.json,gold,compare · 末项比对,不评中间步骤，近似题采用本地格式,100/0/0
+sci-kra-archeology-easy-10,SCI-07,KRA:archeology-easy-10,worldcities.csv,answer.json,gold,compare · 末项比对,不评中间步骤，近似题采用本地格式,100/0/0
+sci-kra-archeology-hard-12,SCI-07,KRA:archeology-hard-12,"conflict_brecke.csv, worldcities.csv",answer.json,gold,compare · 末项比对,不评中间步骤，近似题采用本地格式,100/0/0
+sci-kra-astronomy-easy-6,SCI-07,KRA:astronomy-easy-6,"space-track/58214_storm.csv, space-track/58214_quiet.csv",answer.json,gold,compare · 末项比对,不评中间步骤，近似题采用本地格式,100/0/0
+sci-kra-astronomy-easy-4,SCI-01,KRA:astronomy-easy-4,SILSO/SN_y_tot_V2.0.csv,answer.json,gold,compare · 末项比对,不评中间步骤，近似题采用本地格式,100/0/0
+sci-tb-distribution-search,SCI-08,TB:distribution-search,题面,dist.npy,deliver / scipy.optimize.root,grade · 双 KL ±0.001,参考需 SciPy，仅验数值产物,100/0/0
+sci-tb-raman-fitting,SCI-08,TB:raman-fitting,graphene.dat,results.json,gold,compare · 原峰值容差，每峰50,仅验两个峰,100/0/0
+sci-sci-1,SCI-08,SCI:1,题面,solution.py,solution → tests / HDF5,vm · 3 项等权,断网 QEMU、NumPy；仅固定测试集,100/0/0
+sci-sci09-item-0,SCI-09,SCI09:item_0,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-1,SCI-09,SCI09:item_1,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-2,SCI-09,SCI09:item_2,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-3,SCI-09,SCI09:item_3,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-4,SCI-09,SCI09:item_4,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-5,SCI-09,SCI09:item_5,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-6,SCI-09,SCI09:item_6,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-7,SCI-09,SCI09:item_7,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-8,SCI-09,SCI09:item_8,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-9,SCI-09,SCI09:item_9,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-10,SCI-09,SCI09:item_10,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-11,SCI-09,SCI09:item_11,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-12,SCI-09,SCI09:item_12,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-13,SCI-09,SCI09:item_13,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-14,SCI-09,SCI09:item_14,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-15,SCI-09,SCI09:item_15,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-16,SCI-09,SCI09:item_16,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-17,SCI-09,SCI09:item_17,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-18,SCI-09,SCI09:item_18,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-19,SCI-09,SCI09:item_19,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-20,SCI-09,SCI09:item_20,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-21,SCI-09,SCI09:item_21,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-22,SCI-09,SCI09:item_22,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-23,SCI-09,SCI09:item_23,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-24,SCI-09,SCI09:item_24,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-25,SCI-09,SCI09:item_25,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-26,SCI-09,SCI09:item_26,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-27,SCI-09,SCI09:item_27,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-28,SCI-09,SCI09:item_28,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-29,SCI-09,SCI09:item_29,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-30,SCI-09,SCI09:item_30,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-31,SCI-09,SCI09:item_31,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-32,SCI-09,SCI09:item_32,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-33,SCI-09,SCI09:item_33,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-34,SCI-09,SCI09:item_34,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-35,SCI-09,SCI09:item_35,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-36,SCI-09,SCI09:item_36,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-37,SCI-09,SCI09:item_37,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-38,SCI-09,SCI09:item_38,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-39,SCI-09,SCI09:item_39,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-40,SCI-09,SCI09:item_40,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-41,SCI-09,SCI09:item_41,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-42,SCI-09,SCI09:item_42,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-43,SCI-09,SCI09:item_43,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-44,SCI-09,SCI09:item_44,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-45,SCI-09,SCI09:item_45,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-46,SCI-09,SCI09:item_46,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-47,SCI-09,SCI09:item_47,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-48,SCI-09,SCI09:item_48,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-49,SCI-09,SCI09:item_49,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-50,SCI-09,SCI09:item_50,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-51,SCI-09,SCI09:item_51,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-52,SCI-09,SCI09:item_52,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-53,SCI-09,SCI09:item_53,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-54,SCI-09,SCI09:item_54,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-55,SCI-09,SCI09:item_55,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-56,SCI-09,SCI09:item_56,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-57,SCI-09,SCI09:item_57,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-58,SCI-09,SCI09:item_58,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-59,SCI-09,SCI09:item_59,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-60,SCI-09,SCI09:item_60,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-61,SCI-09,SCI09:item_61,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-62,SCI-09,SCI09:item_62,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-63,SCI-09,SCI09:item_63,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-64,SCI-09,SCI09:item_64,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-65,SCI-09,SCI09:item_65,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-66,SCI-09,SCI09:item_66,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-67,SCI-09,SCI09:item_67,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-68,SCI-09,SCI09:item_68,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-69,SCI-09,SCI09:item_69,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-70,SCI-09,SCI09:item_70,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-71,SCI-09,SCI09:item_71,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-72,SCI-09,SCI09:item_72,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-73,SCI-09,SCI09:item_73,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-74,SCI-09,SCI09:item_74,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-75,SCI-09,SCI09:item_75,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-76,SCI-09,SCI09:item_76,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-77,SCI-09,SCI09:item_77,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-78,SCI-09,SCI09:item_78,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-79,SCI-09,SCI09:item_79,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-80,SCI-09,SCI09:item_80,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-81,SCI-09,SCI09:item_81,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-82,SCI-09,SCI09:item_82,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-83,SCI-09,SCI09:item_83,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-84,SCI-09,SCI09:item_84,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-85,SCI-09,SCI09:item_85,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-86,SCI-09,SCI09:item_86,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-87,SCI-09,SCI09:item_87,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-88,SCI-09,SCI09:item_88,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-89,SCI-09,SCI09:item_89,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-90,SCI-09,SCI09:item_90,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-91,SCI-09,SCI09:item_91,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-92,SCI-09,SCI09:item_92,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-93,SCI-09,SCI09:item_93,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-94,SCI-09,SCI09:item_94,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-95,SCI-09,SCI09:item_95,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-96,SCI-09,SCI09:item_96,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-97,SCI-09,SCI09:item_97,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-98,SCI-09,SCI09:item_98,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-99,SCI-09,SCI09:item_99,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-100,SCI-09,SCI09:item_100,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-101,SCI-09,SCI09:item_101,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-102,SCI-09,SCI09:item_102,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-103,SCI-09,SCI09:item_103,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-104,SCI-09,SCI09:item_104,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-105,SCI-09,SCI09:item_105,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-106,SCI-09,SCI09:item_106,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-107,SCI-09,SCI09:item_107,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-108,SCI-09,SCI09:item_108,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-109,SCI-09,SCI09:item_109,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-110,SCI-09,SCI09:item_110,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-111,SCI-09,SCI09:item_111,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-112,SCI-09,SCI09:item_112,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-113,SCI-09,SCI09:item_113,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-114,SCI-09,SCI09:item_114,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-115,SCI-09,SCI09:item_115,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-116,SCI-09,SCI09:item_116,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-117,SCI-09,SCI09:item_117,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-118,SCI-09,SCI09:item_118,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-119,SCI-09,SCI09:item_119,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-120,SCI-09,SCI09:item_120,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-121,SCI-09,SCI09:item_121,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-122,SCI-09,SCI09:item_122,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-123,SCI-09,SCI09:item_123,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-124,SCI-09,SCI09:item_124,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-125,SCI-09,SCI09:item_125,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-126,SCI-09,SCI09:item_126,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-127,SCI-09,SCI09:item_127,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-128,SCI-09,SCI09:item_128,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-129,SCI-09,SCI09:item_129,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-130,SCI-09,SCI09:item_130,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-131,SCI-09,SCI09:item_131,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-132,SCI-09,SCI09:item_132,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-133,SCI-09,SCI09:item_133,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-134,SCI-09,SCI09:item_134,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-135,SCI-09,SCI09:item_135,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-sci09-item-136,SCI-09,SCI09:item_136,history.csv,answer.json,gold,compare · 1−MAE/周重复MAE，下限0,仅首窗，30日，同源相关,100/0/0
+sci-earth-multiple-choice-115,SCI-03,Earth-Iron:multiple_choice:115,题面,answer.json,gold,compare · 选项精确匹配,知识题，有猜中概率,100/0/0
+sci-earth-true-false-309,SCI-03,Earth-Iron:true_false:309,题面,answer.json,gold,compare · 选项精确匹配,知识题，有猜中概率,100/0/0
+sci-earth-true-false-377,SCI-03,Earth-Iron:true_false:377,题面,answer.json,gold,compare · 选项精确匹配,知识题，有猜中概率,100/0/0
+sci-earth-multiple-choice-506,SCI-06,Earth-Iron:multiple_choice:506,题面,answer.json,gold,compare · 选项精确匹配,知识题，有猜中概率,100/0/0
+sci-earth-true-false-411,SCI-06,Earth-Iron:true_false:411,题面,answer.json,gold,compare · 选项精确匹配,知识题，有猜中概率,100/0/0
+sci-earth-true-false-269,SCI-06,Earth-Iron:true_false:269,题面,answer.json,gold,compare · 选项精确匹配,知识题，有猜中概率,100/0/0
+sci-mb-boulder-seg,SCI-02,Mars-Bench:mb-boulder_seg,"ESP_025650_2165_RED_6402.tif, ESP_017355_2260_RED_6161.tif, ESP_028537_2270_RED_3105.tif, ESP_037018_2170_RED_MRDR_0751.tif",4 × 同名 .npy,gold,mask_score · 前景 IoU 均值,Pillow；四张测试图，非完整排行榜；像素分割,100/0/0
+sci-mb-crater-binary-seg,SCI-02,Mars-Bench:mb-crater_binary_seg,"thm_dir_N00_270_201.png, thm_dir_N-30_240_173.png, thm_dir_N00_240_021.png, thm_dir_N00_240_017.png",4 × 同名 .npy,gold,mask_score · 前景 IoU 均值,Pillow；四张测试图，非完整排行榜；像素分割,100/0/0

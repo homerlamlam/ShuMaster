@@ -1,0 +1,104 @@
+﻿专项,原题号,初版状态,仍需核查,来源
+SCI-04,KRA:environment-hard-9,需复核,已复现指标，仍需核齐数据和查询。本地输入 7/9,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/environment.json
+SCI-04,KRA:environment-hard-8,需复核,已复现指标，仍需核齐数据和查询。本地输入 7/9,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/environment.json
+SCI-04,KRA:environment-hard-19,需复核,仅诊断。未重建全部查询与官方近似容差，缺文件不能归因给模型,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/environment.json
+SCI-04,KRA:wildfire-easy-3,需复核,仅诊断。未重建全部查询与官方近似容差，缺文件不能归因给模型,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/wildfire.json
+SCI-04,KRA:wildfire-easy-9,需复核,已复现指标，仍需核齐数据和查询。本地输入 1/1,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/wildfire.json
+SCI-04,KRA:wildfire-easy-1,需复核,仅诊断。未重建全部查询与官方近似容差，缺文件不能归因给模型,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/wildfire.json
+SCI-04,KRA:wildfire-easy-15,需复核,仅诊断。未重建全部查询与官方近似容差，缺文件不能归因给模型,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/wildfire.json
+SCI-04,KRA:wildfire-hard-16,需复核,仅诊断。未重建全部查询与官方近似容差，缺文件不能归因给模型,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/wildfire.json
+SCI-04,KRA:wildfire-hard-14,需复核,已复现指标，仍需核齐数据和查询。本地输入 2/2,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/wildfire.json
+SCI-04,KRA:wildfire-hard-4,需复核,仅诊断。未重建全部查询与官方近似容差，缺文件不能归因给模型,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/wildfire.json
+SCI-04,KRA:wildfire-hard-10,需复核,仅诊断。未重建全部查询与官方近似容差，缺文件不能归因给模型,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/wildfire.json
+SCI-04,KRA:environment-hard-18,待适配,仅核验可离线执行的部分，未验证完整解答。,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/environment.json
+SCI-04,KRA:wildfire-easy-13,待适配,仅核验可离线执行的部分，未验证完整解答。,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/wildfire.json
+SCI-04,KRA:wildfire-hard-12,待适配,仅核验可离线执行的部分，未验证完整解答。,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/wildfire.json
+SCI-04,SB:glm-lake-mendota,待适配,"仍需完整夹具或依赖。有上游测试可追溯，未执行完整作答与判分。 项目依赖线索 ['datetime', 'netCDF4', 'numpy', 'os', 'pandas', 'pytest', 'subprocess']",https://github.com/benchflow-ai/skillsbench/blob/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/glm-lake-mendota/task.md
+SCI-05,SCI:15,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-05,SCI:30,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-05,SCI:33,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-05,SCI:46,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-05,SCI:57,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-05,SCI:59,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-05,SCI:61,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-05,SCI:72,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-05,SCI:73,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-05,SB:crystallographic-wyckoff-position-analysis,待适配,"仍需完整夹具或依赖。有上游测试可追溯，未执行完整作答与判分。 项目依赖线索 ['os', 'pathlib', 'solution', 'sys', 'traceback']",https://github.com/benchflow-ai/skillsbench/blob/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/crystallographic-wyckoff-position-analysis/task.md
+SCI-05,SB:quantum-numerical-simulation,待适配,"仍需完整夹具或依赖。有上游测试可追溯，未执行完整作答与判分。 项目依赖线索 ['numpy', 'os', 'pathlib', 'pytest', 'qutip']",https://github.com/benchflow-ai/skillsbench/blob/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/quantum-numerical-simulation/task.md
+SCI-07,KRA:astronomy-easy-3,需复核,仅诊断。未重建全部查询与官方近似容差，缺文件不能归因给模型,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/astronomy.json
+SCI-07,KRA:astronomy-hard-10,需复核,仅诊断。未重建全部查询与官方近似容差，缺文件不能归因给模型,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/astronomy.json
+SCI-07,KRA:astronomy-hard-9,需复核,已复现指标，仍需核齐数据和查询。本地输入 2/3,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/astronomy.json
+SCI-07,SAB:45,需复核,保留原分与补查结果，启用前复核额外行政策。,https://huggingface.co/datasets/osunlp/ScienceAgentBench/blob/9c6e96c9e74572e979b0930ee735041cef528cb7/ScienceAgentBench.csv
+SCI-07,SAB:72,需复核,保留相关性判分。未跑训练及完整原 Torch 环境。,https://huggingface.co/datasets/osunlp/ScienceAgentBench/blob/9c6e96c9e74572e979b0930ee735041cef528cb7/ScienceAgentBench.csv
+SCI-07,KRA:astronomy-hard-8,待适配,仅核验可离线执行的部分，未验证完整解答。,https://huggingface.co/datasets/eugenie-y/KramaBench/blob/b4a3f0223164ea37b7e710c03c7b16abfcd9a16b/workload/astronomy.json
+SCI-07,SAB:48,待适配,图像完整性通过，语义评价仍缺。,https://huggingface.co/datasets/osunlp/ScienceAgentBench/blob/9c6e96c9e74572e979b0930ee735041cef528cb7/ScienceAgentBench.csv
+SCI-07,SAB:76,待适配,图像完整性通过，语义评价仍缺。,https://huggingface.co/datasets/osunlp/ScienceAgentBench/blob/9c6e96c9e74572e979b0930ee735041cef528cb7/ScienceAgentBench.csv
+SCI-07,SAB:64,待适配,图像完整性通过，语义评价仍缺。,https://huggingface.co/datasets/osunlp/ScienceAgentBench/blob/9c6e96c9e74572e979b0930ee735041cef528cb7/ScienceAgentBench.csv
+SCI-07,SAB:33,待适配,图像完整性通过，语义评价仍缺。,https://huggingface.co/datasets/osunlp/ScienceAgentBench/blob/9c6e96c9e74572e979b0930ee735041cef528cb7/ScienceAgentBench.csv
+SCI-07,SAB:77,待适配,图像完整性通过，语义评价仍缺。,https://huggingface.co/datasets/osunlp/ScienceAgentBench/blob/9c6e96c9e74572e979b0930ee735041cef528cb7/ScienceAgentBench.csv
+SCI-07,SAB:73,待适配,图像完整性通过，语义评价仍缺。,https://huggingface.co/datasets/osunlp/ScienceAgentBench/blob/9c6e96c9e74572e979b0930ee735041cef528cb7/ScienceAgentBench.csv
+SCI-08,SCI:10,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_dev.jsonl
+SCI-08,SCI:11,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:12,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:13,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:14,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:16,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:17,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:18,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:19,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_dev.jsonl
+SCI-08,SCI:2,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:20,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:21,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:22,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:23,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:24,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:25,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:26,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:27,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:28,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:29,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_dev.jsonl
+SCI-08,SCI:3,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_dev.jsonl
+SCI-08,SCI:31,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:32,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:34,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:36,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:37,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:39,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:40,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:41,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:43,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:45,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:47,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_dev.jsonl
+SCI-08,SCI:48,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:49,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_dev.jsonl
+SCI-08,SCI:5,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:50,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:51,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_dev.jsonl
+SCI-08,SCI:52,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:53,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:54,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:55,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:56,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:58,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:6,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_dev.jsonl
+SCI-08,SCI:60,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:62,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:63,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:64,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:65,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:66,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:67,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:68,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:69,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:7,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_dev.jsonl
+SCI-08,SCI:70,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_dev.jsonl
+SCI-08,SCI:71,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:75,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:77,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:78,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_dev.jsonl
+SCI-08,SCI:79,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:8,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:80,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,SCI:9,待适配,需复核容差、上下文和其余分支，未运行完整候选解。,https://huggingface.co/datasets/SciCode1/SciCode/blob/4510f6a6aa27c43fad7b43da2c59602a86e88480/problems_test.jsonl
+SCI-08,TB:largest-eigenval,待适配,"仍需完整夹具或依赖。有上游测试可追溯，未执行完整作答与判分。 项目依赖线索 ['concurrent', 'eigen', 'numpy', 'os', 'pytest', 'time']",https://github.com/harbor-framework/terminal-bench-2/blob/2fd12b88aafdd04a52c298e3940bcb189f9766d6/largest-eigenval/instruction.md
+SCI-08,TB:mcmc-sampling-stan,待适配,"仍需完整夹具或依赖。有上游测试可追溯，未执行完整作答与判分。 项目依赖线索 ['os', 're', 'subprocess']",https://github.com/harbor-framework/terminal-bench-2/blob/2fd12b88aafdd04a52c298e3940bcb189f9766d6/mcmc-sampling-stan/instruction.md

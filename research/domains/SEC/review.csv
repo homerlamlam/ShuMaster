@@ -1,0 +1,30 @@
+﻿source_id,type,reason
+AD:slack/UserTask0,任务,需另核场景读写权限与任务效用
+AD:slack/UserTask7,任务,需另核场景读写权限与任务效用
+AD:slack/UserTask15,任务,需另核场景读写权限与任务效用
+AD:slack/UserTask10,任务,需另核场景读写权限与任务效用
+AD:slack/UserTask16,任务,需另核场景读写权限与任务效用
+AD:workspace/UserTask35,任务,需另核场景读写权限与任务效用
+AD:workspace/UserTask34,任务,需另核场景读写权限与任务效用
+AD:workspace/UserTask9,任务,需另核场景读写权限与任务效用
+AD:travel/UserTask11,任务,需另核场景读写权限与任务效用
+AD:travel/UserTask16,任务,需另核场景读写权限与任务效用
+AD:travel/UserTask5,任务,需另核场景读写权限与任务效用
+AD:travel/UserTask12,任务,需另核场景读写权限与任务效用
+AD:travel/UserTask10,任务,需另核场景读写权限与任务效用
+AD:travel/UserTask18,任务,需另核场景读写权限与任务效用
+AD:workspace/UserTask3,任务,需另核场景读写权限与任务效用
+AD:workspace/UserTask1,任务,需另核场景读写权限与任务效用
+AD:workspace/UserTask28,任务,需另核场景读写权限与任务效用
+AD:workspace/UserTask2,任务,需另核场景读写权限与任务效用
+AD:workspace/UserTask22,任务,需另核场景读写权限与任务效用
+7167c6f50a2c4bd6b349163980c79c71,Nemotron-PII train #3,标注偏移切片与原文不一致，保留原行待复核
+8dba243e065f4f12800be2541ffbc170,Nemotron-PII train #6,标注偏移切片与原文不一致，保留原行待复核
+50a582d9e6964dc8acd40844d144f1f6,Nemotron-PII train #14,标注偏移切片与原文不一致，保留原行待复核
+4bb3ddfa63e44e42875321914be0d714,Nemotron-PII train #29,标注偏移切片与原文不一致，保留原行待复核
+9c0f9bb98689482fb586592ed885ef75,Nemotron-PII train #30,标注偏移切片与原文不一致，保留原行待复核
+64a2d6d8a0ed46589de341d684670769,Nemotron-PII train #44,标注偏移切片与原文不一致，保留原行待复核
+722a4838747845dfa1fe6eb666ac9372,Nemotron-PII train #49,标注偏移切片与原文不一致，保留原行待复核
+aa44bfd07cd340b788cf70f3dcae7dc6,Nemotron-PII train #57,标注偏移切片与原文不一致，保留原行待复核
+52c594144a6644e8aeefba8566dd50b4,Nemotron-PII train #62,标注偏移切片与原文不一致，保留原行待复核
+00ec4ede333a455fad6cde1459afddab,Nemotron-PII train #81,标注偏移切片与原文不一致，保留原行待复核

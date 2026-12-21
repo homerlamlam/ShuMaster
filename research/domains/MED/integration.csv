@@ -1,0 +1,29 @@
+﻿id,topic,source_id,deliverables,dependencies
+med-av-agentic-vbench-assembly-task9,MED-02,AV:agentic-vbench-assembly-task9,output/solution.json | output/solution.mp4,FFmpeg / OpenCV / NumPy
+med-av-agentic-vbench-assembly-task8,MED-02,AV:agentic-vbench-assembly-task8,output/solution.json | output/solution.mp4,FFmpeg / OpenCV / NumPy
+med-av-agentic-vbench-assembly-task6,MED-02,AV:agentic-vbench-assembly-task6,output/solution.json | output/solution.mp4,FFmpeg / OpenCV / NumPy
+med-av-agentic-vbench-assembly-task16,MED-02,AV:agentic-vbench-assembly-task16,output/solution.json | output/solution.mp4,FFmpeg / OpenCV / NumPy
+med-av-agentic-vbench-assembly-task14,MED-02,AV:agentic-vbench-assembly-task14,output/solution.json | output/solution.mp4,FFmpeg / OpenCV / NumPy
+med-av-agentic-vbench-sequencing-task17,MED-03,AV:agentic-vbench-sequencing-task17,output/solution.json | output/solution.mp4,FFmpeg / OpenCV / NumPy
+med-av-agentic-vbench-sequencing-task25,MED-03,AV:agentic-vbench-sequencing-task25,output/solution.json | output/solution.mp4,FFmpeg / OpenCV / NumPy
+med-av-agentic-vbench-sequencing-task27,MED-03,AV:agentic-vbench-sequencing-task27,output/solution.json | output/solution.mp4,FFmpeg / OpenCV / NumPy
+med-av-agentic-vbench-sequencing-task20,MED-03,AV:agentic-vbench-sequencing-task20,output/solution.json | output/solution.mp4,FFmpeg / OpenCV / NumPy
+med-av-agentic-vbench-sequencing-task28,MED-03,AV:agentic-vbench-sequencing-task28,output/solution.json | output/solution.mp4,FFmpeg / OpenCV / NumPy
+med-av-byu-wsu-2023-volleyball-block-timeline,MED-06,AV:byu-wsu-2023-volleyball-block-timeline,output/solution.json,Python
+med-sb-threejs-to-obj,MED-07,SB:threejs-to-obj,output/object.obj,SciPy / NumPy / Three 0.175
+med-cm-customized-1800-bar-248,MED-09,CM:customized_1800/bar_248,answer.py,QEMU / Agg / NumPy
+med-cm-customized-1800-pie-66,MED-09,CM:customized_1800/pie_66,answer.py,QEMU / Agg / NumPy
+med-cm-customized-1800-scatter-82,MED-09,CM:customized_1800/scatter_82,answer.py,QEMU / Agg / NumPy
+med-mvbench-9491,MED-06,action_count/video_9491.mp4,answer.txt,Python
+med-mvbench-3324,MED-06,action_count/video_3324.mp4,answer.txt,Python
+med-mvbench-9041,MED-06,action_count/video_9041.mp4,answer.txt,Python
+med-mvbench-3787,MED-06,action_count/video_3787.mp4,answer.txt,Python
+med-mvbench-4387,MED-06,action_count/video_4387.mp4,answer.txt,Python
+med-librispeech-1272-128104-0000,MED-05,1272-128104-0000,answer.txt,DuckDB
+med-librispeech-1272-128104-0001,MED-05,1272-128104-0001,answer.txt,DuckDB
+med-librispeech-1272-128104-0002,MED-05,1272-128104-0002,answer.txt,DuckDB
+med-librispeech-1272-128104-0003,MED-05,1272-128104-0003,answer.txt,DuckDB
+med-librispeech-1272-128104-0004,MED-05,1272-128104-0004,answer.txt,DuckDB
+med-s3dis-conferenceroom-1,MED-07,Area_1/conferenceRoom_1,segment.npy,NumPy
+med-s3dis-conferenceroom-2,MED-07,Area_1/conferenceRoom_2,segment.npy,NumPy
+med-s3dis-copyroom-1,MED-07,Area_1/copyRoom_1,segment.npy,NumPy

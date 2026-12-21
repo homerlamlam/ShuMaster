@@ -1,0 +1,10 @@
+﻿专项,名称,原有,新增ready,整合后,距3题,距5题,保留原运行编号
+IND-01,三维测量与零件质量,1,4,5,0,0,3d-scan-calc
+IND-02,平面图修复与参数化制图,1,3,4,0,1,ada-bathroom-plan-repair
+IND-03,交通与运动控制仿真,0,3,3,0,2,
+IND-04,机组组合与电网调度,2,1,3,0,2,grid-dispatch-operator | energy-unit-commitment
+IND-05,潮流计算与拥塞定价,2,1,3,0,2,energy-ac-optimal-power-flow | energy-market-pricing
+IND-06,暖通与建筑能耗,1,4,5,0,0,hvac-control
+IND-07,制造缺陷编码与设备维护,2,1,3,0,2,manufacturing-codebook-normalization | manufacturing-equipment-maintenance
+IND-08,柔性车间排产,0,3,3,0,2,
+IND-09,批次过程控制,0,3,3,0,2,
