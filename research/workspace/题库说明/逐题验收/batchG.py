@@ -1,0 +1,52 @@
+from grab import *
+from virtual5 import Archive,boot
+from plus5 import extras,verify,root,file
+from sk4 import root as src
+import tarfile,zipfile
+def addlibs(a):
+ for n in sorted(extras):
+  verify(n)
+  with tarfile.open(root/file(n),ignore_zeros=True)as t:
+   for e in t:
+    s=e.name
+    if not s.startswith(('usr/','lib/','bin/','etc/'))or '/tests/'in s or '/__pycache__/'in s or s.startswith('usr/share/doc'):continue
+    if e.isfile():a.add(s,t.extractfile(e).read(),0o100000|e.mode&0o777)
+    if e.issym():a.add(s,e.linkname.encode(),0o120777)
+ for pat in ['pypdf2','PyPDF2','graphviz']:
+  for p in (root/'sw').glob(pat+'-*.whl'):
+   with zipfile.ZipFile(p)as z:
+    for f in z.namelist():
+     if not f.endswith('/'):a.add('usr/lib/python3.12/site-packages/'+f,z.read(f))
+def batch():
+ tr=['TB:cancel-async-tasks']
+ retry=[]
+ a=Archive();keys={};E=json.loads(P('extras.json').read_bytes())
+ a.add('work/start.py',P('realguest5.py').read_bytes())
+ for d in ['app','tests','oracle']:a.add(d,('/work/'+d).encode(),0o120777)
+ for n,k in enumerate(tr+retry):
+  name='task'+str(n);keys[name]=[k,k in tr]
+  fs=E.get(k,[])[:]
+  if k.startswith('SK:'):
+   u=next(r[15]for r in tab('1180题运行记录.csv')if r[4]==k)
+   a.add('work/'+name+'/tests/test_outputs.py',path(u).read_bytes())
+   dep=u.rsplit('/',1)[0]+'/_dependency_utils.py'
+   if path(dep).exists():a.add('work/'+name+'/tests/_dependency_utils.py',path(dep).read_bytes())
+  if k=='SB:dialogue-parser':
+   u=src('SB')+'tasks/dialogue-parser/environment/skills/dialogue-graph/scripts/dialogue_graph.py';run([u]);fs.append(u)
+  for u in fs:
+   if not path(u).exists():continue
+   s=u.split('/',7)[-1]
+   for sep,d in [('/tests/','tests'),('/verifier/','tests'),('/solution/','oracle'),('/oracle/','oracle'),('/environment/','app')]:
+    if sep not in s:continue
+    tail=s.split(sep,1)[1]
+    if k not in tr and (d!='tests'or not tail.endswith(('.py','.csv','.json'))):break
+    b=path(u).read_bytes()
+    if k=='TB:log-summary-date-ranges'and tail=='solve.sh':b=b.replace(b'apt-get update && apt-get install -y grep coreutils',b'true')
+    if tail=='test.py':a.add('work/'+name+'/app/test.py',b)
+    a.add('work/'+name+'/'+d+'/'+tail,b);break
+ a.add('work/keys',json.dumps(keys).encode())
+ init=P('linux5.py').read_text().split('export PATH=')[1].split(chr(34)*3)[0]
+ init='#!/bin/busybox.static sh\nexport PATH='+init.replace('echo BOOTED','/bin/busybox.static ln -s /proc/self/fd /dev/fd\ntrue\necho BOOTED')
+ a.add('init',init.encode(),0o100755)
+ boot(a,'realG',750,700)
+if __name__=='__main__':batch()

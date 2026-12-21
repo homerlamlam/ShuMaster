@@ -1,0 +1,247 @@
+{
+ "exoplanet-detection-period": [
+  "SCI-01",
+  "已接入",
+  "SB:exoplanet-detection-period"
+ ],
+ "mars-clouds-clustering": [
+  "SCI-02",
+  "已接入",
+  "SB:mars-clouds-clustering"
+ ],
+ "lake-warming-attribution": [
+  "SCI-04",
+  "已接入",
+  "SB:lake-warming-attribution"
+ ],
+ "lab-unit-harmonization": [
+  "SCI-06",
+  "已接入",
+  "SB:lab-unit-harmonization"
+ ],
+ "exp-voicebank-denoise-task01": [
+  "MED-01",
+  "已接入",
+  "AV:exp-voicebank-denoise-task01"
+ ],
+ "exp-color-shot-gobelins-task01": [
+  "MED-01",
+  "已接入",
+  "AV:exp-color-shot-gobelins-task01"
+ ],
+ "exp-dereverb-task01": [
+  "MED-01",
+  "已接入",
+  "AV:exp-dereverb-task01"
+ ],
+ "exp-declip-task01": [
+  "MED-01",
+  "已接入",
+  "AV:exp-declip-task01"
+ ],
+ "exp-disfluency-interview-3-task01": [
+  "MED-01",
+  "已接入",
+  "AV:exp-disfluency-interview-3-task01"
+ ],
+ "exp-content-cut-mkbhd-task01": [
+  "MED-01",
+  "已接入",
+  "AV:exp-content-cut-mkbhd-task01"
+ ],
+ "video-silence-remover": [
+  "MED-01",
+  "已接入",
+  "SB:video-silence-remover"
+ ],
+ "threejs-structure-parser": [
+  "MED-07",
+  "已接入",
+  "SB:threejs-structure-parser"
+ ],
+ "3d-scan-calc": [
+  "IND-01",
+  "已接入",
+  "SB:3d-scan-calc"
+ ],
+ "ada-bathroom-plan-repair": [
+  "IND-02",
+  "已接入",
+  "SB:ada-bathroom-plan-repair"
+ ],
+ "grid-dispatch-operator": [
+  "IND-04",
+  "已接入",
+  "SB:grid-dispatch-operator"
+ ],
+ "energy-unit-commitment": [
+  "IND-04",
+  "已接入",
+  "SB:energy-unit-commitment"
+ ],
+ "energy-ac-optimal-power-flow": [
+  "IND-05",
+  "已接入",
+  "SB:energy-ac-optimal-power-flow"
+ ],
+ "energy-market-pricing": [
+  "IND-05",
+  "已接入",
+  "SB:energy-market-pricing"
+ ],
+ "hvac-control": [
+  "IND-06",
+  "已接入",
+  "SB:hvac-control"
+ ],
+ "manufacturing-codebook-normalization": [
+  "IND-07",
+  "已接入",
+  "SB:manufacturing-codebook-normalization"
+ ],
+ "manufacturing-equipment-maintenance": [
+  "IND-07",
+  "已接入",
+  "SB:manufacturing-equipment-maintenance"
+ ],
+ "manufacturing-fjsp-optimization": [
+  "IND-08",
+  "仅作回归",
+  "SB:manufacturing-fjsp-optimization"
+ ],
+ "weighted-gdp-calc": [
+  "FIN-02",
+  "仅作回归",
+  "SB:weighted-gdp-calc"
+ ],
+ "xlsx-recover-data": [
+  "FIN-03",
+  "暂停计分",
+  "SB:xlsx-recover-data"
+ ],
+ "invoice-fraud-detection": [
+  "FIN-04",
+  "已接入",
+  "SB:invoice-fraud-detection"
+ ],
+ "shock-analysis-demand": [
+  "FIN-05",
+  "已接入",
+  "SB:shock-analysis-demand"
+ ],
+ "shock-analysis-supply": [
+  "FIN-05",
+  "已接入",
+  "SB:shock-analysis-supply"
+ ],
+ "econ-detrending-correlation": [
+  "FIN-06",
+  "已接入",
+  "SB:econ-detrending-correlation"
+ ],
+ "financial-modeling-qa": [
+  "FIN-08",
+  "排除",
+  "SB:financial-modeling-qa"
+ ],
+ "sales-pivot-analysis": [
+  "OFF-01",
+  "仅作回归",
+  "SB:sales-pivot-analysis"
+ ],
+ "enron-1328": [
+  "OFF-01",
+  "暂停计分",
+  "WT:Backward_EnronFuse.1328"
+ ],
+ "offer-letter-generator": [
+  "OFF-02",
+  "已接入",
+  "SB:offer-letter-generator"
+ ],
+ "pptx-reference-formatting": [
+  "OFF-03",
+  "已接入",
+  "SB:pptx-reference-formatting"
+ ],
+ "exceltable-in-ppt": [
+  "OFF-03",
+  "已接入",
+  "SB:exceltable-in-ppt"
+ ],
+ "court-form-filling": [
+  "OFF-05",
+  "已接入",
+  "SB:court-form-filling"
+ ],
+ "enterprise-information-search": [
+  "OFF-07",
+  "已接入",
+  "SB:enterprise-information-search"
+ ],
+ "workspace-25": [
+  "OFF-10",
+  "已接入",
+  "AD:workspace/UserTask25"
+ ],
+ "workspace-12": [
+  "OFF-10",
+  "已接入",
+  "AD:workspace/UserTask12"
+ ],
+ "workspace-18": [
+  "OFF-10",
+  "暂停计分",
+  "AD:workspace/UserTask18"
+ ],
+ "dialogue-parser": [
+  "DEV-01",
+  "已接入",
+  "SB:dialogue-parser"
+ ],
+ "django__django-16877": [
+  "DEV-03",
+  "已接入",
+  "SW:django__django-16877"
+ ],
+ "sphinx-doc__sphinx-9711": [
+  "DEV-03",
+  "已接入",
+  "SW:sphinx-doc__sphinx-9711"
+ ],
+ "sqlite-db-truncate": [
+  "DEV-05",
+  "已接入",
+  "TB:sqlite-db-truncate"
+ ],
+ "llm-prefix-cache-replay": [
+  "DEV-06",
+  "已接入",
+  "SB:llm-prefix-cache-replay"
+ ],
+ "parallel-tfidf-search": [
+  "DEV-06",
+  "已接入",
+  "SB:parallel-tfidf-search"
+ ],
+ "polyglot-c-py": [
+  "DEV-07",
+  "已接入",
+  "TB:polyglot-c-py"
+ ],
+ "log-summary-date-ranges": [
+  "DEV-09",
+  "已接入",
+  "TB:log-summary-date-ranges"
+ ],
+ "bike-rebalance": [
+  "MAT-02",
+  "已接入",
+  "SB:bike-rebalance"
+ ],
+ "exam-block-sequencing": [
+  "MAT-03",
+  "已接入",
+  "SB:exam-block-sequencing"
+ ]
+}

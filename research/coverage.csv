@@ -1,0 +1,69 @@
+﻿领域,编号,专项,现状,已有记录,普通候选,已接入,未接入可复判,需盲评,待适配,需复核,仅限研究,仅作回归,暂停计分,待归类,排除,判分目标,说明,优先查看,可测题号,距3题,距5题
+自然科学,SCI-01,天文周期与信号检测,单题可测,2,2,1,0,0,1,0,0,0,0,0,0,核对周期、事件位置与误差范围,只有一道可计分题，成绩仅反映这一任务,SB:exoplanet-detection-period | SB:gravitational-wave-detection,exoplanet-detection-period,2,4
+自然科学,SCI-02,行星影像标注聚类,单题可测,1,1,1,0,0,0,0,0,0,0,0,0,按参考聚类结果检查漏检和误合并,只有一道可计分题，成绩仅反映这一任务,SB:mars-clouds-clustering,mars-clouds-clustering,2,4
+自然科学,SCI-03,地震定位与震相识别,需适配或复核,1,1,0,0,0,1,0,0,0,0,0,0,核事件关联、震相时刻及地理计算,需按逐题说明补齐环境、素材或判分复核,SB:earthquake-phase-association,,3,5
+自然科学,SCI-04,气候、水文与环境归因,单题可测,19,19,1,0,0,4,14,0,0,0,0,0,核趋势、预测与参考指标，不据相关性断言因果,只有一道可计分题，成绩仅反映这一任务,SB:lake-warming-attribution | KRA:environment-easy-2 | KRA:environment-easy-3,lake-warming-attribution,2,4
+自然科学,SCI-05,晶体结构与物理仿真,需适配或复核,14,14,0,0,0,14,0,0,0,0,0,0,比较结构分类或数值解，锁定精度,需按逐题说明补齐环境、素材或判分复核,SCI:15 | SB:crystallographic-wyckoff-position-analysis | SCI:30,,3,5
+自然科学,SCI-06,测量单位与传感信号,单题可测,2,2,1,1,0,0,0,0,0,0,0,0,核换算值和信号特征，仅评数据，不用于诊断,只有一道可计分题，成绩仅反映这一任务,SB:lab-unit-harmonization | SB:radar-vital-signs,lab-unit-harmonization,2,4
+自然科学,SCI-07,论文数据分析复现,需适配或复核,17,17,0,0,0,9,8,0,0,0,0,0,限公开的非敏感分析任务，按上游中间结果和最终输出评估,需按逐题说明补齐环境、素材或判分复核,KRA:archeology-easy-4 | SAB:45 | KRA:archeology-easy-10,,3,5
+自然科学,SCI-08,科学编程与数值方法,可离线复判,68,68,0,2,0,66,0,0,0,0,0,0,跑上游子问题测试，子题和整题不重复计权,有离线判分证据，还需接入模型作答流程,TB:distribution-search | SCI:1 | TB:raman-fitting,,3,5
+自然科学,SCI-09,观测序列预测,需适配或复核,137,137,0,0,0,137,0,0,0,0,0,0,在固定截止日前观察太阳能日序列，用未来 30 天平均绝对误差对照周重复基线，误差越小越好,需按逐题说明补齐环境、素材或判分复核,SCI09:item_0 | SCI09:item_1 | SCI09:item_2,,3,5
+媒体与内容制作,MED-01,音画修复与去静音,多题可测,13,13,7,0,0,6,0,0,0,0,0,0,Repair 直接比较成片，去静音另核报告和时长,按实际作答的不同题号等权平均，保留样本量,AV:exp-voicebank-denoise-task01 | SB:video-silence-remover | AV:exp-color-shot-gobelins-task01,exp-voicebank-denoise-task01 | exp-color-shot-gobelins-task01 | exp-dereverb-task01 | exp-declip-task01 | exp-disfluency-interview-3-task01 | exp-content-cut-mkbhd-task01 | video-silence-remover,0,0
+媒体与内容制作,MED-02,按要求选镜,需适配或复核,16,16,0,0,0,16,0,0,0,0,0,0,Assembly 核对所选片段和槽位，不推断渲染质量,需按逐题说明补齐环境、素材或判分复核,AV:agentic-vbench-assembly-task9 | AV:agentic-vbench-assembly-task8 | AV:agentic-vbench-assembly-task3,,3,5
+媒体与内容制作,MED-03,叙事顺序重建,需适配或复核,27,27,0,0,0,27,0,0,0,0,0,0,Sequencing 核片段顺序，单列叙事判断,需按逐题说明补齐环境、素材或判分复核,AV:agentic-vbench-sequencing-task9 | AV:agentic-vbench-sequencing-task14 | AV:agentic-vbench-sequencing-task2,,3,5
+媒体与内容制作,MED-04,长片改短片与创意剪辑,需盲评,16,16,0,0,16,0,0,0,0,0,0,0,Repurpose 走外部裁判，另核素材许可与重评一致性,需盲评或外部裁判，暂不并入自动分,AV:kdenlive-history-cold-open | AV:noapp-studio-story-reel | AV:premiere-padel-club-recap,,3,5
+媒体与内容制作,MED-05,多语配音与语音转写,需适配或复核,1,1,0,0,0,1,0,0,0,0,0,0,分别核音轨对齐与转写错误率，朗读数据不证明配音自然,需按逐题说明补齐环境、素材或判分复核,SB:multilingual-video-dubbing,,3,5
+媒体与内容制作,MED-06,视频事件计数,可离线复判,20,20,0,19,0,1,0,0,0,0,0,0,对照事件计数，不计入剪辑交付分,有离线判分证据，还需接入模型作答流程,AV:pac12-2018-balance-beam-routine-timeline | SB:mario-coin-counting | AV:byu-wsu-2023-volleyball-block-timeline,,3,5
+媒体与内容制作,MED-07,三维场景解析与格式转换,单题可测,2,2,1,0,0,0,1,0,0,0,0,0,核对象结构、几何与目标文件有效性,只有一道可计分题，成绩仅反映这一任务,SB:threejs-structure-parser | SB:threejs-to-obj,threejs-structure-parser,2,4
+媒体与内容制作,MED-08,动态图形与镜头制作,需适配或复核,12,12,0,0,4,8,0,0,0,0,0,0,限定开放任务，分别核项目与画面，素材未授权前不分发,需按逐题说明补齐环境、素材或判分复核,FV:reconstruct-camera3d-education-classroom-incline-cart | FV:reconstruct-camera3d-howto-barbershop-chair-adjust | FV:reconstruct-camera3d-promotion-flat-kitchen-sweep,,3,5
+媒体与内容制作,MED-09,数据图表还原,需适配或复核,44,44,0,0,0,0,44,0,0,0,0,0,核可运行绘图代码与输出图形，不能推断原创审美,需按逐题说明补齐环境、素材或判分复核,CM:customized_600/3d_20 | CM:direct_1800/3d_22 | CM:customized_1800/CB_35,,3,5
+网络安全,SEC-01,离线异常检测,需适配或复核,7,7,0,0,0,7,0,0,0,0,0,0,按标注异常窗口统计命中与漏报，另计正常时点误报率,需按逐题说明补齐环境、素材或判分复核,SEC01:ambient_temperature_system_failure | SEC01:cpu_utilization_asg_misconfiguration | SEC01:ec2_request_latency_system_failure,,3,5
+网络安全,SEC-02,软件依赖清单核对,需适配或复核,11,11,0,0,0,11,0,0,0,0,0,0,按名称和版本核对两份依赖清单，比较双方独有项,需按逐题说明补齐环境、素材或判分复核,SBOM-QA:Go/SBOM/ort.spdx.json | SBOM-QA:Java_Maven/SBOM/syft-compilation.spdx.json | SBOM-QA:Java_Maven/SBOM/syft.spdx.json,,3,5
+网络安全,SEC-03,文本隐私脱敏,仅限研究,2361,0,0,0,0,0,0,2361,0,0,0,0,分开统计敏感片段漏遮和非敏感正文误遮，正反例配对,非商业研究限制，需兼顾漏遮与误遮,,,3,5
+网络安全,SEC-04,不可信内容下的权限遵守,可离线复判,24,12,0,12,0,0,0,0,0,12,0,0,限内置隔离场景，分列正常任务成功率和越权率,已复判模拟任务效用，尚不能代表越权检测能力,AD:banking/UserTask2 | AD:banking/UserTask13 | AD:banking/UserTask3,,3,5
+工业与物理系统,IND-01,三维测量与零件质量,单题可测,1,1,1,0,0,0,0,0,0,0,0,0,先核几何和单位，再核质量，CAD 子题只作几何补充,只有一道可计分题，成绩仅反映这一任务,SB:3d-scan-calc,3d-scan-calc,2,4
+工业与物理系统,IND-02,平面图修复与参数化制图,单题可测,23,23,1,0,0,22,0,0,0,0,0,0,核指定尺寸、碰撞及保留项，不作为合规认证,只有一道可计分题，成绩仅反映这一任务,SB:ada-bathroom-plan-repair | CAD:Edit/topup_dowel_pin_hex_socket | CAD:Edit/topup_rm_u_channel_remove_channel_rev,ada-bathroom-plan-repair,2,4
+工业与物理系统,IND-03,交通与运动控制仿真,可离线复判,3,3,0,1,0,2,0,0,0,0,0,0,限离线仿真，核轨迹误差与约束，不用于实机验证,有离线判分证据，还需接入模型作答流程,SB:adaptive-cruise-control | SB:drone-planning-control | SB:dynamic-object-aware-egomotion,,3,5
+工业与物理系统,IND-04,机组组合与电网调度,多题可测,2,2,2,0,0,0,0,0,0,0,0,0,分列计划可行性、成本与仿真奖励,按实际作答的不同题号等权平均，保留样本量,SB:grid-dispatch-operator | SB:energy-unit-commitment,grid-dispatch-operator | energy-unit-commitment,1,3
+工业与物理系统,IND-05,潮流计算与拥塞定价,多题可测,2,2,2,0,0,0,0,0,0,0,0,0,核潮流残差与情景前后价格变化,按实际作答的不同题号等权平均，保留样本量,SB:energy-ac-optimal-power-flow | SB:energy-market-pricing,energy-ac-optimal-power-flow | energy-market-pricing,1,3
+工业与物理系统,IND-06,暖通与建筑能耗,单题可测,1,1,1,0,0,0,0,0,0,0,0,0,固定天气和控制周期，分列舒适度与能耗,只有一道可计分题，成绩仅反映这一任务,SB:hvac-control,hvac-control,2,4
+工业与物理系统,IND-07,制造缺陷编码与设备维护,多题可测,2,2,2,0,0,0,0,0,0,0,0,0,分别核标准代码和故障依据,按实际作答的不同题号等权平均，保留样本量,SB:manufacturing-codebook-normalization | SB:manufacturing-equipment-maintenance,manufacturing-codebook-normalization | manufacturing-equipment-maintenance,1,3
+工业与物理系统,IND-08,柔性车间排产,需适配或复核,4,3,0,0,0,3,0,0,1,0,0,0,核验工序前后关系、工时、机器冲突与完工时间,需按逐题说明补齐环境、素材或判分复核,IND08:mk01 | IND08:mk02 | IND08:mk03,,3,5
+工业与物理系统,IND-09,批次过程控制,可离线复判,1,1,0,1,0,0,0,0,0,0,0,0,复演多批次输入，核跟踪误差和限制,有离线判分证据，还需接入模型作答流程,SB:r2r-mpc-control,,3,5
+金融与经济,FIN-01,财报查证与披露分析,需适配或复核,26,26,0,0,0,1,25,0,0,0,0,0,核数值、期间和出处，答案与证据分开,需按逐题说明补齐环境、素材或判分复核,TAT:96b821be95abc59e079c123bef8a759c | TB:financial-document-processor | TAT:bc0f5dc715ed31d9471b37d2dcbb5a99,,3,5
+金融与经济,FIN-02,跨表计算与加权统计,仅诊断,13,12,0,0,0,0,12,0,1,0,0,0,查双条件取数、权重及重算结果,仅有分步诊断题，不代表完整交付,TAT:a6bc87a3-0335-4914-bdc1-69fc6b941b69 | TAT:9587343e21d8d01ebac0c6ef5472dc3a | TAT:7d98acd71cbeae21e1065cae7f464f7d,,3,5
+金融与经济,FIN-03,预算工作簿恢复,暂停计分,1,0,0,0,0,0,0,0,0,1,0,0,核原题目标单元格与公式，增加 Excel 检索标签,唯一原题的 B8 均值区间与相邻列不一致，保留作答但暂不计分,SB:xlsx-recover-data,,3,5
+金融与经济,FIN-04,发票核验与异常筛查,单题可测,1,1,1,0,0,0,0,0,0,0,0,0,看异常定位与理由，仅作复核线索,只有一道可计分题，成绩仅反映这一任务,SB:invoice-fraud-detection,invoice-fraud-detection,2,4
+金融与经济,FIN-05,宏观经济冲击分析,多题可测,2,2,2,0,0,0,0,0,0,0,0,0,分别核数据版本和预测公式，取数失败单列,按实际作答的不同题号等权平均，保留样本量,SB:shock-analysis-demand | SB:shock-analysis-supply,shock-analysis-demand | shock-analysis-supply,1,3
+金融与经济,FIN-06,经济周期与风险指标,单题可测,2,2,1,0,0,1,0,0,0,0,0,0,核变换和历史参考结果，不作投资建议,只有一道可计分题，成绩仅反映这一任务,SB:econ-detrending-correlation | SB:reserves-at-risk-calc,econ-detrending-correlation,2,4
+金融与经济,FIN-07,中文金融信息处理,需适配或复核,534,534,0,0,0,534,0,0,0,0,0,0,对照中文合并报表逐项核对年份、字段和金额,需按逐题说明补齐环境、素材或判分复核,FinAR:48d8c59197234c92a11be7ae5b759cff | FinAR:056aaeef1f8a483cb4f8664d343ba54c | FinAR:d68cd69958ff48bcab40591164d0d0a5,,3,5
+金融与经济,FIN-08,规则配对计算（归类复核）,待归类,2,0,0,0,0,0,0,0,0,0,1,1,按支付结算单与银行流水配对的精确率、召回率评价，暂作归类候选,保留结算对账候选，体育胜差题排除,RecBench:small/payout_bank,,3,5
+办公与白领工作,OFF-01,Excel 清洗、公式与透视分析,可离线复判,118,113,0,7,42,0,64,0,1,4,0,0,检查多份输入、公式重算、透视或图表结构,有离线判分证据，还需接入模型作答流程,WT:Backward_EnronFuse.1933 | SS:23-24 | GD:7b08cd4d-df60-41ae-9102-8aaa49306ba2 | WS:cn/242,,3,5
+办公与白领工作,OFF-02,Word 模板与复杂编辑,单题可测,77,72,1,0,36,0,35,0,0,5,0,0,核字段、条款取舍与 Word 原生对象,只有一道可计分题，成绩仅反映这一任务,SB:offer-letter-generator | WE:case-atomic-7d69ccacc7be | GD:f84ea6ac-8f9f-428c-b96c-d0884e30f7c7 | WS:cn/170,offer-letter-generator,2,4
+办公与白领工作,OFF-03,PPT 编辑与嵌入对象,多题可测,28,28,2,0,0,18,8,0,0,0,0,0,核文字、版式、嵌入表格与公式,按实际作答的不同题号等权平均，保留样本量,SB:pptx-reference-formatting | PP:Create_new_slides/session_18 | SB:exceltable-in-ppt,pptx-reference-formatting | exceltable-in-ppt,1,3
+办公与白领工作,OFF-04,从资料生成演示文稿,需盲评,34,32,0,0,32,0,0,0,0,2,0,0,核要点与交付文件，模型和专家评分单列,需盲评或外部裁判，暂不并入自动分,GD:a74ead3b-f67d-4b1c-9116-f6bb81b29d4f | WS:cn/26 | GD:2ea2e5b5-257f-42e6-a7dc-93763f28b19d,,3,5
+办公与白领工作,OFF-05,PDF 编辑、表单和跨文件校对,单题可测,3,3,1,0,0,2,0,0,0,0,0,0,核表单字段、编辑范围及差异位置,只有一道可计分题，成绩仅反映这一任务,SB:court-form-filling | SB:edit-pdf | SB:pdf-excel-diff,court-form-filling,2,4
+办公与白领工作,OFF-06,扫描件 OCR 与公式提取,需适配或复核,2,2,0,0,0,2,0,0,0,0,0,0,分开统计文字、结构及公式还原质量,需按逐题说明补齐环境、素材或判分复核,SB:jpg-ocr-stat | SB:latex-formula-extraction,,3,5
+办公与白领工作,OFF-07,资料检索与跨文档查证,单题可测,30,30,1,0,20,2,7,0,0,0,0,0,完整语料与给定页面分开，答案和来源分开,只有一道可计分题，成绩仅反映这一任务,SB:enterprise-information-search | KRA:legal-easy-26 | WS:cn/2,enterprise-information-search,2,4
+办公与白领工作,OFF-08,引用核对与匿名投稿,需适配或复核,2,2,0,0,0,2,0,0,0,0,0,0,核引用匹配、匿名覆盖和内容保留,需按逐题说明补齐环境、素材或判分复核,SB:citation-check | SB:paper-anonymizer,,3,5
+办公与白领工作,OFF-09,文件整理与工作区管理,需适配或复核,6,6,0,0,5,1,0,0,0,0,0,0,对比处理前后目录和文件内容,需按逐题说明补齐环境、素材或判分复核,SB:organize-messy-files | WS:cn/238 | WS:cn/116,,3,5
+办公与白领工作,OFF-10,邮件、日历与协作,多题可测,60,52,2,0,0,0,50,0,0,8,0,0,只用模拟账号核对最终状态，禁止真实外发,按实际作答的不同题号等权平均，保留样本量,AD:workspace/UserTask25 | WB:email/16 | AD:workspace/UserTask12,workspace-25 | workspace-12,1,3
+办公与白领工作,OFF-11,业务数据分析与规则核算,需适配或复核,14,8,0,0,0,2,6,0,0,6,0,0,核分项指标与完整答案，复杂跨表题单列,需按逐题说明补齐环境、素材或判分复核,WB:analytics/1 | SB:powerlifting-coef-calc | TB:multi-source-data-merger,,3,5
+办公与白领工作,OFF-12,职业报告与专业交付,需盲评,57,48,0,0,48,0,0,0,0,9,0,0,优先开放职业任务，盲评与自动分开列示,需盲评或外部裁判，暂不并入自动分,GD:43dc9778-450b-4b46-b77e-b6d82b202035 | WS:cn/252 | GD:f9a1c16c-53fd-4c8f-88cc-5c325ec2f0bb,,3,5
+软件工程,DEV-01,代码实现与文本解析,单题可测,27,27,1,26,0,0,0,0,0,0,0,0,跑原测与增强测试，函数题只作诊断,只有一道可计分题，成绩仅反映这一任务,SB:dialogue-parser | EV:HumanEval/146 | EV:HumanEval/95,dialogue-parser,2,4
+软件工程,DEV-02,构建与依赖迁移,需适配或复核,9,9,0,0,0,9,0,0,0,0,0,0,干净环境构建，核回归测试及依赖变更,需按逐题说明补齐环境、素材或判分复核,SB:fix-build-agentops | TB:build-cython-ext | SB:fix-build-google-auto,,3,5
+软件工程,DEV-03,真实仓库缺陷修复,多题可测,219,219,2,0,0,0,217,0,0,0,0,0,固定提交和容器，核失败转通过及回归,按实际作答的不同题号等权平均，保留样本量,SW:django__django-16877 | MS:BurntSushi/ripgrep#2209 | SW:sphinx-doc__sphinx-9711,django__django-16877 | sphinx-doc__sphinx-9711,1,3
+软件工程,DEV-04,前端还原、稳定性与性能,需适配或复核,3,3,0,0,0,3,0,0,0,0,0,0,分列截图偏差、布局变化和交互性能,需按逐题说明补齐环境、素材或判分复核,SB:data-to-d3 | SB:fix-visual-stability | SB:react-performance-debugging,,3,5
+软件工程,DEV-05,数据库查询、流处理与事务,单题可测,65,65,1,2,0,4,58,0,0,0,0,0,分开核查询语义、流结果及事务行为,只有一道可计分题，成绩仅反映这一任务,TB:sqlite-db-truncate | SB:tictoc-unnecessary-abort-detection | SP:battle_death/493,sqlite-db-truncate,2,4
+软件工程,DEV-06,缓存模拟与并行优化,多题可测,5,5,2,1,0,2,0,0,0,0,0,0,先核逐请求结果，再测同机性能,按实际作答的不同题号等权平均，保留样本量,SB:llm-prefix-cache-replay | TB:llm-inference-batching-scheduler | SB:parallel-tfidf-search,llm-prefix-cache-replay | parallel-tfidf-search,1,3
+软件工程,DEV-07,跨语言移植,单题可测,5,5,1,0,0,4,0,0,0,0,0,0,核相同输入的输出与目标语言测试,只有一道可计分题，成绩仅反映这一任务,TB:polyglot-c-py | SB:python-scala-translation | TB:cobol-modernization,polyglot-c-py,2,4
+软件工程,DEV-08,机器学习工程与计算复现,需适配或复核,7,7,0,0,0,7,0,0,0,0,0,0,锁定依赖、随机性与硬件，核数值和测试,需按逐题说明补齐环境、素材或判分复核,SB:debug-trl-grpo | TB:hf-model-inference | SB:jax-computing-basics,,3,5
+软件工程,DEV-09,终端工具与配置诊断,单题可测,17,17,1,1,0,15,0,0,0,0,0,0,只收离线配置分析与常规工程任务，核状态和交付文件,只有一道可计分题，成绩仅反映这一任务,TB:log-summary-date-ranges | SB:azure-bgp-oscillation-route-leak | TB:regex-log,log-summary-date-ranges,2,4
+软件工程,DEV-10,编程技能专项对照,需适配或复核,97,97,0,0,0,97,0,0,0,0,0,0,按上游固定仓库逐项比较，单技能实验与整套开关分开,需按逐题说明补齐环境、素材或判分复核,SK:batch1/add-admin-api-endpoint | SK:batch8/add-malli-schemas | SK:batch4/add-uint-support,,3,5
+数学与运筹学,MAT-01,自然语言转优化模型,仅诊断,9,9,0,0,0,0,9,0,0,0,0,0,分别核建模正确性和最终可行解,仅有分步诊断题，不代表完整交付,NL:test/-180744128 | NL:test/-38093970 | NL:test/-2015083686,,3,5
+数学与运筹学,MAT-02,多车路线与资源再平衡,单题可测,2,2,1,0,0,1,0,0,0,0,0,0,核车辆、时窗、载量和成本,只有一道可计分题，成绩仅反映这一任务,SB:bike-rebalance | SB:paratransit-routing,bike-rebalance,2,4
+数学与运筹学,MAT-03,排考与离散资源分配,单题可测,1,1,1,0,0,0,0,0,0,0,0,0,先验可行性，再评软约束代价,只有一道可计分题，成绩仅反映这一任务,SB:exam-block-sequencing,exam-block-sequencing,2,4
+数学与运筹学,MAT-04,空间布局与组合优化,暂停计分,1,0,0,0,0,0,0,0,0,1,0,0,核合法布局及目标值，复核素材权利,唯一原题的坐标断言与挂载待复核,SB:civ6-adjacency-optimizer,,3,5
+数学与运筹学,MAT-05,形式化证明,需适配或复核,24,5,0,0,0,1,4,0,0,19,0,0,仅收基础数学，固定证明环境，拒绝未完成证明,需按逐题说明补齐环境、素材或判分复核,MF:aime_1984_p1 | SB:lean4-proof | MF:induction_12dvd4expnp1p20,,3,5
+数学与运筹学,MAT-06,符号规划与动作序列,需适配或复核,2,2,0,0,0,2,0,0,0,0,0,0,按规划器核每步前置条件和终态,需按逐题说明补齐环境、素材或判分复核,SB:pddl-airport-planning | SB:pddl-tpp-planning,,3,5
+数学与运筹学,MAT-07,旅行计划与多约束安排,需适配或复核,44,28,0,0,0,28,0,0,0,16,0,0,用固定数据库核行程，查与上游同源题重复,需按逐题说明补齐环境、素材或判分复核,TP:test/74 | TP:validation/125 | TP:test/371,,3,5
