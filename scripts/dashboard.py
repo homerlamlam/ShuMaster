@@ -60,7 +60,7 @@ def combined_previews():
     }
 
 
-def build(folder, audit):
+def build(folder, audit, filename="index.html"):
     describe(folder, audit)
     data = (
         json.dumps(audit, ensure_ascii=False)
@@ -76,4 +76,4 @@ def build(folder, audit):
     template = template.replace("</style>", (assets / "runner.css").read_text("utf8") + "</style>", 1)
     template = template.replace("</script></html>", (assets / "runner.js").read_text("utf8") + "</script></html>")
     html = template.replace("__DATA__", data)
-    (folder / "index.html").write_text(html, encoding="utf8")
+    (folder / filename).write_text(html, encoding="utf8")

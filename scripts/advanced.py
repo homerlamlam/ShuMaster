@@ -10,6 +10,7 @@ from collections import Counter
 from pathlib import Path
 
 import bench
+import platform_utils
 from skill_evidence import PluginFallback, frozen_paths, inspect_session
 
 def read(p):
@@ -22,7 +23,9 @@ def save(p, obj):
 
 
 def env_for(root, work):
-    py = root / "env/Scripts/python.exe"
+    py = platform_utils.venv_python(
+        platform_utils.resolve_venv(root, Path(__file__).resolve().parents[1], "env")
+    )
     env = {
         **os.environ,
         "PYTHONUTF8": "1",

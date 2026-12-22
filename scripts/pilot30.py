@@ -1,8 +1,10 @@
 """Local SkillsBench snapshot. Read a frozen task manifest and check every session."""
 
 import hashlib, re, shutil
+from pathlib import Path
 import advanced as a
 import official as o
+import platform_utils
 import skill_choice
 import domain_bridge
 from local_cards import read_card
@@ -36,17 +38,19 @@ def setup(root, keys=None, native=False, skill=""):
             timeout = int(
                 float(re.search(r"(?m)^agent:\s*\n\s*timeout_sec: ([0-9.]+)", meta)[1])
             )
+        env_py = platform_utils.venv_python(
+            platform_utils.resolve_venv(root, Path(__file__).resolve().parents[1], "env")
+        )
         prompt = (
             o.MOD
-            + (root / "env/Scripts/python.exe").as_posix()
+            + env_py.as_posix()
             + ". Use only the local files provided for this task. Do not install packages. Work autonomously without asking for follow-up.\n\n"
             + body.strip()
         )
         prompt += skill_choice.instruction(skill)
         if native:
             prompt = prompt.replace(
-                "Use the provided Python environment at "
-                + (root / "env/Scripts/python.exe").as_posix(),
+                "Use the provided Python environment at " + env_py.as_posix(),
                 "Use the provided Python environment by calling python from PATH, e.g. python solve.py",
             )
         if native == "agy":

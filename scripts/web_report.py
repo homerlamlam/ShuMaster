@@ -45,6 +45,7 @@ def explain(line):
 
 def summary(folder):
     audit = json.loads((folder / "audit.json").read_bytes())
+    cp = audit.get("cleanup_plan") or {}
     return dict(
         summary=audit["summary"],
         headline=audit.get("headline", []),
@@ -52,6 +53,10 @@ def summary(folder):
         budget=audit.get("budget", {}),
         overlap_groups=len(audit.get("overlap_groups", [])),
         issues=audit.get("summary", {}).get("issues", 0),
+        cleanup_plan_counts=dict(
+            personal_moves=len(cp.get("personal_moves") or []),
+            unused_plugins=len(cp.get("unused_plugins") or []),
+        ),
         scan_errors=audit["history"]["errors"],
         installed_clients=detect(),
         report=str(folder / "index.html"),
@@ -134,10 +139,63 @@ def papers_info(include_experimental=False):
 
 
 def progress(root):
-    done = sum(1 for arm in ("on", "off") for f in (root / "runs" / arm).glob("*.json")
-               if f.is_file())
+    import time
+    completed_files = {}
+    spent_tokens = 0
+    durations = []
+    earliest_start = None
+    for arm in ("on", "off"):
+        runs_dir = root / "runs" / arm
+        if runs_dir.is_dir():
+            for f in runs_dir.glob("*.json"):
+                if not f.is_file():
+                    continue
+                completed_files[(arm, f.stem)] = f
+                rec = run_history.data(f)
+                if type(rec.get("total")) is int and rec["total"] >= 0:
+                    spent_tokens += rec["total"]
+                if isinstance(rec.get("seconds"), (int, float)) and rec["seconds"] >= 0:
+                    durations.append(float(rec["seconds"]))
+                if isinstance(rec.get("start"), (int, float)):
+                    earliest_start = rec["start"] if earliest_start is None else min(earliest_start, rec["start"])
+    in_progress = []
+    for arm in ("on", "off"):
+        trace_dir = root / "trace" / arm
+        if trace_dir.is_dir():
+            for f in sorted(trace_dir.glob("*.jsonl")):
+                if f.is_file() and (arm, f.stem) not in completed_files:
+                    in_progress.append(f"{arm}/{f.stem}")
+    done = len(completed_files)
     item, _ = run_history.entry(root, None, run_history.FILES, {})
-    return dict(id=root.name, completed_answers=done, expected_answers=2*item["count"] or None,
-                complete=item["status"] in ("已完成", "复判"),
-                stop_requested=(root.parent / (".stop-" + root.name)).is_file(),
-                on=item["on"], off=item["off"], tokens=item["tokens"])
+    expected = 2 * item["count"] or None
+    complete = item["status"] in ("已完成", "复判")
+    cfg = run_history.data(root / "config.json")
+    workers = cfg.get("workers") if isinstance(cfg.get("workers"), int) and cfg["workers"] > 0 else 5
+    if earliest_start is None and (root / "config.json").is_file():
+        try:
+            earliest_start = (root / "config.json").stat().st_mtime
+        except OSError:
+            earliest_start = None
+    elapsed_seconds = (
+        round(max(0.0, time.time() - earliest_start), 1)
+        if earliest_start is not None and not complete
+        else (round(sum(durations), 1) if complete and durations else None)
+    )
+    est_remaining = None
+    if not complete and expected and durations and done < expected:
+        avg_sec = sum(durations) / len(durations)
+        est_remaining = round(avg_sec * (expected - done) / workers, 1)
+    return dict(
+        id=root.name,
+        completed_answers=done,
+        expected_answers=expected,
+        complete=complete,
+        stop_requested=(root.parent / (".stop-" + root.name)).is_file(),
+        on=item["on"],
+        off=item["off"],
+        tokens=item["tokens"],
+        spent_tokens=spent_tokens,
+        in_progress=in_progress,
+        elapsed_seconds=elapsed_seconds,
+        estimated_remaining_seconds=est_remaining,
+    )

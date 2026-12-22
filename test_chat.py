@@ -223,3 +223,66 @@ class ChatTests(unittest.TestCase):
         result = json.loads(output.getvalue().split("CHAT_RESULT=")[1])
         self.assertEqual(result, fake)
         diff_fn.assert_called_once_with(old_id=None, new_id=None)
+
+    def test_doctor_verify_allows_sparse_checkout(self):
+        import hashlib
+        core = self.base / "doctor.py"
+        core.write_text("# core\n", "utf8")
+        digest = hashlib.sha256(core.read_bytes()).hexdigest()
+        manifest = {
+            "doctor.py": digest,
+            "source/demo/environment/file.bin": "0" * 64,
+            "research/INTEGRATION.md": "1" * 64,
+        }
+        (self.base / "manifest.json").write_text(json.dumps(manifest), "utf8")
+        with patch.object(doctor, "BASE", self.base):
+            doctor.verify(allow_sparse=True)
+            with self.assertRaisesRegex(RuntimeError, "sparse"):
+                doctor.verify(allow_sparse=False)
+            core.write_text("# core\r\n", "utf8")
+            with self.assertRaisesRegex(RuntimeError, "CRLF"):
+                doctor.verify(allow_sparse=True)
+
+    def test_doctor_export_safe_command(self):
+        import health
+        scan = self.base / "health" / "20261222-101010-abcde"
+        scan.mkdir(parents=True)
+        (scan / "audit.json").write_text("{}", "utf8")
+        fake_out = dict(report=scan / "index-safe.html", audit=scan / "audit-safe.json")
+        with (
+            patch.object(doctor, "BASE", self.base),
+            patch.object(doctor, "verify"),
+            patch.object(health, "export_sanitized", return_value=fake_out) as exp,
+            patch("sys.stdout", new_callable=io.StringIO) as output,
+        ):
+            doctor.main(["export-safe", "--id", "20261222-101010-abcde"])
+        res = json.loads(output.getvalue().split("CHAT_RESULT=")[1])
+        self.assertTrue(res["redacted"])
+        self.assertEqual(res["safe_report"], str(fake_out["report"]))
+        exp.assert_called_once_with(scan)
+
+    def test_progress_reports_in_progress_and_spent_tokens(self):
+        root = self.base / "runs" / "rich-status"
+        (root / "runs/on").mkdir(parents=True)
+        (root / "trace/off").mkdir(parents=True)
+        (root / "frozen.json").write_text(json.dumps(papers.read("screen")), "utf8")
+        (root / "config.json").write_text(json.dumps({"workers": 2}), "utf8")
+        (root / "runs/on/sales-pivot-analysis.json").write_text(
+            json.dumps({"total": 1200, "seconds": 30.0, "start": 100.0}), "utf8"
+        )
+        (root / "trace/off/3d-scan-calc.jsonl").write_text("{}", "utf8")
+        with patch.object(doctor, "BASE", self.base), patch.object(doctor, "verify"):
+            with patch("sys.stdout", new_callable=io.StringIO) as output:
+                doctor.main(["status", "--id", "rich-status"])
+        res = json.loads(output.getvalue().split("CHAT_RESULT=")[1])
+        self.assertEqual(res["completed_answers"], 1)
+        self.assertEqual(res["spent_tokens"], 1200)
+        self.assertEqual(res["in_progress"], ["off/3d-scan-calc"])
+        self.assertIsNotNone(res["elapsed_seconds"])
+        self.assertEqual(res["estimated_remaining_seconds"], 75.0)
+
+    def test_per_form_media_dependency_check(self):
+        for non_media in ("screen", "sheets", "office", "code", "finance", "science", "design", "energy", "operations"):
+            self.assertFalse(papers.needs_media(non_media), non_media)
+        for media in ("quick", "pro", "video-screen", "video-quick", "video-pro", "video-all", "all"):
+            self.assertTrue(papers.needs_media(media), media)

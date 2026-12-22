@@ -9,7 +9,8 @@ import subprocess as sp
 import time
 
 BANK = Path(__file__).resolve().parents[1] / "cards"
-MOD = "Windows native port. Both /app and /root in the task refer to your current working directory; use relative paths. Work only here, except reading installed skill instructions. Do not access tests, external solutions, network services, other workspaces or credentials. Do not call other agents. Save actual deliverables in this directory. Use the provided Python environment at "
+_PORT_LABEL = "Windows native port." if os.name == "nt" else "Local native port."
+MOD = f"{_PORT_LABEL} Both /app and /root in the task refer to your current working directory; use relative paths. Work only here, except reading installed skill instructions. Do not access tests, external solutions, network services, other workspaces or credentials. Do not call other agents. Save actual deliverables in this directory. Use the provided Python environment at "
 
 
 def load(p):

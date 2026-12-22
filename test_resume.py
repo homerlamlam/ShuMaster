@@ -43,9 +43,9 @@ class ResumeTests(unittest.TestCase):
                     prompt_hash=hashlib.sha256(task.encode()).hexdigest()))
         self.last = "3d-scan-calc"
 
-    def attempt(self, effort="medium"):
+    def attempt(self, effort="medium", extra=()):
         args = run30.parse_args(["resume", "--confirmed", "--id", "sample", "--agent", "codex", "--model",
-                                 "demo", "--form", "screen", "--effort", effort])
+                                 "demo", "--form", "screen", "--effort", effort, *extra])
         with (
             patch.object(run30, "BASE", self.base),
             patch.object(run30, "parse_args", return_value=args),
@@ -237,3 +237,32 @@ class ResumeTests(unittest.TestCase):
     def test_changed_explicit_effort_stops_before_probes(self):
         with self.assertRaisesRegex(RuntimeError, "Incompatible resume"):
             self.attempt(effort="high")
+
+    def test_retry_failed_isolates_partial_trial_and_reaches_probe_boundary(self):
+        self.save_trial("on")
+        src_env = self.root / "source" / self.last / "environment"
+        src_env.mkdir(parents=True)
+        (src_env / "data.txt").write_bytes(b"orig")
+        pre = self.root / "preflight/off" / (self.last + ".json")
+        inputs = {"data.txt": hashlib.sha256(b"orig").hexdigest()}
+        a.save(pre, dict(a.read(pre), inputs=inputs))
+        pre_on = self.root / "preflight/on" / (self.last + ".json")
+        a.save(pre_on, dict(a.read(pre_on), inputs=inputs))
+        (self.root / "off" / self.last / "data.txt").write_bytes(b"corrupted")
+        (self.root / "off" / self.last / "partial.txt").write_text("junk", "utf8")
+        trace = self.root / "trace/off" / (self.last + ".jsonl")
+        trace.parent.mkdir(parents=True, exist_ok=True)
+        trace.write_bytes(b"partial-trace")
+        # Plain resume still strictly rejects partial trace.
+        with self.assertRaisesRegex(RuntimeError, self.last):
+            self.attempt()
+        # With --retry-failed, partial trial is archived and clean input restored.
+        with self.assertRaises(ProbeBoundary):
+            self.attempt(extra=("--retry-failed",))
+        self.assertTrue((self.root / "runs/on" / (self.last + ".json")).is_file())
+        self.assertFalse(trace.exists())
+        self.assertEqual((self.root / "off" / self.last / "data.txt").read_bytes(), b"orig")
+        self.assertFalse((self.root / "off" / self.last / "partial.txt").exists())
+        archived = list((self.root / "rejected").glob("retry-*/off/" + self.last + "/trace.jsonl"))
+        self.assertEqual(len(archived), 1)
+        self.assertEqual(archived[0].read_bytes(), b"partial-trace")

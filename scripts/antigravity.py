@@ -3,6 +3,7 @@
 import json, os, re, subprocess as sp, time, uuid
 from pathlib import Path
 from native import Native, require, config_env, which
+import platform_utils
 
 BUILTINS = {
     "agy-customizations",
@@ -260,9 +261,12 @@ class Antigravity(Native):
             cmd += ["--disable-slash-commands"]
         cmd += ["--print", prompt]
         env = self.env.copy()
+        venv_root = platform_utils.resolve_venv(
+            self.root, Path(__file__).resolve().parents[1], "env"
+        )
         env["PATH"] = os.pathsep.join(
             [
-                str(self.root / "env/Scripts"),
+                str(platform_utils.venv_bin_dir(venv_root)),
                 str(Path(os.sys.executable).parent),
                 env.get("PATH", ""),
             ]
@@ -303,11 +307,14 @@ class Antigravity(Native):
                 and commands == [(COMMAND, "DONE")],
                 f"agy probe failed to write and run {COMMAND}. Check {log}",
             )
-            if (self.root / "env/Scripts/python.exe").exists():
+            venv_root = platform_utils.resolve_venv(
+                self.root, Path(__file__).resolve().parents[1], "env"
+            )
+            if platform_utils.venv_python(venv_root).exists():
                 require(
                     (wd / "prefix.txt").is_file()
                     and Path((wd / "prefix.txt").read_text("utf8").strip()).resolve()
-                    == (self.root / "env").resolve(),
+                    == venv_root.resolve(),
                     f"Wrong Python environment in agy probe. Check {log}",
                 )
             names = inventory(response)

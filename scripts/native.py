@@ -3,6 +3,7 @@
 from pathlib import Path
 import os, sys, re, json, time, shutil, subprocess as sp, hashlib
 import advanced as a
+import platform_utils
 
 
 def require(ok, msg):
@@ -13,10 +14,13 @@ def require(ok, msg):
 def which(name):
     path = shutil.which(name)
     if name == "agy" and not path:
-        candidate = (
-            Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
-            / "agy/bin/agy.exe"
-        )
+        if platform_utils.is_windows():
+            candidate = (
+                Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
+                / "agy/bin/agy.exe"
+            )
+        else:
+            candidate = Path.home() / ".local/bin/agy"
         if candidate.is_file():
             path = str(candidate)
     require(path, f"Missing {name} on PATH. Install/sign in to that CLI only.")
@@ -282,8 +286,11 @@ class Native:
 
     def call(self, arm, wd, prompt, limit, log):
         env = self.env.copy()
+        venv_bin = platform_utils.venv_bin_dir(
+            platform_utils.resolve_venv(self.root, Path(__file__).resolve().parents[1], "env")
+        )
         env["PATH"] = (
-            str(self.root / "env/Scripts")
+            str(venv_bin)
             + os.pathsep
             + str(Path(sys.executable).parent)
             + os.pathsep

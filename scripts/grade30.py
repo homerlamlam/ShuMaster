@@ -9,6 +9,7 @@ import subprocess as sp
 from pathlib import Path
 import advanced as a
 import official as o
+import platform_utils
 
 GRADED_BOOKS = {
     "weighted-gdp-calc": "gdp.xlsx",
@@ -65,19 +66,26 @@ def _grade(root, arm, k):
         local_trials.verify(k, work, dest, o.digest(src / "test_outputs.py"))
         return
     shutil.copytree(root / arm / k, work, dirs_exist_ok=True, ignore=shutil.ignore_patterns('.gemini','.git','.agents'))
+    base = Path(__file__).resolve().parents[1]
     if k in GRADED_BOOKS:
         x = GRADED_BOOKS[k]
         if (work / x).is_file():
+            calc_py = platform_utils.venv_python(
+                platform_utils.resolve_venv(root, base, "calculation")
+            )
             sp.run(
                 [
-                    str(root / "calculation/Scripts/python.exe"),
+                    str(calc_py),
                     str(Path(__file__).with_name("calc_sheets.py")),
                     str(work / x),
                 ],
                 check=True,
                 timeout=90,
             )
-    o.verify(out, k, source=src, python=root / "env/Scripts/python.exe")
+    env_py = platform_utils.venv_python(
+        platform_utils.resolve_venv(root, base, "env")
+    )
+    o.verify(out, k, source=src, python=env_py)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 import papers
+import platform_utils
 
 
 def names(r):
@@ -66,9 +67,14 @@ def draw(data, out):
 
     @lru_cache(None)
     def font(face, size):
-        extension = ".ttc" if face.startswith("msyh") else ".ttf"
-        path = Path(os.getenv("WINDIR", "C:/Windows")) / "Fonts" / (face + extension)
-        return ImageFont.truetype(str(path), size)
+        bold = "bd" in face.lower() or "bold" in face.lower()
+        path = platform_utils.find_cjk_font(bold=bold)
+        if path is not None:
+            return ImageFont.truetype(str(path), size)
+        try:
+            return ImageFont.load_default(size=size)
+        except TypeError:
+            return ImageFont.load_default()
 
     def lines(value, size, limit=inner):
         """Wrap long IDs instead of reducing them to unreadable fine print."""

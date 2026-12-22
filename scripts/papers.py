@@ -50,6 +50,26 @@ SPECIAL = {k: read(k) for k in PROFILES if k not in STANDARD}
 COUNTS = {**STANDARD, **{k: len(v["chosen"]) for k, v in SPECIAL.items()}}
 
 
+def needs_media(profile):
+    """Return True only when the selected form requires ffmpeg/ffprobe."""
+    if profile not in PROFILES:
+        raise ValueError("Unknown form")
+    chosen = read(profile)["chosen"]
+    if any(t.startswith("video-") or t in FIELD_TASKS for t in chosen):
+        return True
+    try:
+        if __package__:
+            from . import local_trials
+        else:
+            import local_trials
+    except (OSError, ValueError):
+        return False
+    return any(
+        t in local_trials.TASKS and local_trials.TASKS[t].get("group") == "media"
+        for t in chosen
+    )
+
+
 def validate():
     # Verify all cross-paper relationships against the same fresh selections.
     forms = {key: read(key) for key in PROFILES}

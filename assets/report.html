@@ -270,6 +270,7 @@ function plainSuggestion(s){
  if(s==='建议保留')return '建议保留'
  if(s==='需核实')return '核对冲突或线索'
  if(s==='按插件管理')return '按插件管理'
+ if(s==='随项目管理')return '随项目管理'
  if(s==='系统内置')return '系统内置'
  if(s==='继续观察')return '先观察'
  return s||''
@@ -403,6 +404,15 @@ function renderSkillRow(r){
 
 // ---------- Priority Data & Cards ----------
 const staleRows=rows.filter(r=>r.suggestion==='可停用观察')
+const cleanupPlan=data.cleanup_plan||{}
+if((cleanupPlan.personal_moves?.length||0)+(cleanupPlan.unused_plugins?.length||0)>0){
+ const cList=(cleanupPlan.personal_moves||[]).map(m=>m.name).slice(0,5)
+ const cpNames=(cleanupPlan.unused_plugins||[]).map(p=>p.plugin).slice(0,5)
+ const parts=[]
+ if(cList.length)parts.push('个人 Skill：'+cList.join('、'))
+ if(cpNames.length)parts.push('零使用插件：'+cpNames.join('、'))
+ window._cleanupPrompt='请先逐项帮我核对这份可撤销停用建议（不要直接执行任何移动或删除），确认无影响后再由我决定是否移到停用目录：'+parts.join('；')
+}
 const problemRows=rows.filter(r=>(r.issues?.length>0)||r.copies>1||r.namesakes>1)
 const candPlugins=budget.recovery_plan?.candidate_plugins||[]
 const hasVisIssue=codexVis.omit_descriptions===true||stats.truncated>0||stats.no_desc>0
@@ -470,7 +480,7 @@ const g=stats.grouped||{}
 $('verdict').textContent=stats.entries
  ?(priorityCards.length?'装了 '+stats.entries+' 个 Skill，先看这 '+priorityCards.length+' 件事':'装了 '+stats.entries+' 个 Skill，目前状态很清爽')
  :'暂未扫描到已安装的 Skill'
-$('summary').textContent='个人 '+(g['个人']||0)+' 个 · 插件 '+(g['插件']||0)+' 个（'+stats.plugins+' 个插件）· 系统内置 '+(g['系统']||0)+' 个 · 近 30 天用过 '+stats.recent+' 个'
+$('summary').textContent='个人 '+(g['个人']||0)+' 个'+(g['项目']?' · 项目 '+g['项目']+' 个':'')+' · 插件 '+(g['插件']||0)+' 个（'+stats.plugins+' 个插件）· 系统内置 '+(g['系统']||0)+' 个 · 近 30 天用过 '+stats.recent+' 个'
 
 // Inline SVG budget bar (only when budget data or overflow exists)
 const estFull=budget.estimated_full_tokens||codexVis.estimated_full_tokens||0
@@ -546,6 +556,7 @@ if(staleRows.length){
  const sh=add(sec,'div','','section-head')
  add(sh,'h2','可先停用两周试试（个人 Skill）')
  add(sh,'p','模型看得到但超过 90 天没读过，挪走观察两周，随时可移回')
+ if(window._cleanupPrompt)sh.append(copyBtn(window._cleanupPrompt,'复制停用核对提示'))
  const list=add(sec,'div','','panel-list')
  for(const r of staleRows)list.append(renderSkillRow(r))
 }
@@ -618,7 +629,8 @@ if(!pluginEntries.length){
 // ---------- Panel 3: 全部清单 ----------
 add($('tab-all'),'span',String(stats.entries),'tab-count')
 let quickFilter='all', group='全部', shown=PAGE_SIZE
-for(const gname of ['全部','个人','插件','系统']){
+const groupChoices=['全部','个人',...(g['项目']?['项目']:[]),'插件','系统']
+for(const gname of groupChoices){
  const b=add($('groups'),'button',gname,gname===group?'on':'');b.type='button'
  b.onclick=()=>{group=gname;shown=PAGE_SIZE;syncGroupButtons();draw()}
 }
@@ -687,7 +699,9 @@ draw()
 
 // ---------- Footer: 数据范围与统计方法 ----------
 const mb=$('method-body')
-add(mb,'p','扫描范围：本机已知个人、共享及内置目录，Codex 最近会话的插件清单或启用配置，以及 Claude 已安装插件。相同真实路径已去重。未覆盖所有项目私有配置，条目总数不等于任一客户端实际可见数量。')
+add(mb,'p','扫描范围：本机已知个人、共享及内置目录（传 --workspace 时含项目级 Skill），Codex 最近会话的插件清单或启用配置，以及 Claude 已安装插件。相同真实路径已去重。条目总数不等于任一客户端实际可见数量。')
+if(data.sanitized)add(mb,'p','此报告为脱敏导出版本，已将用户主目录路径替换为 <USER_HOME>。')
+else add(mb,'p','隐私提示：本机离线报告含真实文件路径和用户名，请勿直接外发。如需分享，请让 AI 执行 doctor.py export-safe 生成脱敏报告。')
 add(mb,'p','分类：'+Object.entries(stats.grouped||{}).map(([k,v])=>k+' '+v).join(' · ')+' · 相同文件 '+stats.duplicate_groups+' 组')
 if(h.catalog_rows)add(mb,'p','Codex 最近清单 '+h.catalog_rows+' 项，本机匹配 '+stats.desktop+' 项。')
 add(mb,'p','已扫描 '+h.logs+' 份日志或会话库，排除 '+h.excluded+' 份疑似评测记录。Codex 合并为 '+h.codex_sessions+' 个会话'+(h.earliest_codex?'，最早开始于 '+h.earliest_codex:'')+'。跳过异常 '+h.errors+' 项。')

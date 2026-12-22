@@ -5,6 +5,7 @@ import os
 import re
 from datetime import datetime
 from pathlib import Path
+import platform_utils
 
 
 FILES = ("index.html", "share.png", "return.zip", "pairs.csv", "selection.csv", "results.json")
@@ -32,7 +33,7 @@ def projects(base):
     home = Path.home()
     candidates = {base}
     for value in os.environ.get("SHUMASTER_PROJECTS", "").split(os.pathsep):
-        if value and Path(value).is_absolute() and not value.startswith(("/", chr(92) * 2)):
+        if value and Path(value).is_absolute() and not platform_utils.is_network_or_unc_path(value):
             candidates.add(Path(value))
     for folder in (base.parent, home / "Documents", home / "Desktop",
                    home / "Downloads", home / "Documents/ChatGPT",
@@ -47,7 +48,7 @@ def projects(base):
             if marker.is_symlink() or marker.stat().st_size > 4096:
                 continue
             path = Path(marker.read_text("utf8"))
-            if path.is_absolute() and not str(path).startswith(("//", "\\\\")) and key(path) == marker.stem:
+            if path.is_absolute() and not platform_utils.is_network_or_unc_path(str(path)) and key(path) == marker.stem:
                 candidates.add(path)
         except (OSError, ValueError):
             continue

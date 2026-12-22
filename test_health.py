@@ -13,6 +13,12 @@ def save(p, body):
     p.write_text(body, "utf8")
 
 
+def backdate(p, days=120):
+    import os
+    ts = (dt.datetime.now() - dt.timedelta(days=days)).timestamp()
+    os.utime(p, (ts, ts))
+
+
 class HistoryTests(unittest.TestCase):
     def setUp(self):
         self.root=Path.cwd()/("health-test-"+uuid.uuid4().hex)
@@ -333,7 +339,9 @@ class HistoryTests(unittest.TestCase):
         d91 = (today - dt.timedelta(days=91)).isoformat()
         d89 = (today - dt.timedelta(days=89)).isoformat()
         for name in ("s89", "s91", "s0"):
-            save(self.root / f".agents/skills/{name}/SKILL.md", f"---\nname: {name}\ndescription: Desc\n---")
+            fp = self.root / f".agents/skills/{name}/SKILL.md"
+            save(fp, f"---\nname: {name}\ndescription: Desc\n---")
+            backdate(fp, 120)
         catalog = (
             "### Available skills\n- `r0` = `"
             + (self.root / ".agents/skills").as_posix()
@@ -413,6 +421,7 @@ class HistoryTests(unittest.TestCase):
         d2 = (today - dt.timedelta(days=2)).isoformat()
         save(self.root / ".codex/skills/demo/SKILL.md", self.path.read_text("utf8"))
         save(self.root / ".agents/skills/stale/SKILL.md", "---\nname: stale\ndescription: Old\n---")
+        backdate(self.root / ".agents/skills/stale/SKILL.md", 120)
         save(self.root / ".agents/skills/fresh/SKILL.md", "---\nname: fresh\ndescription: Used\n---")
         save(self.root / ".agents/skills/hidden/SKILL.md", "---\nname: hidden\ndescription: Cut\n---")
         plugin_skill = self.root / ".codex/plugins/cache/reg/myplug/1/skills/p1/SKILL.md"
@@ -664,6 +673,7 @@ class HistoryTests(unittest.TestCase):
         plugin_skill = self.root / ".codex/plugins/cache/reg/unusedplug/1/skills/u1/SKILL.md"
         save(plugin_skill, "---\nname: u1\ndescription: Completely unrelated audio mixer\n---")
         save(self.root / ".agents/skills/oldone/SKILL.md", "---\nname: oldone\ndescription: Unique old utility\n---")
+        backdate(self.root / ".agents/skills/oldone/SKILL.md", 120)
         catalog = (
             "### Available skills\n"
             f"- `r0` = `{(self.root / '.agents/skills').as_posix()}`\n"
@@ -727,6 +737,133 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(len(diff["newly_used"]), 1)
         self.assertEqual(diff["newly_used"][0]["name"], "a")
         self.assertEqual(diff["newly_used"][0]["old_suggestion"], "可停用观察")
+
+    def test_newly_installed_skill_not_marked_stale(self):
+        today = dt.date.today()
+        d120 = (today - dt.timedelta(days=120)).isoformat()
+        fresh_skill = self.root / ".agents/skills/just-installed/SKILL.md"
+        save(fresh_skill, "---\nname: just-installed\ndescription: Brand new skill\n---")
+        catalog = (
+            "### Available skills\n- `r0` = `"
+            + (self.root / ".agents/skills").as_posix()
+            + "`\n- just-installed: Brand new skill (file: r0/just-installed/SKILL.md)"
+        )
+        entries = [
+            dict(type="session_meta", payload=dict(id="new-1", cwd="daily", timestamp=d120 + "T09:00:00Z")),
+            dict(
+                type="response_item",
+                timestamp=d120 + "T09:00:01Z",
+                payload=dict(type="message", role="developer", content=[dict(text=catalog)]),
+            ),
+        ]
+        save(self.root / ".codex/sessions/new-1.jsonl", "\n".join(map(json.dumps, entries)))
+        res = health.Audit(self.root).run()
+        by_name = {r["name"]: r for r in res["rows"]}
+        self.assertEqual(by_name["just-installed"]["suggestion"], "继续观察")
+        self.assertIn("不足 90 天", by_name["just-installed"]["suggestion_note"])
+
+    def test_cjk_token_estimation(self):
+        zh_desc = "这是一个用于自动化分析财务报表并生成周报摘要的中文技能说明"
+        en_desc = "Analyze financial reports and produce weekly executive summaries"
+        zh_tok = health.row_est_tokens({"name": "zh-skill", "description": zh_desc})
+        en_tok = health.row_est_tokens({"name": "en-skill", "description": en_desc})
+        self.assertGreater(zh_tok, int(len(zh_desc) * 1.2))
+        self.assertGreater(zh_tok, len(zh_desc) // 4 * 4)
+        self.assertGreater(en_tok, 10)
+
+    def test_workspace_project_skills_discovery(self):
+        ws = self.root / "repo"
+        save(ws / ".claude/skills/team-lint/SKILL.md", "---\nname: team-lint\ndescription: Team lint rules\n---")
+        save(ws / ".agents/skills/team-deploy/SKILL.md", "---\nname: team-deploy\ndescription: Team deploy flow\n---")
+        res = health.Audit(self.root, workspace=ws).run()
+        by_name = {r["name"]: r for r in res["rows"]}
+        for name in ("team-lint", "team-deploy"):
+            self.assertEqual(by_name[name]["group"], "项目")
+            self.assertEqual(by_name[name]["suggestion"], "随项目管理")
+
+    def test_export_sanitized_redacts_home_paths(self):
+        hdir = self.root / "health" / "20261222-120000-abcde"
+        hdir.mkdir(parents=True)
+        fake_home = self.root
+        raw_path = (fake_home / ".agents/skills/secret-skill/SKILL.md").as_posix()
+        audit = dict(
+            date="2026-12-22",
+            rows=[
+                dict(
+                    name="secret-skill",
+                    group="个人",
+                    plugin="",
+                    clients=["Codex"],
+                    desktop=False,
+                    path=raw_path,
+                    description="Demo",
+                    intro="Demo",
+                    est_tokens=20,
+                    sessions=0,
+                    reads=0,
+                    recent=0,
+                    last="",
+                    signals=0,
+                    copies=1,
+                    namesakes=1,
+                    visibility="未知",
+                    suggestion="继续观察",
+                    suggestion_note="观察中",
+                    disable_guide=dict(
+                        mode="move_folder",
+                        disable_path=(fake_home / ".agents/skills-disabled/secret-skill").as_posix(),
+                        disable_hint="Move it",
+                        restore_hint=f"Move back to {raw_path}",
+                    ),
+                )
+            ],
+            summary=dict(entries=1, unique_names=1, desktop=0, used=0, recent=0, leads=0, no_trace=1, duplicate_groups=0, plugins=0, grouped={"个人": 1}, visible=0, no_desc=0, truncated=0, not_in_snapshot=0, visibility_unknown=1, disable_candidates=0, fix_visibility=0, issues=0, overlap_groups=0),
+            visibility=dict(codex=dict(has_snapshot=False, catalog_rows=0, omit_descriptions=None, budget_tokens=None, used_tokens=None, used_chars=None, estimated_full_tokens=20, omitted_count=None, warning=f"warn {raw_path}", descriptions_present=None), antigravity=dict(has_snapshot=False, catalog_rows=0, date="")),
+            plugins={},
+            budget=dict(estimated_full_tokens=20, all_estimated_tokens=20, by_client_tokens={"Codex": 20}, budget_tokens=None, top_skills=[], top_plugins=[], recovery_plan=None),
+            overlap_groups=[],
+            cleanup_plan=dict(read_only=True, personal_moves=[dict(name="secret-skill", source=raw_path, destination=raw_path, disable_cmd_ps=raw_path, disable_cmd_sh=raw_path, restore_cmd_ps=raw_path, restore_cmd_sh=raw_path)], unused_plugins=[]),
+            headline=[],
+            clients={},
+            history=dict(logs=0, excluded=0, codex_sessions=0, earliest_codex="", catalog_date="", catalog_rows=0, errors=0),
+            source="local",
+        )
+        save(hdir / "audit.json", json.dumps(audit, ensure_ascii=False))
+        out = health.export_sanitized(hdir, home=fake_home)
+        safe_json = out["audit"].read_text("utf8")
+        safe_html = out["report"].read_text("utf8")
+        self.assertIn("<USER_HOME>", safe_json)
+        self.assertNotIn(fake_home.name, safe_json)
+        self.assertNotIn(fake_home.name, safe_html)
+        self.assertIn("脱敏导出版本", safe_html)
+
+    def test_cleanup_plan_generated_read_only(self):
+        today = dt.date.today()
+        d120 = (today - dt.timedelta(days=120)).isoformat()
+        stale_fp = self.root / ".agents/skills/dusty/SKILL.md"
+        save(stale_fp, "---\nname: dusty\ndescription: Old unused skill\n---")
+        backdate(stale_fp, 120)
+        catalog = (
+            "### Available skills\n- `r0` = `"
+            + (self.root / ".agents/skills").as_posix()
+            + "`\n- dusty: Old unused skill (file: r0/dusty/SKILL.md)"
+        )
+        entries = [
+            dict(type="session_meta", payload=dict(id="cp-1", cwd="daily", timestamp=d120 + "T09:00:00Z")),
+            dict(
+                type="response_item",
+                timestamp=d120 + "T09:00:01Z",
+                payload=dict(type="message", role="developer", content=[dict(text=catalog)]),
+            ),
+        ]
+        save(self.root / ".codex/sessions/cp-1.jsonl", "\n".join(map(json.dumps, entries)))
+        res = health.Audit(self.root).run()
+        self.assertTrue(stale_fp.is_file())
+        cp = res["cleanup_plan"]
+        self.assertTrue(cp["read_only"])
+        self.assertEqual([m["name"] for m in cp["personal_moves"]], ["dusty"])
+        self.assertIn("Move-Item", cp["personal_moves"][0]["disable_cmd_ps"])
+        self.assertIn("mv ", cp["personal_moves"][0]["disable_cmd_sh"])
 
 
 if __name__ == "__main__":

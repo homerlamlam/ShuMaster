@@ -86,7 +86,7 @@ def verify(key, work, dest, verifier):
         cmd = [INDEX["python"], "-I", "-B", "-X", "utf8", str(PACK / "worker.py"),
                key, str(work.resolve())]
         run = subprocess.run(cmd, cwd=PACK, capture_output=True, timeout=850,
-                             creationflags=subprocess.CREATE_NO_WINDOW)
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         (dest / "log.txt").write_bytes(run.stdout + run.stderr)
         rows = [x[6:] for x in run.stdout.splitlines() if x.startswith(b"GRADE ")]
         if run.returncode or len(rows) != 1:

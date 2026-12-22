@@ -31,7 +31,7 @@ def main():
             or stage != "0"
             or not path.resolve().is_relative_to(ROOT)
             or path.is_symlink()
-            or name.lower().startswith(("health/", "runs/", ".env"))
+            or name.lower().startswith(("health/", "runs/", ".envs/", ".env"))
             or name.lower().endswith((".zip", ".log", ".pyc", "session.url.txt"))
             or (name.lower().endswith(".jsonl")
                 and name != "source/llm-prefix-cache-replay/environment/trace.jsonl")

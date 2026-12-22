@@ -75,3 +75,36 @@ class StaticReportTests(unittest.TestCase):
                     self.assertGreater(img.height, 800)
                 with self.assertRaises(ValueError):
                     share.draw(dict(data, rows=rows[:-1]), out / "bad.png")
+
+    def test_cross_platform_helpers_and_font_fallback(self):
+        from unittest.mock import patch
+        from PIL import Image
+        import papers, platform_utils, share
+
+        self.assertFalse(platform_utils.is_network_or_unc_path("/Users/alice/ShuMaster"))
+        self.assertFalse(platform_utils.is_network_or_unc_path("/home/alice/ShuMaster"))
+        self.assertTrue(platform_utils.is_network_or_unc_path("//server/share"))
+        self.assertTrue(platform_utils.is_network_or_unc_path("\\\\server\\share"))
+
+        spec = papers.read("screen")
+        rows = [
+            dict(
+                task=t,
+                off=dict(model="demo", effort="medium", prompt_hash="h", seconds=5.0, total=100, input_tokens=100, cached_input_tokens=0, output_tokens=0, uncached_plus_output=100, passed=1, tests=1, score=100, continuous=100.0, reads="", injected="", skill_count=0, assignment_status="关闭", skill_records=""),
+                on=dict(model="demo", effort="medium", prompt_hash="h", seconds=6.0, total=120, input_tokens=120, cached_input_tokens=0, output_tokens=0, uncached_plus_output=120, passed=1, tests=1, score=100, continuous=100.0, reads="", injected="", skill_count=1, assignment_status="自主选择", skill_records=""),
+            )
+            for t in spec["chosen"]
+        ]
+        m = dict(
+            off=dict(seconds=15.0, commands=1, total=300, input_tokens=300, cached_input_tokens=0, output_tokens=0, uncached_plus_output=300, passed=3, tests=3, score=100.0, continuous=100.0, median_seconds=5.0, reads=0, full=3),
+            on=dict(seconds=18.0, commands=1, total=360, input_tokens=360, cached_input_tokens=0, output_tokens=0, uncached_plus_output=360, passed=3, tests=3, score=100.0, continuous=100.0, median_seconds=6.0, reads=0, full=3),
+            score=dict(delta=0.0, win=0, tie=3, loss=0, sign_p=1.0),
+            continuous=dict(delta=0.0, win=0, tie=3, loss=0, sign_p=1.0),
+            wall=20.0,
+            with_grading=22.0,
+        )
+        with tempfile.TemporaryDirectory() as tmp, patch.object(platform_utils, "find_cjk_font", return_value=None):
+            png = Path(tmp) / "fallback.png"
+            share.draw(dict(agent="codex", skill="", selection=spec, summary=m, rows=rows), png)
+            with Image.open(png) as img:
+                self.assertEqual(img.width, 1080)

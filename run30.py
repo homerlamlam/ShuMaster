@@ -12,7 +12,7 @@ import antigravity
 import skill_choice
 import local_trials
 import domain_bridge
-import native, pilot30, grade30, report30, papers, model_catalog
+import native, pilot30, grade30, report30, papers, model_catalog, platform_utils
 from native import require
 
 
@@ -22,19 +22,46 @@ def sha(p):
 
 def verify_files():
     for path, digest in a.read(BASE / "manifest.json").items():
-        require(sha(BASE / path) == digest, "Changed file " + path)
+        p = BASE / path
+        if not p.is_file():
+            if path.startswith(("source/", "research/")):
+                raise RuntimeError(
+                    "Missing benchmark assets (sparse checkout?): "
+                    + path
+                    + ". Run `git sparse-checkout disable` before running benchmarks."
+                )
+            raise RuntimeError("Missing release file: " + path)
+        if sha(p) != digest:
+            raise RuntimeError(
+                "Changed release file: "
+                + path
+                + " (if caused by Git CRLF conversion, set `git config core.autocrlf false` and re-clone or download a fresh release zip)."
+            )
     papers.validate()
+
+
+def ensure_shared_venv(name):
+    req_file = BASE / (name + ".txt")
+    venv_dir = platform_utils.shared_venv_dir(BASE, name, req_file)
+    py = platform_utils.venv_python(venv_dir)
+    marker = venv_dir / ".synced"
+    wanted = platform_utils.requirements_digest(req_file)
+    if py.is_file() and marker.is_file() and marker.read_text("utf8").strip() == wanted:
+        return venv_dir
+    venv_dir.parent.mkdir(parents=True, exist_ok=True)
+    if not py.exists():
+        sp.run(["uv", "venv", "--python", "3.12.14", str(venv_dir)], check=True)
+    sp.run(
+        ["uv", "pip", "sync", "--python", str(py), str(req_file)],
+        check=True,
+    )
+    marker.write_text(wanted, encoding="utf8")
+    return venv_dir
 
 
 def prepare(root, form):
     for env in ("env", "calculation"):
-        py = root / env / "Scripts/python.exe"
-        if not py.exists():
-            sp.run(["uv", "venv", "--python", "3.12.14", str(root / env)], check=True)
-        sp.run(
-            ["uv", "pip", "sync", "--python", str(py), str(BASE / (env + ".txt"))],
-            check=True,
-        )
+        ensure_shared_venv(env)
     shutil.copyfile(form, root / "frozen.json")
     for k in a.read(form)["chosen"]:
         if k not in domain_bridge.TASKS or not (root / "source" / k / "prompt.txt").is_file():
@@ -221,6 +248,92 @@ def check_resume(root, form):
         require(len(prompts) == 1, "Unequal prompts: " + task)
 
 
+def _is_valid_saved_trial(root, cfg, arm, task, prompt_hash):
+    name = task + ".json"
+    saved = root / "runs" / arm / name
+    evidence = root / "evidence" / arm / name
+    if not saved.is_file() or not evidence.is_file():
+        return False
+    try:
+        run = a.read(saved)
+        ev = a.read(evidence)
+        if not (
+            isinstance(run, dict)
+            and isinstance(ev, dict)
+            and run.get("exit_code") == 0
+            and run.get("usage")
+            and (run.get("total") or 0) > 0
+            and run.get("prompt_hash") == prompt_hash
+        ):
+            return False
+        check_trial_config(run, ev, cfg, arm, task, before_probes=True)
+        thread = ev.get("thread")
+        return isinstance(thread, str) and bool(thread)
+    except (OSError, ValueError, RuntimeError):
+        return False
+
+
+def isolate_failed_trials(root, form):
+    """Archive partial/failed trials and re-stage clean inputs so resume can retry only them."""
+    ready = root / "ready.json"
+    require(ready.is_file() and a.read(ready) is True, "Incomplete setup. Use a new id.")
+    require(sha(root / "frozen.json") == sha(form), "Form changed")
+    require(
+        not (root.parent / (".stop-" + root.name)).is_file(),
+        "SHU_USER_STOP",
+    )
+    cfg = a.read(root / "config.json")
+    retry_stamp = time.strftime("%Y%m%d-%H%M%S")
+    isolated = []
+    for task in a.read(form)["chosen"]:
+        name = task + ".json"
+        for arm in ("on", "off"):
+            pre_path = root / "preflight" / arm / name
+            if not pre_path.is_file():
+                continue
+            pre = a.read(pre_path)
+            if _is_valid_saved_trial(root, cfg, arm, task, pre.get("prompt_hash")):
+                continue
+            saved = root / "runs" / arm / name
+            evidence = root / "evidence" / arm / name
+            trace_dir = root / "trace" / arm
+            traces = [trace_dir / (task + ext) for ext in (".jsonl", ".stderr")]
+            rejected = root / "rejected" / arm / task
+            work = root / arm / task
+            dirty = False
+            if isinstance(pre.get("inputs"), dict) and work.is_dir():
+                try:
+                    dirty = pilot30.input_snapshot(work, pre["inputs"]) != pre["inputs"]
+                except (OSError, ValueError):
+                    dirty = True
+            elif not work.is_dir():
+                dirty = True
+            has_partial = (
+                saved.exists()
+                or evidence.exists()
+                or rejected.exists()
+                or any(t.exists() for t in traces)
+                or dirty
+            )
+            if not has_partial:
+                continue
+            archive = root / "rejected" / ("retry-" + retry_stamp) / arm / task
+            archive.mkdir(parents=True, exist_ok=True)
+            for item, target_name in [
+                (saved, "run.json"),
+                (evidence, "evidence.json"),
+                (traces[0], "trace.jsonl"),
+                (traces[1], "trace.stderr"),
+                (rejected, "rejected"),
+                (work, "work"),
+            ]:
+                if item.exists():
+                    item.rename(archive / target_name)
+            pilot30.prepare_work(root, arm, task)
+            isolated.append((arm, task))
+    return isolated
+
+
 def trial(root, runner, cfg, arm, k):
     checkpoint(root, "trial " + arm + " " + k)
     file = k + ".json"
@@ -287,6 +400,13 @@ def execute(root, runner, cfg):
         except BaseException:
             for f in pending:
                 f.cancel()
+            if seen:
+                print(
+                    f"Run interrupted after {len(seen)} / {len(jobs)} completed answers. "
+                    f"Fix the issue and ask the user to confirm before running: "
+                    f"python -B -u run30.py resume --confirmed --retry-failed --id {root.name} ...",
+                    flush=True,
+                )
             raise
     require(len(seen) == len(jobs), "Incomplete paired experiment")
     checkpoint(root, "export")
@@ -309,9 +429,12 @@ def export_report(root, cfg, python=None):
         w.writeheader()
         w.writerows(source.get(k, {"task": k, "selected": 1}) for k in a.read(root / "frozen.json")["chosen"])
     a.save(report / "config.json", {k: v for k, v in cfg.items() if k != "inventory"})
+    default_py = platform_utils.venv_python(
+        platform_utils.resolve_venv(root, BASE, "env")
+    )
     sp.run(
         [
-            str(python or root / "env/Scripts/python.exe"),
+            str(python or default_py),
             "-B",
             str(BASE / "scripts/share.py"),
             str(report / "results.json"),
@@ -364,7 +487,13 @@ def parse_args(argv=None):
         "--workers", type=int, choices=range(1, 7), default=5,
         help="Concurrent answers (default: %(default)s)",
     )
+    p.add_argument(
+        "--retry-failed", action="store_true",
+        help="Archive partial/failed trials and re-stage clean inputs before resuming",
+    )
     args = p.parse_args(argv)
+    if args.retry_failed and args.mode != "resume":
+        p.error("--retry-failed can only be used with resume")
     if args.skill and not skill_choice.valid(args.skill):
         p.error("Invalid Skill name")
     if args.mode in ("run", "resume") and not args.form:
@@ -393,6 +522,14 @@ def main():
                 pilot30.read_card(BASE / "cards" / (task + ".md"))
     root = BASE / "runs" / args.id
     if args.mode == "resume":
+        if args.retry_failed:
+            isolated = isolate_failed_trials(root, papers.path(args.form))
+            if isolated:
+                print(
+                    "Isolated failed/partial trials for retry:",
+                    ", ".join(f"{arm}/{task}" for arm, task in isolated),
+                    flush=True,
+                )
         check_resume(root, papers.path(args.form))
     if args.mode in ("audit", "run", "resume"):
         import health
@@ -461,8 +598,14 @@ def main():
         ):
             require(flag in help_text, "Upgrade " + agent + " for " + flag)
     if args.mode != "probe":
-        for name in (["git"] if not runner else []) + ["uv", "ffmpeg", "ffprobe"]:
-            require(shutil.which(name), "Missing executable " + name)
+        needed = (["git"] if not runner else []) + ["uv"]
+        if papers.needs_media(profile):
+            needed += ["ffmpeg", "ffprobe"]
+        for name in needed:
+            require(
+                shutil.which(name),
+                f"Missing executable {name} (required for form {profile})",
+            )
     if args.mode == "check":
         print("Files and programs OK. Run probe to check login and skills.")
         return
@@ -501,7 +644,7 @@ def main():
                 check=True,
             )
         else:
-            sp.run(["uv", "venv", "--python", "3.12.14", str(root / "env")], check=True)
+            ensure_shared_venv("env")
     if args.mode == "run":
         for task in selected:
             if task in domain_bridge.TASKS:
