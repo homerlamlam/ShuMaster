@@ -12,14 +12,10 @@ class StaticReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             html = sample(Path(tmp))
             for token in ("__ADVICE__", "__DATA__", "fetch(", "XMLHttpRequest", "confirmRun",
-                          "syncModels", "addModel", "localhost", "127.0.0.1", "<form "):
+                          "syncModels", "addModel", "localhost", "127.0.0.1", "<form ", "<dialog", "innerHTML"):
                 self.assertNotIn(token, html)
-            self.assertIn("原对话", html)
-            self.assertIn("Skill 清单", html)
-            self.assertIn("证据漏斗", html)
-            self.assertIn("预算账单", html)
-            self.assertIn("extra-panels", html)
-            self.assertIn("停用指引", html)
+            for label in ("原对话", "优先处理", "按插件管理", "全部清单", "三步状态", "名词说明", "复制问 AI", "复制问 AI 跑分", "复制问 AI 测这个", "数据范围与统计方法"):
+                self.assertIn(label, html)
             self.assertFalse(hasattr(web_report, "make_server"))
 
     def test_papers(self):

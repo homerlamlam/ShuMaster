@@ -37,7 +37,7 @@ def sample(folder):
 class WebTests(unittest.TestCase):
     def test_offline_report(self):
         for width in (390, 1260):
-            page = self.browser.new_page(viewport={"width":width,"height":850})
+            page = self.browser.new_page(viewport={"width": width, "height": 850})
             self.addCleanup(page.close)
             errors, requests = [], []
             page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -45,13 +45,31 @@ class WebTests(unittest.TestCase):
             page.route("**/*", lambda route: route.abort())
             page.set_content(self.html)
             self.assertIn("帮我选", page.locator("#suggestion").inner_text())
+            # Default active tab is 优先处理
+            self.assertEqual(page.locator("#tab-priority").get_attribute("aria-selected"), "true")
+            self.assertTrue(page.locator("#panel-priority").is_visible())
+            self.assertFalse(page.locator("#panel-all").is_visible())
+            # Keyboard ArrowRight switches to 按插件管理
+            page.locator("#tab-priority").focus()
+            page.keyboard.press("ArrowRight")
+            self.assertEqual(page.locator("#tab-plugins").get_attribute("aria-selected"), "true")
+            self.assertTrue(page.locator("#panel-plugins").is_visible())
+            # Click 全部清单 and filter
+            page.locator("#tab-all").click()
+            self.assertTrue(page.locator("#panel-all").is_visible())
             page.locator("#query").fill("sheets")
-            self.assertIn("sheets",page.locator("#list").inner_text())
-            page.locator("#quick button").last.click()
-            self.assertEqual(page.locator("#usage").input_value(),"none")
-            self.assertEqual(page.locator("dialog, form, #choices, #settings").count(),0)
-            self.assertEqual(errors,[])
-            self.assertEqual(requests,[])
+            self.assertIn("sheets", page.locator("#list").inner_text())
+            page.locator("#query").fill("")
+            page.locator("#quick-filters button[data-q='unused']").click()
+            self.assertIn("notes", page.locator("#list").inner_text())
+            # No horizontal overflow
+            no_overflow = page.evaluate(
+                "document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"
+            )
+            self.assertTrue(no_overflow, f"Horizontal overflow at {width}px")
+            self.assertEqual(page.locator("dialog, form, #choices, #settings").count(), 0)
+            self.assertEqual(errors, [])
+            self.assertEqual(requests, [])
 
 
 def main():
