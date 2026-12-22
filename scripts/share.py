@@ -1,11 +1,16 @@
 """Render a local, portable PNG from a report or a return archive."""
 
-import papers
-import ast, json, os, sys, zipfile
-from pathlib import Path
+import ast
+import json
+import os
+import sys
+import zipfile
 from collections import Counter
 from functools import lru_cache
-from PIL import Image, ImageDraw, ImageFont
+from pathlib import Path
+from PIL import Image, ImageChops, ImageDraw, ImageFont
+
+import papers
 
 
 def names(r):
@@ -31,18 +36,32 @@ def draw(data, out):
     paired = m["continuous"]
     diff = paired["delta"]
     delta = f"{diff:+.2f}" if abs(diff) >= 0.005 else "0.00"
-    title = (papers.SPECIAL[profile]["title"] if profile in papers.SPECIAL else
-             {"screen": "极速体检", "quick": "快速跑分", "pro": "专业测评"}[profile])
+    title = (
+        papers.SPECIAL[profile]["title"]
+        if profile in papers.SPECIAL
+        else {"screen": "极速体检", "quick": "快速跑分", "pro": "专业测评"}[profile]
+    )
     client = data.get("agent", "")
     client = {
-        "agy": "Antigravity", "claude": "Claude Code",
-        "gemini": "Gemini CLI", "codex": "Codex",
+        "agy": "Antigravity",
+        "claude": "Claude Code",
+        "gemini": "Gemini CLI",
+        "codex": "Codex",
     }.get(client, client)
     model = label["model"].replace("gpt-", "GPT-").replace("-astra", " Astra")
     skill = data.get("skill")
-    navy, gold, paper = "#102750", "#ffca36", "#fcf5e9"
-    muted, pale = "#50617a", "#c8d6ed"
-    width, margin = 1080, 64
+
+    # Unified ShuMaster editorial palette
+    paper, card_bg, card_line = "#fcf5e9", "#ffffff", "#e5dccb"
+    navy, navy_line, navy_track = "#102750", "#2d456f", "#243b66"
+    gold, sand, slate = "#ffca36", "#fff1c5", "#8da2c4"
+    muted, pale = "#53647c", "#c8d6ed"
+    pos_fg, pos_bg = "#086a50", "#e2f6ee"
+    neg_fg, neg_bg = "#ae3224", "#fdece9"
+    neu_bg = "#eef2f7"
+    amber_fg = "#864500"
+
+    width, margin = 1080, 56
     inner = width - margin * 2
 
     @lru_cache(None)
@@ -65,7 +84,7 @@ def draw(data, out):
             yield value[:end]
             value = value[end:]
 
-    model_lines = list(lines(model, 52))
+    model_lines = list(lines(model, 48, 600))
     mode = "由模型自主选择 Skill"
     ordered = sorted(used, key=lambda n: (-used[n], n))
     if skill:
@@ -74,15 +93,26 @@ def draw(data, out):
     if sum(used.values()) > recorded:
         mode += " · 同一题可记录多项 Skill"
     records = [
-        (list(lines(("指定 · " if name == skill else "") + name, 34, inner - 152)), used[name])
+        (list(lines(("指定 · " if name == skill else "") + name, 30, inner - 240)), used[name])
         for name in ordered
     ]
-    # Expand only for unusually long identifiers or many distinct Skill records.
-    hero = 228 + 68 * len(model_lines)
-    table = hero + 332
-    footer = table + 436
-    list_top = footer + 166
-    height = list_top + max(78, sum(48 * len(parts) + 22 for parts, _ in records)) + 168
+
+    # Dynamic vertical layout so long names or many Skills never clip
+    hero_y = 178
+    model_h = 62 * len(model_lines)
+    hero_verdict_y = hero_y + model_h + (104 if skill else 74)
+    navy_y = hero_verdict_y + 320
+    navy_h = 412
+    card_y = navy_y + navy_h + 36
+    rec_body_h = (
+        78
+        if not records
+        else sum(42 * len(parts) + 34 for parts, _ in records)
+    )
+    card_h = 152 + rec_body_h + 26
+    footer_y = card_y + card_h + 36
+    height = footer_y + 112
+
     im = Image.new("RGB", (width, height), paper)
     d = ImageDraw.Draw(im)
 
@@ -91,62 +121,156 @@ def draw(data, out):
             size -= 1
         d.text((x, y), value, fill=color, font=font(face, size), anchor=anchor)
 
-    # Match the two-tone fries mark on the local dashboard.
-    for x, y in [(68, 60), (87, 52), (106, 60)]:
-        d.rounded_rectangle((x, y, x + 13, 91), 3, gold)
-    d.polygon([(64, 80), (124, 80), (116, 121), (72, 121)], navy)
-    text(144, 62, "薯大师", 48)
-    text(1016, 73, f"{title} · {len(rows)} 题", 35, limit=650, anchor="rt")
-    d.line((64, 155, 1016, 155), "#dad6ce", 2)
+    def pill(x, y, value, fg, bg, size=26, pad_x=18, pad_y=8, anchor="lt"):
+        f = font("msyhbd", size)
+        tw = f.getlength(value)
+        bw = int(tw + pad_x * 2)
+        bh = int(size * 1.25 + pad_y * 2)
+        x1 = x - bw if anchor == "rt" else x
+        y1 = y
+        d.rounded_rectangle((x1, y1, x1 + bw, y1 + bh), bh // 2, fill=bg)
+        d.text((x1 + bw / 2, y1 + bh / 2 - 1), value, fill=fg, font=f, anchor="mm")
+        return x1, y1, x1 + bw, y1 + bh
+
+    def blend_bird(x, y, max_w, max_h):
+        with Image.open(papers.BASE / "just-fries.png") as banner:
+            bird = banner.crop((int(banner.width * 0.585), 0, banner.width, banner.height)).convert("RGB")
+            # Normalize the banner's off-white background to pure white so multiply leaves zero box edge
+            bg_r, bg_g, bg_b = bird.getpixel((bird.width - 4, 4))
+            def make_lut(bg):
+                denom = max(1, bg - 4)
+                return [min(255, int(v * 255 / denom)) for v in range(256)]
+            bird = bird.point(make_lut(bg_r) + make_lut(bg_g) + make_lut(bg_b))
+            bird.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
+            bx = x - bird.width
+            by = y
+            bg_crop = im.crop((bx, by, bx + bird.width, by + bird.height))
+            merged = ImageChops.multiply(bg_crop, bird)
+            im.paste(merged, (bx, by))
+
+    # --- Section 1: Header ---
+    for x, y in [(margin + 4, 52), (margin + 22, 44), (margin + 40, 52)]:
+        d.rounded_rectangle((x, y, x + 12, 82), 3, gold)
+    d.polygon([(margin, 72), (margin + 56, 72), (margin + 49, 110), (margin + 7, 110)], navy)
+    text(margin + 74, 54, "薯大师", 44)
+    pill(width - margin, 56, f"{title} · {len(rows)} 题", amber_fg, sand, size=28, pad_x=22, pad_y=9, anchor="rt")
+    d.line((margin, 140, width - margin, 140), card_line, 2)
+
+    # --- Section 2: Model & Hero Verdict ---
+    blend_bird(width - margin, hero_y + 18, 360, 290)
     for i, line in enumerate(model_lines):
-        text(62, 189 + 68 * i, line, 52)
-    meta = "   /   ".join(filter(None, (client, label["effort"].upper())))
-    text(64, hero - 32, meta, 31, muted)
+        text(margin, hero_y + 62 * i, line, 48, limit=600)
+    meta = " · ".join(filter(None, (client, f"推理强度 {label['effort'].upper()}" if label.get("effort") else "")))
+    text(margin, hero_y + model_h + 6, meta, 28, muted, limit=600)
+    if skill:
+        pill(margin, hero_y + model_h + 48, "指定 Skill", amber_fg, sand, size=22, pad_x=14, pad_y=5)
 
-    # Use the bird from the right side of the original 3:1 brand banner.
-    with Image.open(papers.BASE / "just-fries.png") as banner:
-        bird = banner.crop((int(banner.width * .575), 0, banner.width, banner.height))
-        bird.thumbnail((428, 332), Image.Resampling.LANCZOS)
-        im.paste(bird, (width - bird.width, hero))
-    text(64, hero + 52, "开启 Skill 后的连续分变化", 37)
-    d.rounded_rectangle((66, hero + 259, 602, hero + 282), 10, gold)
-    text(54, hero + 110, delta, 194, navy, "segoeuib", 570)
+    delta_color = pos_fg if diff >= 0.005 else (neg_fg if diff <= -0.005 else navy)
+    text(margin, hero_verdict_y, "开启 Skill 后的连续分变化", 32, muted)
+    text(margin - 6, hero_verdict_y + 44, delta, 152, delta_color, "segoeuib", 620)
+    d.rounded_rectangle((margin, hero_verdict_y + 214, margin + 420, hero_verdict_y + 226), 6, gold)
 
-    d.rectangle((0, table, width, footer - 1), navy)
-    for i, (key, name) in enumerate((("win", "上升"), ("tie", "持平"), ("loss", "下降"))):
-        text(220 + 320 * i, table + 44, f"{paired[key]} 题{name}", 36, "white", anchor="mt")
-    d.line((64, table + 121, 1016, table + 121), "#405579", 2)
-    for y, caption in [(158, "Skill 状态"), (221, "连续分"), (301, "总 Token"), (366, "累计作答时间")]:
-        text(64, table + y, caption, 33, pale)
-    for arm, x, name in (("off", 628, "关闭"), ("on", 1016, "开启")):
-        group = m[arm]
-        text(x, table + 158, name, 33, pale, anchor="rt")
-        text(x, table + 209, f"{group['continuous']:.2f}", 62,
-             gold if arm == "on" else "white", "segoeuib", 310, "rt")
-        total = group.get("total")
-        tokens = f"{total:,}" if total is not None else "—"
-        text(x, table + 298, tokens, 40, "white", "segoeuib", 310, "rt")
-        seconds = group.get("seconds")
-        duration = "—" if seconds is None else (
-            f"{seconds / 60:.1f} 分钟" if seconds >= 60 else f"{seconds:.1f} 秒"
-        )
-        text(x, table + 363, duration, 36, "white", limit=310, anchor="rt")
+    px = margin
+    py = hero_verdict_y + 244
+    for label_txt, fg, bg in [
+        (f"{paired['win']} 题上升", pos_fg if paired["win"] else muted, pos_bg if paired["win"] else neu_bg),
+        (f"{paired['loss']} 题下降", neg_fg if paired["loss"] else muted, neg_bg if paired["loss"] else neu_bg),
+        (f"{paired['tie']} 题持平", muted, neu_bg),
+    ]:
+        _, _, x2, _ = pill(px, py, label_txt, fg, bg, size=26, pad_x=18, pad_y=7)
+        px = x2 + 14
 
-    text(64, footer + 44, "Skill 读取或注入记录", 42)
-    text(1016, footer + 47, f"{recorded} / {len(rows)} 题", 38, anchor="rt")
-    text(64, footer + 106, mode, 32, muted)
-    y = list_top
+    # --- Section 3: Deep-Indigo Comparison Card ---
+    d.rounded_rectangle((margin, navy_y, width - margin, navy_y + navy_h), 24, fill=navy)
+    bar_x1, bar_x2 = margin + 178, width - margin - 210
+    bar_w = bar_x2 - bar_x1
+    for idx, (arm, arm_label, fill_col, num_col) in enumerate([
+        ("off", "关闭 Skill", slate, "#ffffff"),
+        ("on", "开启 Skill", gold, gold),
+    ]):
+        ry = navy_y + 58 + idx * 96
+        val = m[arm]["continuous"]
+        pct = max(0.0, min(1.0, val / 100.0))
+        text(margin + 36, ry + 12, arm_label, 28, pale)
+        d.rounded_rectangle((bar_x1, ry + 16, bar_x2, ry + 42), 13, fill=navy_track)
+        if pct > 0:
+            fw = max(24, int(bar_w * pct))
+            d.rounded_rectangle((bar_x1, ry + 16, bar_x1 + fw, ry + 42), 13, fill=fill_col)
+        text(width - margin - 36, ry - 4, f"{val:.2f}", 50, num_col, "segoeuib", 180, "rt")
+
+    d.line((margin + 36, navy_y + 248, width - margin - 36, navy_y + 248), navy_line, 2)
+
+    def fmt_tok(val):
+        return f"{val:,}" if val is not None else "—"
+
+    def fmt_dur(sec):
+        if sec is None:
+            return "—"
+        return f"{sec / 60:.1f} 分钟" if sec >= 60 else f"{sec:.1f} 秒"
+
+    off_tot, on_tot = m["off"].get("total"), m["on"].get("total")
+    tok_delta = f" ({100 * (on_tot / off_tot - 1):+.1f}%)" if (off_tot and on_tot is not None) else ""
+    text(margin + 36, navy_y + 278, f"总 Token{tok_delta}", 25, pale)
+    text(margin + 36, navy_y + 320, f"{fmt_tok(off_tot)} → {fmt_tok(on_tot)}", 30, "#ffffff", "msyhbd", 490)
+
+    right_col = margin + 540
+    d.line((right_col - 26, navy_y + 278, right_col - 26, navy_y + 368), navy_line, 2)
+    text(right_col, navy_y + 278, "累计作答时间", 25, pale)
+    text(
+        right_col,
+        navy_y + 320,
+        f"{fmt_dur(m['off'].get('seconds'))}  →  {fmt_dur(m['on'].get('seconds'))}",
+        30,
+        "#ffffff",
+        limit=width - margin - 36 - right_col,
+    )
+
+    # --- Section 4: White Card for Skill Records ---
+    d.rounded_rectangle(
+        (margin, card_y, width - margin, card_y + card_h),
+        24,
+        fill=card_bg,
+        outline=card_line,
+        width=2,
+    )
+    text(margin + 36, card_y + 34, "Skill 读取或激活记录", 36, navy)
+    pill(
+        width - margin - 36,
+        card_y + 32,
+        f"{recorded} / {len(rows)} 题",
+        pos_fg if recorded else muted,
+        pos_bg if recorded else neu_bg,
+        size=26,
+        pad_x=18,
+        pad_y=7,
+        anchor="rt",
+    )
+    text(margin + 36, card_y + 92, mode, 27, muted, limit=inner - 72)
+    d.line((margin + 36, card_y + 138, width - margin - 36, card_y + 138), "#eee6d8", 2)
+
+    y = card_y + 158
     if not records:
-        text(64, y + 12, "本轮没有检测到读取或注入记录", 34)
-    for parts, count in records:
-        text(1016, y + 12, f"{count} 题", 32, muted, anchor="rt")
-        for part in parts:
-            text(64, y + 12, part, 34)
-            y += 48
-        y += 22
-    d.line((64, height - 143, 1016, height - 143), "#dad6ce", 2)
-    text(64, height - 113, "分差按未舍入的成绩计算，显示时保留两位小数。", 30, muted)
-    text(64, height - 67, "同轮配对，两组每题各答一次。分差不能归因于单个 Skill。", 30, muted)
+        text(margin + 36, y + 12, "本轮未检测到 Skill 读取或注入记录", 30, muted)
+    else:
+        total_tasks = max(1, len(rows))
+        for parts, count in records:
+            text(width - margin - 36, y + 2, f"{count} 题", 28, muted, anchor="rt")
+            for part in parts:
+                text(margin + 36, y, part, 30, amber_fg if (skill and part.startswith("指定 · ")) else navy)
+                y += 42
+            # Sleek frequency mini-bar
+            mx1, mx2 = margin + 36, width - margin - 36
+            mw = mx2 - mx1
+            d.rounded_rectangle((mx1, y + 4, mx2, y + 12), 4, fill=sand)
+            if count > 0:
+                fw = max(12, int(mw * min(1.0, count / total_tasks)))
+                d.rounded_rectangle((mx1, y + 4, mx1 + fw, y + 12), 4, fill=gold)
+            y += 34
+
+    # --- Section 5: Footer ---
+    text(margin, footer_y, "同轮配对，两组每题各答一次 · 分差按未舍入成绩计算，显示保留两位小数。", 25, muted)
+    text(margin, footer_y + 42, "分差反映整套配置在本次试卷上的表现，不可直接归因于单个 Skill。", 25, muted)
+
     im.save(out, optimize=True)
 
 

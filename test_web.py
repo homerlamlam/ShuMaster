@@ -30,3 +30,48 @@ class StaticReportTests(unittest.TestCase):
             self.assertTrue(item["scoring"])
         all_info = web_report.papers_info(include_experimental=True)
         self.assertEqual(set(all_info), set(run30.papers.COUNTS))
+
+    def test_benchmark_report_and_share_card(self):
+        import io
+        from PIL import Image
+        import papers, report30, share
+
+        spec = papers.read("screen")
+        tasks = spec["chosen"]
+        for diff, reads, off_tot, on_tot in [
+            (10.0, "spreadsheets,data-analysis", 1000, 1200),
+            (-5.0, "", 0, 500),
+        ]:
+            rows = [
+                dict(
+                    task=t,
+                    off=dict(model="gpt-6.3-astra", effort="medium", prompt_hash="h", seconds=10.0, total=off_tot, input_tokens=off_tot, cached_input_tokens=0, output_tokens=0, uncached_plus_output=off_tot, passed=5, tests=10, score=0, continuous=70.0, reads="", injected="", skill_count=0, assignment_status="关闭", skill_records=""),
+                    on=dict(model="gpt-6.3-astra", effort="medium", prompt_hash="h", seconds=12.0, total=on_tot, input_tokens=on_tot, cached_input_tokens=0, output_tokens=0, uncached_plus_output=on_tot, passed=6 if diff > 0 else 4, tests=10, score=0, continuous=70.0 + diff, reads=reads if i == 0 else "", injected="", skill_count=5, assignment_status="自主选择", skill_records=reads if i == 0 else ""),
+                )
+                for i, t in enumerate(tasks)
+            ]
+            m = dict(
+                off=dict(seconds=30.0, commands=3, total=off_tot * 3, input_tokens=off_tot * 3, cached_input_tokens=0, output_tokens=0, uncached_plus_output=off_tot * 3, passed=15, tests=30, score=0.0, continuous=70.0, median_seconds=10.0, reads=0, full=0),
+                on=dict(seconds=36.0, commands=4, total=on_tot * 3, input_tokens=on_tot * 3, cached_input_tokens=0, output_tokens=0, uncached_plus_output=on_tot * 3, passed=18 if diff > 0 else 12, tests=30, score=0.0, continuous=70.0 + diff, median_seconds=12.0, reads=1 if reads else 0, full=0),
+                score=dict(delta=0.0, win=0, tie=3, loss=0, sign_p=1.0),
+                continuous=dict(delta=diff, win=3 if diff > 0 else 0, tie=0, loss=3 if diff < 0 else 0, sign_p=0.25),
+                wall=40.0,
+                with_grading=45.0,
+            )
+            cfg = dict(provider="codex", workers=5, profile="screen")
+            with tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp)
+                report30.render(out, rows, m, cfg)
+                html = (out / "index.html").read_text("utf8")
+                for bad in ("fetch(", "XMLHttpRequest", "<form ", "<dialog", "innerHTML"):
+                    self.assertNotIn(bad, html)
+                for ok in ("逐题成绩", "成绩与用量", "展开完整 Token 与耗时明细", "如何解读"):
+                    self.assertIn(ok, html)
+                png = out / "share.png"
+                data = dict(agent="codex", skill="", selection=spec, summary=m, rows=rows)
+                share.draw(data, png)
+                with Image.open(png) as img:
+                    self.assertEqual(img.width, 1080)
+                    self.assertGreater(img.height, 800)
+                with self.assertRaises(ValueError):
+                    share.draw(dict(data, rows=rows[:-1]), out / "bad.png")

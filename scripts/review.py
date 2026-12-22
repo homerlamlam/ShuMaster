@@ -128,29 +128,44 @@ def outputs(root, arm, task, dest, prefix):
 
 
 STYLE = (Path(__file__).resolve().parents[1] / "assets/theme.css").read_text("utf8") + """
-body {padding:0 28px 36px;max-width:1240px}
-nav,h2 {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-nav {font-size:14px;margin-left:auto;color:var(--muted)}
-nav a,article a {display:inline-block;padding:10px 0}
-h1 {margin-bottom:18px}
-h3 {font-size:16px;margin:18px 0 6px}
-section,article {min-width:0}
-main {display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0 12px}
-article {padding:22px;background:var(--wash);border-radius:var(--radius)}
-article+article {background:var(--cream)}
-article p {margin:10px 0 14px}
-.workbook {padding:10px 14px;background:white;border-radius:10px;overflow-wrap:anywhere}
-pre {font:inherit;white-space:pre-wrap;max-height:22em;overflow:auto;margin:6px 0 10px;line-height:1.75}
-details,article div {border-top:1px solid #173e8324}
-details pre {background:white;padding:16px;font-size:14px;border-radius:10px}
-video,img,audio {display:block;width:100%;max-height:390px;margin:12px 0 4px;object-fit:contain}
-strong {font-size:26px}
-body>nav {border-top:1px solid var(--line);margin-top:14px}
+body {padding:0 28px 44px;max-width:1240px}
+nav {display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:14px;margin-left:auto;color:var(--muted)}
+nav a,article a {display:inline-block;padding:8px 0}
+h1 {font-size:26px;margin:4px 0 12px}
+.summary-strip {display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;padding:14px 18px;background:var(--cream);border-radius:14px;margin-bottom:14px;font-size:14.5px}
+.summary-strip b {font-family:var(--digits);font-size:16px;color:var(--ink)}
+.pill {display:inline-block;font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.pill.good {background:#e2f6ee;color:var(--positive)}
+.pill.bad {background:#fdece9;color:var(--negative)}
+.pill.warn {background:var(--sand);color:var(--amber)}
+.pill.plain {background:var(--wash);color:var(--muted)}
+.prompt-box {border:1px solid var(--line);border-radius:12px;padding:0 16px;background:var(--paper);margin-bottom:18px}
+.prompt-box>summary {font-weight:600;color:var(--accent);padding:11px 0;min-height:42px}
+.prompt-box pre {background:var(--wash);padding:14px;border-radius:10px;font-size:13.5px}
+main {display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:14px 0 16px}
+article {padding:20px 22px;border-radius:16px;border:1px solid var(--line);min-width:0}
+article.arm-off {background:var(--wash);border-top:4px solid #7b8ca4}
+article.arm-on {background:var(--cream);border-top:4px solid var(--gold)}
+article header-row,article h2 {display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:18px;margin:0 0 12px}
+article strong {font:800 28px/1.1 var(--digits);color:var(--ink)}
+dl.kv {display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px 12px;margin:0 0 12px;padding:10px 12px;background:rgba(255,255,255,.72);border-radius:10px;font-size:13.5px}
+dl.kv dt {color:var(--muted);font-weight:600}
+dl.kv dd {margin:0;color:var(--ink);overflow-wrap:anywhere}
+h3 {font-size:14.5px;font-weight:700;color:var(--ink);margin:16px 0 6px}
+.workbook {padding:10px 14px;background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere;font-size:13.5px}
+pre {font:inherit;white-space:pre-wrap;max-height:22em;overflow:auto;margin:6px 0 10px;line-height:1.7;font-size:14px}
+details,article .file-item {border-top:1px solid rgba(16,39,80,.10)}
+details pre {background:var(--paper);padding:14px;font-size:13.5px;border-radius:10px;border:1px solid var(--line)}
+.file-item {padding:8px 0}
+video,img,audio {display:block;width:100%;max-height:390px;margin:10px 0 4px;object-fit:contain;border-radius:8px}
+.foot-note {font-size:13px;color:var(--muted);margin:8px 0 14px}
+body>nav {border-top:1px solid var(--line);padding-top:12px;margin-top:8px}
 @media(max-width:740px){
  main {grid-template-columns:1fr}
- body {padding:0 16px 28px}
+ body {padding:0 14px 28px}
  article {padding:16px}
- nav {width:100%;gap:8px}
+ dl.kv {grid-template-columns:1fr;gap:2px}
+ nav {width:100%;gap:8px;margin-left:0}
  nav span {order:-1;width:100%}
 }
 """
@@ -184,20 +199,27 @@ def build(root, rows, labels):
         if not body or not all(body in p for p in prompts.values()):
             body = "当前题卡与记录无法核对，请以各组实际提示词为准。"
         same = r["off"]["prompt_hash"] == r["on"]["prompt_hash"]
-        html = f"""<!doctype html><html lang="zh"><meta charset="utf-8">
+        off_sc, on_sc = r["off"]["continuous"], r["on"]["continuous"]
+        dval = on_sc - off_sc
+        d_cls = "good" if dval > 0.0049 else ("bad" if dval < -0.0049 else "plain")
+        hash_cls = "good" if same else "warn"
+        hash_txt = "两组提示词一致" if same else "两组提示词不同"
+        html = f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · 薯大师</title>
-<style>{STYLE}</style><header><b class="brand">薯大师</b>{nav}</header><h1>{title}</h1><section><details><summary>题目原文</summary><pre>{escape(body)}</pre></details>
-<small>两组任务提示词哈希{"一致" if same else "不同"} · 下方展示发送给客户端的任务提示词，不含客户端内部系统指令。</small></section><main>"""
+<style>{STYLE}</style><header><b class="brand">薯大师</b>{nav}</header><h1>{title}</h1>
+<div class="summary-strip"><span>关闭组 <b>{off_sc:.2f} 分</b> → 开启组 <b>{on_sc:.2f} 分</b></span><span class="pill {d_cls}">{dval:+.2f}</span><span class="pill {hash_cls}">{hash_txt}</span></div>
+<details class="prompt-box"><summary>查看题目原文</summary><pre>{escape(body)}</pre></details>
+<main>"""
         for arm, label in (("off", "关闭组"), ("on", "开启组")):
             row = r[arm]
             answer = reply(root / "trace" / arm / (task + ".jsonl"))
             files = outputs(root, arm, task, dest, f"q{n}-{arm}-")
             reads = row.get("skill_records") or row.get("reads") or row.get("injected") or "无记录"
-            html += f"""<article><h2>{label}<strong>{row['continuous']:.2f} 分</strong></h2>
-<p>{row['seconds']:.1f} 秒 · {row['total']:,} Token<br>Skill 读取或注入 · {escape(reads)}</p>
-<details><summary>查看完整任务提示词</summary><pre>{escape(prompts[arm])}</pre></details>
+            html += f"""<article class="arm-{arm}"><h2>{label}<strong>{row['continuous']:.2f} 分</strong></h2>
+<dl class="kv"><dt>耗时</dt><dd>{row['seconds']:.1f} 秒</dd><dt>Token</dt><dd>{row['total']:,}</dd><dt>Skill 记录</dt><dd>{escape(reads)}</dd></dl>
+<details><summary>查看完整任务提示词（不含客户端系统指令）</summary><pre>{escape(prompts[arm])}</pre></details>
 <h3>模型最终回复</h3><pre>{escape(answer)}</pre><h3>交付物与过程文件</h3>{files}</article>"""
-        html += "</main><p>列出作答目录新增的常用媒体、文档和代码文件，不含原始输入。下载后请先检查内容。</p>" + nav + "</html>"
+        html += '</main><p class="foot-note">列出作答目录新增的常用媒体、文档和代码文件，不含原始输入。下载后请先检查内容。</p>' + nav + '</html>'
         (dest / f"q{n}.html").write_text(html, "utf8")
         links[task] = f'<br><a id="q{n}" href="{dest.name}/q{n}.html">查看明细 →</a>'
     return links

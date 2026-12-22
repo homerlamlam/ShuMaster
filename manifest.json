@@ -510,10 +510,10 @@
   "scripts/pilot30.py": "3ce4558a43524104b96113f15bb50480af7f8afba5e860f664c432ad828e94d8",
   "scripts/rebuild_manifest.py": "90242ee56d3667eea1235933d68c1e6b0466df0145e8a497c14d3cb8fa16dad5",
   "scripts/replay30.py": "76b3b402192400fb271d62b69465a4a9a7d6cb05134d5211d28f2d93a0b9803f",
-  "scripts/report30.py": "e4ff68d3cba23c386388c34485f0e34d80b3f9e40035af7997312e2d0aaf0fe0",
-  "scripts/review.py": "82023a2965855fed18d21efa9a9ccbc7a869b80e060172cd2b11ddaa8bc769a1",
+  "scripts/report30.py": "8accadf610abc4a6462eacde80dc8db9046ec58065b5eb8baac04973160b9019",
+  "scripts/review.py": "e340fc08743c7529ba31f2312e3f595d3ab6c9997d1ac9940b3140cb0f8c6035",
   "scripts/run_history.py": "24684556252869d9a9a03e802878ab8cd80bdc5b8771ba373327802fb3eb939c",
-  "scripts/share.py": "e9310b66eb0f146b46561c58a9143352dd4165440e3187dfff1d1dbc3da7afbe",
+  "scripts/share.py": "ed86255379aa49926c10ddc143ccf5a2efd50a77f64dc962953b02cddc8ae7f9",
   "scripts/skill_choice.py": "207862201620c2d6bab2b139e42ed86420cfdd261b3586ca49ed6e5d6e58ad3d",
   "scripts/skill_evidence.py": "c1b910d847a364ad8cdedbfcc7118c2bc8394ee94f2fb5dfe25a7d3bce631b12",
   "scripts/tri_forms.py": "39134e9330c3297ed356b6f0c2f738bb9b82351d3eb0f94c01882392d51dfd9e",
@@ -852,5 +852,5 @@
   "test_sales.py": "06aa23c00864488b21188cdc27a1c5ebccfd3fd839e5b7c50d35bf85eb1e272a",
   "test_sheet_candidates.py": "3a286459cbdb5a5506e4ad2d947855cfc5197df8654c3e67c5e89ee581dc07a4",
   "test_verifier.py": "fe9fef09a45839f59d461eaa452c5c1e8fa2a32f08a284e4a1c8aa2dc5d3b37c",
-  "test_web.py": "272baf3dcdac14637c27e6c4fe7ebebd9e0d991323d07695185389e27a658201"
+  "test_web.py": "a794550c3c5b1ca987b41fd71d219a0d79289060dff247b3b9a4918cf8a453ef"
 }
