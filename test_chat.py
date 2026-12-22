@@ -1,0 +1,186 @@
+"""Agent conversation flow, read-only reports and native client fixtures."""
+import io, json, sys, tempfile, threading, unittest
+from pathlib import Path
+from unittest.mock import patch
+import run30
+import doctor
+import web_report
+import model_catalog
+import papers
+
+class RunnerTests(unittest.TestCase):
+    def test_workers(self):
+        for agent in doctor.AGENTS:
+            for form in papers.PROFILES:
+                cmd = ["run", "--agent", agent, "--form", form]
+                self.assertEqual(run30.parse_args(cmd).workers, 5)
+                self.assertEqual(run30.parse_args(cmd + ["--workers", "1"]).workers, 1)
+
+    def test_screen_parallel_pairs(self):
+        barrier = threading.Barrier(5, timeout=5)
+        tasks = ["a", "b", "c"]
+
+        def answer(root, runner, cfg, arm, task):
+            if (arm, task) != ("off", "c"):
+                barrier.wait()
+            return arm, task
+
+        with (
+            patch("run30.sha", return_value="hash"),
+            patch("run30.a.read", return_value={"chosen": tasks}),
+            patch("run30.trial", side_effect=answer),
+            patch("run30.grade30.grade") as grade,
+            patch("run30.export_report") as export,
+            patch("sys.stdout", new_callable=io.StringIO),
+        ):
+            cfg = dict(form="hash", workers=run30.parse_args(["run", "--form", "screen"]).workers)
+            run30.execute(Path.cwd(), None, cfg)
+            self.assertCountEqual(
+                [call.args[1:] for call in grade.call_args_list],
+                [(arm, task) for task in tasks for arm in ("on", "off")],
+            )
+            export.assert_called_once()
+
+
+class ChatTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+
+    def test_private_review(self):
+        import hashlib
+        import review
+
+        task = "field-privacy"
+        prompt = "<script>danger</script>"
+        row = dict(prompt_hash=hashlib.sha256(prompt.encode()).hexdigest(),
+                   continuous=88, seconds=30, total=456, reads="test")
+        report = self.base / "report"
+        report.mkdir()
+        src = self.base / "source" / task / "environment"
+        src.mkdir(parents=True)
+        (src / "demo.mp4").write_bytes(b"input")
+        for arm in ("off", "on"):
+            work = self.base / arm / task
+            work.mkdir(parents=True)
+            (work / "edit.mp4").write_bytes(b"abcdef")
+            (work / "demo.mp4").write_bytes(b"input")
+            (work / ".env").write_bytes(b"secret")
+            (work / "result.html").write_text(prompt)
+            pre = self.base / "preflight" / arm
+            pre.mkdir(parents=True)
+            (pre / (task + ".json")).write_text(json.dumps(dict(prompt=prompt)))
+            trace = self.base / "trace" / arm
+            trace.mkdir(parents=True)
+            (trace / (task + ".jsonl")).write_text(json.dumps(dict(
+                type="item.completed", item=dict(type="agent_message",
+                phase="final_answer", text=arm + " result"))))
+        review.build(self.base, [dict(task=task, off=row, on=row)], {})
+        dest, = report.glob("review-*")
+        page = (dest / "q1.html").read_bytes()
+        self.assertIn(b"off result", page)
+        self.assertIn(b"on result", page)
+        self.assertEqual(page.count(b"&lt;script&gt;"), 4)
+        for forbidden in (b"<script>", b"demo.mp4", b"secret"):
+            self.assertNotIn(forbidden, page)
+
+    def test_model_families(self):
+        examples = {
+            "deepseek-ai/DeepSeek-V4-Pro": "DeepSeek", "MiniMax-M3": "MiniMax",
+            "zai-org/GLM-5.1": "GLM", "Qwen3-Coder-Plus": "Qwen",
+            "moonshotai/kimi-k2.5": "Kimi", "doubao-seed-code": "豆包",
+            "hy3-preview": "混元", "ernie-5": "文心", "xiaomi/mimo-v2-pro": "MiMo",
+            "step-3.5-flash": "阶跃星辰", "baichuan2": "百川", "grok-4": "Grok",
+            "meta-llama/llama-4": "Llama", "unknown": "其他",
+        }
+        for key, name in examples.items():
+            self.assertEqual(model_catalog.family(key, ""), name)
+        self.assertEqual(model_catalog.family("x", "智谱清言"), "GLM")
+        for bad in ("../glm", "x/../glm", "/glm", "x//glm", "a/b/c", "-m", "a b"):
+            self.assertIsNone(model_catalog.MODEL_ID.fullmatch(bad))
+        result = model_catalog.parse("agy", "zai/glm-5-high\tGLM 5 (High)")
+        self.assertEqual(result["zai/glm-5"]["options"]["high"], ["zai/glm-5-high", "default"])
+        self.assertEqual(result["zai/glm-5"]["family"], "GLM")
+
+    def test_configured_provider(self):
+        import os
+        path = self.base / "settings.json"
+        path.write_text(json.dumps({"env": {
+            "ANTHROPIC_BASE_URL": "https://example.invalid",
+            "ANTHROPIC_AUTH_TOKEN": "private-credential",
+            "ANTHROPIC_MODEL": "MiniMax-M3",
+            "ANTHROPIC_DEFAULT_SONNET_MODEL": "deepseek-v4-pro",
+        }}))
+        with patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.base)}, clear=True):
+            models = model_catalog.claude_models()
+            self.assertEqual(set(models), {"MiniMax-M3", "deepseek-v4-pro", "default"})
+            self.assertNotIn("private-credential", json.dumps(models))
+            self.assertNotIn("example.invalid", json.dumps(models))
+
+    def test_catalog(self):
+        raw = json.dumps({"models": [
+            dict(slug="new", visibility="list", supported_reasoning_levels=[
+                {"effort": "ultra"}, {"effort": "future"}]),
+            dict(slug="private", visibility="hide"),
+        ]})
+        models = model_catalog.parse("codex", raw)
+        self.assertNotIn("private", models)
+        self.assertEqual(models["new"]["options"]["future"], ["new", "future"])
+        self.assertNotIn("low", models["new"]["options"])
+        with self.assertRaises(ValueError):
+            model_catalog.parse("agy", "login required")
+        agy = model_catalog.parse("agy", "x-high\tX (High)\nx-low\tX (Low)")
+        self.assertEqual(agy["x"]["options"], {
+            "high": ["x-high", "default"], "low": ["x-low", "default"]})
+
+    def test_conversation_scan(self):
+        from method.audit_web import sample
+        import health
+        sample(self.base)
+        fake = dict(summary=dict(entries=4, recent=2), history=dict(errors=0))
+        (self.base/"audit.json").write_text(json.dumps(fake))
+        with (patch.object(health,"scan",return_value=self.base),
+              patch.object(web_report,"detect",return_value=["codex"]),
+              patch("subprocess.Popen",side_effect=AssertionError),
+              patch("sys.stdout",new_callable=io.StringIO) as output):
+            doctor.main([])
+        result = json.loads(output.getvalue().split("CHAT_RESULT=")[1])
+        self.assertEqual(result["summary"],fake["summary"])
+        self.assertFalse(result["benchmark_started"])
+        self.assertEqual(result["installed_clients"],["codex"])
+
+    def test_consent_before_any_model_work(self):
+        for mode in ("probe","run","resume"):
+            args = [mode,"--agent","codex","--model","demo","--form","screen"]
+            with (patch.object(sys,"argv",["run30.py",*args]),
+                  patch.object(run30,"probes",side_effect=AssertionError),
+                  self.assertRaisesRegex(RuntimeError,"confirmation in chat")):
+                run30.main()
+
+    def test_no_web_or_standalone_provider(self):
+        with patch("sys.stderr",new_callable=io.StringIO):
+            with self.assertRaises(SystemExit):
+                doctor.main(["--serve","demo"])
+            with self.assertRaises(SystemExit):
+                run30.parse_args(["probe","--agent","api.demo","--confirmed"])
+
+    def test_progress_and_stop_by_id(self):
+        root = self.base/"runs"/"chat-test"
+        root.mkdir(parents=True)
+        (root/"frozen.json").write_text(json.dumps(papers.read("screen")))
+        with patch.object(doctor,"BASE",self.base), patch.object(doctor,"verify"):
+            for action in ("status","stop","status"):
+                with patch("sys.stdout",new_callable=io.StringIO) as output:
+                    doctor.main([action,"--id","chat-test"])
+                result = json.loads(output.getvalue().split("CHAT_RESULT=")[1])
+                self.assertEqual(result["expected_answers"],6)
+                self.assertFalse(result["complete"])
+                self.assertEqual(result["stop_requested"],(root.parent/".stop-chat-test").exists())
+            self.assertTrue(result["stop_requested"])
+
+    def test_native_discovery_only_requests_selected_client(self):
+        with (patch.object(web_report,"detect",return_value=["codex","agy"]),
+              patch.object(model_catalog,"discover",return_value={"demo":{}, "default":{}}) as discover):
+            self.assertEqual(web_report.models("codex")["catalog"],{"demo":{}})
+            discover.assert_called_once_with("codex")

@@ -323,6 +323,12 @@ class Audit:
     def discover(self):
         for base, client in [
             (self.home / ".agents/skills", "共享"),
+            (self.home / ".config/opencode/skills", "OpenCode"),
+            (self.home / ".qwen/skills", "Qwen Code"),
+            (self.home / ".kimi/skills", "Kimi CLI"),
+            (self.home / ".cursor/skills", "Cursor"),
+            (self.home / ".cline/skills", "Cline"),
+            (self.home / ".roo/skills", "Roo Code"),
             (self.cod / "skills", "Codex"),
             (self.home / ".claude/skills", "Claude Code"),
             (self.gem / "skills", "Gemini CLI"),

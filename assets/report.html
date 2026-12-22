@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; media-src data:; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>薯大师 · 体检与跑分</title>
+<title>薯大师 · Skill 体检报告</title>
 <style>
 __THEME__
 main {max-width:1216px;margin:auto;padding:0 36px 60px}
@@ -82,8 +82,9 @@ input::placeholder {color:var(--muted);opacity:1}
  .detail {margin:0 8px}
 }
 </style>
-<main><header><b class="brand">薯大师</b><div class="row"><span id="date"></span><a href="#races">Skill 跑分</a><a href="#inventory">Skill 清单</a></div></header>
+<main><header><b class="brand">薯大师</b><div class="row"><span id="date"></span><a href="#inventory">Skill 清单</a></div></header>
 <section id="compare" class="band"><div><h1>Skill 体检</h1><p id="summary"></p></div><div id="quick"></div></section>
+__ADVICE__
 <section id="inventory"><div class="between"><h2 id="count"></h2><div class="row"><select id="usage" aria-label="按使用情况筛选"><option value="">全部记录</option><option value="recent">最近 30 天</option><option value="used">有使用记录</option><option value="leads">仅有线索</option><option value="none">暂无记录</option><option value="desktop">Codex 会话清单</option><option value="copies">相同文件</option></select><select aria-label="按建议筛选" id="action"><option value="">全部建议</option></select></div></div>
 <nav><div id="groups"></div><input type="search" id="query" placeholder="搜索名称、用途或插件" aria-label="搜索 Skill"></nav>
 <div class="panel" id="list"></div></section>

@@ -7,6 +7,9 @@ from datetime import datetime
 from pathlib import Path
 
 
+FILES = ("index.html", "share.png", "return.zip", "pairs.csv", "selection.csv", "results.json")
+
+
 def registry():
     return Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local/share") / "ShuMaster/projects"
 

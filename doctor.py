@@ -1,21 +1,16 @@
-"""ShuMaster entry point for a local agent. No model execution during the initial scan."""
-
+"""Local tools for the user's agent. No listener, browser or model call on scan."""
 import argparse
+import hashlib
 import json
-import os
-import re
-import subprocess
-import sys
-import time
 from pathlib import Path
-from urllib.request import build_opener, ProxyHandler
+import re
+import sys
 
 BASE = Path(__file__).resolve().parent
+AGENTS = ("agy", "claude", "codex", "gemini")
 
 
 def verify():
-    import hashlib
-
     for name, digest in json.loads((BASE / "manifest.json").read_bytes()).items():
         p = BASE / name
         if (
@@ -25,70 +20,44 @@ def verify():
             raise RuntimeError("Changed release file: " + name)
 
 
-def open_report(folder, show=True):
-    marker = folder / "session.url.txt"
-    flags = (0x00000008 | 0x00000200) if os.name == "nt" else 0
-    with (folder / "service.log").open("ab") as log:
-        child = subprocess.Popen(
-            [sys.executable, "-B", str(BASE / "doctor.py"), "--serve", folder.name],
-            cwd=BASE,
-            stdin=subprocess.DEVNULL,
-            stdout=log,
-            stderr=log,
-            creationflags=flags,
-            start_new_session=os.name != "nt",
-        )
-    client = build_opener(ProxyHandler({}))
-    for _ in range(160):
-        if child.poll() is not None:
-            break
-        time.sleep(0.1)
-        if not marker.is_file():
-            continue
-        link = marker.read_text("ascii").strip()
-        if not re.fullmatch(r"http://127\.0\.0\.1:\d+/[\w-]{40,50}/", link):
-            continue
-        try:
-            with client.open(link + "state", timeout=2) as resp:
-                if resp.status != 200:
-                    continue
-        except OSError:
-            continue
-        print("LOCAL_REPORT=" + link, flush=True)
-        if show:
-            try:
-                if os.name == "nt":
-                    os.startfile(link)
-                else:
-                    import webbrowser
-
-                    webbrowser.open(link)
-            except OSError:
-                pass
-        return link
-    raise RuntimeError(
-        "Local service did not start. Check " + str(folder / "service.log")
-    )
-
-
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--no-open", action="store_true")
-    p.add_argument("--serve", help=argparse.SUPPRESS)
-    args = p.parse_args()
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", nargs="?", default="scan",
+                        choices=("scan", "models", "papers", "history", "status", "stop"))
+    parser.add_argument("--id")
+    parser.add_argument("--agent", choices=AGENTS)
+    parser.add_argument("--no-open", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
     verify()
     sys.path.insert(0, str(BASE / "scripts"))
-    if args.serve:
-        if not re.fullmatch(r"\d{8}-\d{6}-[a-f0-9]{5}", args.serve):
-            p.error("Invalid report id")
-        import web_report
-
-        web_report.serve(BASE / "health" / args.serve)
-        return
-    import health
-
-    folder = health.scan()
-    open_report(folder, not args.no_open)
+    import web_report
+    if args.action == "scan":
+        import health
+        folder = health.scan()
+        result = web_report.summary(folder)
+    elif args.action == "models":
+        if not args.agent:
+            parser.error("Specify the current agent with --agent")
+        result = web_report.models(args.agent)
+    elif args.action == "papers":
+        result = web_report.papers_info()
+    elif args.action == "history":
+        import run_history
+        result, _ = run_history.scan(run_history.projects(BASE), None, run_history.FILES)
+    else:
+        if not args.id or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", args.id):
+            parser.error("Specify the original run ID")
+        root = BASE / "runs" / args.id
+        if not root.is_dir() or root.resolve() != root:
+            parser.error("Unknown run")
+        result = web_report.progress(root)
+        if args.action == "stop" and not result["complete"]:
+            flag = root.parent / (".stop-" + args.id)
+            if not flag.exists():
+                with flag.open("x"):
+                    pass
+            result["stop_requested"] = True
+    print("CHAT_RESULT=" + json.dumps(result), flush=True)
 
 
 if __name__ == "__main__":

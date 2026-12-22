@@ -332,6 +332,13 @@ def export_report(root, cfg, python=None):
             z.write(report / name, name)
     report30.local_review(root)
     print("RETURN:", result)
+    metrics = a.read(report / "results.json")["summary"]
+    print("CHAT_RESULT=" + json.dumps(dict(
+        id=root.name, agent=cfg["provider"], model=cfg["model"],
+        off=metrics["off"]["continuous"], on=metrics["on"]["continuous"],
+        delta=metrics["continuous"]["delta"], tokens={arm:metrics[arm]["total"] for arm in ("on","off")},
+        seconds=metrics["with_grading"], report=str(report / "index.html")
+    )), flush=True)
 
 
 def parse_args(argv=None):
@@ -342,9 +349,8 @@ def parse_args(argv=None):
     )
     p.add_argument("--form", choices=papers.PROFILES,
                    type=lambda key: "video-screen" if key == "video" else key)
-    p.add_argument(
-        "--view", action="store_true", help="Open local static report after audit"
-    )
+    p.add_argument("--confirmed", action="store_true",
+                   help="Agent confirms explicit consent in the current conversation")
     p.add_argument(
         "--recent-audit",
         action="store_true",
@@ -368,6 +374,10 @@ def parse_args(argv=None):
 
 def main():
     args = parse_args()
+    if args.mode in ("run", "resume", "probe"):
+        require(args.confirmed, "Ask for confirmation in chat before using model quota")
+        require(args.agent != "auto" and args.model != "default",
+                "Confirm a specific client and model in chat")
     require(re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]{0,39}", args.id), "Invalid id")
     require(
         model_catalog.MODEL_ID.fullmatch(args.model)
@@ -407,27 +417,12 @@ def main():
         else:
             folder = health.scan()
         if args.mode == "audit":
-            if args.view:
-                from doctor import open_report
-
-                open_report(folder)
             return
     profile = args.form or "screen"
     form = papers.path(profile)
     selected = papers.read(profile)["chosen"]
     print("Form", profile, len(selected), "pairs", flush=True)
     agent = native.select(args.agent)
-    if agent == "agy" and args.mode in ("run", "resume") and args.model == "default":
-        if sys.stdin.isatty():
-            print("Choose a model ID from agy models")
-            sp.run([*native.which("agy"), "models"], check=True)
-            args.model = input("Model ID: ").strip()
-        require(
-            args.model != "default"
-            and model_catalog.MODEL_ID.fullmatch(args.model),
-            "Use --model with an ID from agy models to keep both arms fixed",
-        )
-
     for k in [
         "OMP_NUM_THREADS",
         "OPENBLAS_NUM_THREADS",

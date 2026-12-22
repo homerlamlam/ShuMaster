@@ -44,7 +44,7 @@ class ResumeTests(unittest.TestCase):
         self.last = "3d-scan-calc"
 
     def attempt(self, effort="medium"):
-        args = run30.parse_args(["resume", "--id", "sample", "--agent", "codex", "--model",
+        args = run30.parse_args(["resume", "--confirmed", "--id", "sample", "--agent", "codex", "--model",
                                  "demo", "--form", "screen", "--effort", effort])
         with (
             patch.object(run30, "BASE", self.base),

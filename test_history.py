@@ -6,7 +6,6 @@ from pathlib import Path
 
 from run30 import a, papers
 import run_history
-import web_report
 
 
 class HistoryTests(unittest.TestCase):
@@ -29,7 +28,7 @@ class HistoryTests(unittest.TestCase):
 
     def read_entry(self):
         a.save(self.report / "results.json", self.result)
-        item, _ = run_history.entry(self.root, None, web_report.FILES, self.current)
+        item, _ = run_history.entry(self.root, None, run_history.FILES, self.current)
         return item
 
     def test_selection_identifies_form_without_private_config(self):

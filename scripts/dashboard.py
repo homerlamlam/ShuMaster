@@ -1,8 +1,6 @@
-"""Assemble the local audit page and benchmark controls."""
+"""Assemble the local audit page for read-only inspection."""
 
-import model_catalog
 import papers
-import skill_choice
 import base64
 import csv
 import json
@@ -74,29 +72,8 @@ def build(folder, audit):
     template = template.replace("__THEME__", (assets / "theme.css").read_text("utf8"))
     bird = base64.b64encode((BASE / "just-fries.png").read_bytes()).decode("ascii")
     template = template.replace("__BIRD__", bird)
-    template = template.replace(
-        "</style>", (assets / "runner.css").read_text("utf8") + "</style>", 1
-    )
-    template = template.replace(
-        '<section id="inventory">',
-        (assets / "runner.html").read_text("utf8") + '<section id="inventory">',
-        1,
-    )
-    template = template.replace(
-        "</script></html>",
-        "</script><script>"
-        + (assets / "runner.js").read_text("utf8").replace(
-            "__SKILLS__", json.dumps(skill_choice.choices(audit["rows"]))
-        ).replace(
-            "__PREVIEWS__", json.dumps(combined_previews()).replace("<", "\\u003c")
-        ).replace(
-            "__PAPERS__", json.dumps(papers.SPECIAL).replace("<", "\\u003c")
-        ).replace(
-            "__FAMILIES__", json.dumps(list(model_catalog.FAMILIES))
-        ).replace(
-            "__MODELS__", json.dumps(model_catalog.presets()).replace("<", "\\u003c")
-        )
-        + "</script></html>",
-    )
+    template = template.replace("__ADVICE__", (assets / "runner.html").read_text("utf8"))
+    template = template.replace("</style>", (assets / "runner.css").read_text("utf8") + "</style>", 1)
+    template = template.replace("</script></html>", (assets / "runner.js").read_text("utf8") + "</script></html>")
     html = template.replace("__DATA__", data)
     (folder / "index.html").write_text(html, encoding="utf8")

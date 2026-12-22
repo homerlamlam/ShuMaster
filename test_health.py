@@ -51,6 +51,13 @@ class HistoryTests(unittest.TestCase):
             "\n".join(map(json.dumps, entries)),
         )
 
+    def test_additional_skill_directories(self):
+        for folder in (".config/opencode", ".qwen", ".kimi", ".cursor", ".cline", ".roo"):
+            save(self.root / folder / "skills/example/SKILL.md", "demo")
+        audit = health.Audit(self.root)
+        audit.discover()
+        self.assertEqual(len(audit.files), 7)
+
     def test_calls(self):
         self.log("one")
         self.log("two")
