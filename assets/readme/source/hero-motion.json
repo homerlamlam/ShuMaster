@@ -1,0 +1,32 @@
+{
+  "width": 1200,
+  "fps": 24,
+  "duration": 5.0,
+  "colors": 256,
+  "dither": "none",
+  "transparent_color": "#ff00ff",
+  "alpha_threshold": 128,
+  "clip_to_base_alpha": true,
+  "max_size_mb": 1.5,
+  "reveals": [
+    {
+      "id": "title-highlight",
+      "axis": "x",
+      "start": 0.25,
+      "end": 1.05,
+      "exit": {"start": 4.15, "end": 4.92}
+    }
+  ],
+  "layers": [
+    {
+      "id": "card-budget",
+      "enter": {"start": 0.40, "end": 1.25, "from": [44, -12]},
+      "exit": {"start": 4.15, "end": 4.92, "to": [16, -6]}
+    },
+    {
+      "id": "card-delta",
+      "enter": {"start": 0.85, "end": 1.70, "from": [-32, 16]},
+      "exit": {"start": 4.15, "end": 4.92, "to": [-12, 8]}
+    }
+  ]
+}
