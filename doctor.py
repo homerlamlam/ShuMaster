@@ -23,9 +23,12 @@ def verify():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", nargs="?", default="scan",
-                        choices=("scan", "models", "papers", "history", "status", "stop"))
+                        choices=("scan", "models", "papers", "history", "status", "stop", "diff"))
     parser.add_argument("--id")
+    parser.add_argument("--old")
+    parser.add_argument("--new")
     parser.add_argument("--agent", choices=AGENTS)
+    parser.add_argument("--all", action="store_true")
     parser.add_argument("--no-open", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     verify()
@@ -40,7 +43,9 @@ def main(argv=None):
             parser.error("Specify the current agent with --agent")
         result = web_report.models(args.agent)
     elif args.action == "papers":
-        result = web_report.papers_info()
+        result = web_report.papers_info(include_experimental=args.all)
+    elif args.action == "diff":
+        result = web_report.diff(old_id=args.old, new_id=args.new)
     elif args.action == "history":
         import run_history
         result, _ = run_history.scan(run_history.projects(BASE), None, run_history.FILES)

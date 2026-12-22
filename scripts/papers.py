@@ -15,6 +15,25 @@ TRIALS = {"trial7": 7, "trial18": 18}
 LOCAL = {"trial36": 36, "office8": 8, "dev8": 8, "media8": 8}
 DOMAINS = domain_bridge.FORMS
 PROFILES = (*STANDARD, *DOMAINS, *LOCAL, *TRIALS, *VIDEO, *TOPICS[1:], "all")
+EXPERIMENTAL = (*DOMAINS, *LOCAL, *TRIALS)
+CORE_PROFILES = tuple(k for k in PROFILES if k not in EXPERIMENTAL)
+ESTIMATES = {
+    "screen": dict(
+        minutes=9,
+        tokens_median=1_060_000,
+        source="四轮 Astra 历史串行记录（含缓存，不含安装、探针与判分）",
+    ),
+    "quick": dict(
+        minutes=68,
+        tokens_median=8_220_000,
+        source="四轮 Astra 历史串行记录（含缓存，不含安装、探针与判分）",
+    ),
+    "pro": dict(
+        minutes=100,
+        tokens_median=11_720_000,
+        source="四轮 Astra 历史串行记录（含缓存，不含安装、探针与判分）",
+    ),
+}
 
 
 def path(key):

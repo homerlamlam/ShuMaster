@@ -14,6 +14,9 @@ bench = a.bench
 
 class CodexTests(unittest.TestCase):
     def setUp(self):
+        stdout_patch = patch("sys.stdout", new_callable=io.StringIO)
+        stdout_patch.start()
+        self.addCleanup(stdout_patch.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()

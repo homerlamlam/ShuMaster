@@ -85,8 +85,9 @@ input::placeholder {color:var(--muted);opacity:1}
 <main><header><b class="brand">薯大师</b><div class="row"><span id="date"></span><a href="#inventory">Skill 清单</a></div></header>
 <section id="compare" class="band"><div><h1>Skill 体检</h1><p id="summary"></p></div><div id="quick"></div></section>
 __ADVICE__
-<section id="inventory"><div class="between"><h2 id="count"></h2><div class="row"><select id="usage" aria-label="按使用情况筛选"><option value="">全部记录</option><option value="recent">最近 30 天</option><option value="used">有使用记录</option><option value="leads">仅有线索</option><option value="none">暂无记录</option><option value="desktop">Codex 会话清单</option><option value="copies">相同文件</option></select><select aria-label="按建议筛选" id="action"><option value="">全部建议</option></select></div></div>
+<section id="inventory"><div class="between"><h2 id="count"></h2><div class="row"><select id="usage" aria-label="按使用情况筛选"><option value="">全部记录</option><option value="recent">最近 30 天</option><option value="used">有使用记录</option><option value="leads">仅有线索</option><option value="none">暂无记录</option><option value="desktop">Codex 会话清单</option><option value="copies">相同文件</option><option value="truncated">被截断 / 去简介</option><option value="disable">可停用观察</option><option value="issues">存在质检问题</option></select><select aria-label="按建议筛选" id="action"><option value="">全部建议</option></select></div></div>
 <nav><div id="groups"></div><input type="search" id="query" placeholder="搜索名称、用途或插件" aria-label="搜索 Skill"></nav>
+<div id="extra-panels"></div>
 <div class="panel" id="list"></div></section>
 <footer><details><summary>数据范围与计算方法</summary><p id="method"></p><p>记录来自显式注入、已完成的 Skill 工具调用或读取 SKILL.md 的成功线索。主会话和子任务按会话归并，文档中提到技能名称不计入使用。旧版本和无法核实的调用单列。记录缺失时无法判断是否用过。运行目录仅保留在本机，分享前请核对个人路径及名称。</p></details></footer></main>
 <script>
@@ -107,23 +108,69 @@ for(const [n,title,key] of [[stats.used,'有使用记录','used'],[stats.recent,
   draw();$('usage').focus({preventScroll:true});$('inventory').scrollIntoView()
  }
 }
+const codexVis=data.visibility?.codex
+if(codexVis&&(codexVis.omit_descriptions===true||stats.truncated>0||stats.no_desc>0)){
+ const parts=[]
+ if(codexVis.omitted_count)parts.push('省略 '+codexVis.omitted_count+' 条')
+ else if(stats.truncated>0)parts.push('疑似截断 '+stats.truncated+' 条')
+ if(stats.no_desc>0)parts.push(stats.no_desc+' 条简介被移除')
+ else if(codexVis.omit_descriptions===true)parts.push('全部简介被移除')
+ add(dash,'p','Codex 目录超出上下文预算：'+parts.join('、')+'。模型看不到或只看到名称，不等同于 Skill 没用。','muted')
+}
 const coverage=fold(dash,'来源与统计范围')
 add(coverage,'p',Object.entries(stats.grouped).map(([k,v])=>k+' '+v).join('　·　')+'　·　相同文件 '+stats.duplicate_groups+' 组')
 if(h.catalog_rows)add(coverage,'p','Codex 最近清单 '+h.catalog_rows+' 项，其中 '+stats.desktop+' 项在本机匹配。其他客户端与系统目录也会计入本地条目。')
 add(coverage,'p','已扫描 '+h.logs+' 份日志或会话库，排除 '+h.excluded+' 份疑似评测记录。近 30 天属于有使用记录的子集。')
 
 for(const [k,c] of Object.entries(data.clients))add(coverage,'p',k+'　'+(c.scanned?'扫描 '+c.scanned+' 份':'未找到可用记录')+'　排除 '+c.excluded+' 份'+(c.errors?'　异常 '+c.errors:''))
-add(coverage,'p','Codex 合并为 '+h.codex_sessions+' 个会话'+(h.earliest_codex?'，最早开始于 '+h.earliest_codex:'')+'。Antigravity 数据库只识别部分读取线索。总计跳过异常 '+h.errors+' 项。')
+add(coverage,'p','Codex 合并为 '+h.codex_sessions+' 个会话'+(h.earliest_codex?'，最早开始于 '+h.earliest_codex:'')+'。Antigravity 数据库读取部分清单与线索。总计跳过异常 '+h.errors+' 项。')
+
+const budget=data.budget
+if(budget&&(budget.top_plugins?.length||budget.recovery_plan)){
+ const bpanel=fold(dash,'预算账单与恢复建议')
+ if(budget.budget_tokens!=null)add(bpanel,'p','估算目录总占用 ~'+budget.estimated_full_tokens+' Token，参考预算 '+budget.budget_tokens+' Token。')
+ else add(bpanel,'p','Codex 范围估算目录总占用 ~'+budget.estimated_full_tokens+' Token。')
+ if(budget.recovery_plan?.candidate_plugins?.length){
+  const rp=budget.recovery_plan
+  const names=rp.candidate_plugins.map(p=>p.plugin+'（'+p.count+' 条，~'+p.est_tokens+' Token）').join('、')
+  add(bpanel,'p','可优先停用零使用插件：'+names+'，合计释放 ~'+rp.recoverable_tokens+' Token'+(rp.target_tokens!=null?(rp.reaches_budget?'，预计可回到预算内。':'，仍需继续精简。'):'。'))
+ }
+ for(const p of (budget.top_plugins||[])){
+  add(bpanel,'p',p.plugin+'　'+p.count+' 条　~'+p.est_tokens+' Token（'+p.share_pct+'%）　历史使用 '+p.used+' / 近 30 天 '+p.recent)
+ }
+}
+
+const extraPanels=$('extra-panels')
+const pluginEntries=Object.entries(data.plugins||{})
+if(pluginEntries.length){
+ const ppanel=fold(extraPanels,'插件汇总视图 · '+pluginEntries.length+' 个插件')
+ ppanel.id='plugin-panel'
+ for(const [pname,ps] of pluginEntries.sort((a,b)=>(b[1].est_tokens||0)-(a[1].est_tokens||0)||a[0].localeCompare(b[0]))){
+  const row=add(ppanel,'p','')
+  const btn=add(row,'button',pname)
+  btn.onclick=()=>{group='插件';$('usage').value='';$('action').value='';$('query').value=pname;draw();$('inventory').scrollIntoView()}
+  add(row,'span','　'+ps.count+' 条 · 使用 '+ps.used+' / 近 30 天 '+ps.recent+(ps.est_tokens!=null?' · ~'+ps.est_tokens+' Token':'')+(ps.last?' · 最近 '+ps.last:''),'muted')
+ }
+}
+const overlaps=data.overlap_groups||[]
+if(overlaps.length){
+ const opanel=fold(extraPanels,'功能重叠组 · '+overlaps.length+' 组')
+ opanel.id='overlap-panel'
+ for(const g of overlaps){
+  const names=g.members.map(m=>m.name+(m.recent?'（近30天用过）':m.reads?'（曾用过）':'（无记录）')).join('、')
+  add(opanel,'p','相似度 '+Math.round(g.max_similarity*100)+'%：'+names+(g.shared_terms?.length?'　共同词：'+g.shared_terms.join('、'):''))
+ }
+}
 
 $('method').textContent='范围为本机已知个人、共享及内置目录，Codex 最近会话的插件清单或启用配置，以及 Claude 已安装插件。相同真实路径去重。未覆盖所有项目私有配置，条目总数不等于任一客户端实际可见数量。'
 let group='全部'
-for(const a of new Set(rows.map(r=>r.action)))add($('action'),'option',a).value=a
+for(const a of new Set(rows.map(r=>r.suggestion||r.action)))add($('action'),'option',a).value=a
 function draw(){
  $('groups').replaceChildren();$('list').replaceChildren()
  const search=$('query').value.trim().toLowerCase()
  for(const g of ['全部','个人','插件','系统'])add($('groups'),'button',g,g===group?'on':'').onclick=()=>{group=g;draw()}
- const u=$('usage').value
- const list=rows.filter(r=>(group==='全部'||group===r.group)&&(!$('action').value||r.action===$('action').value)&&(!u||({recent:r.recent,used:r.sessions,leads:!r.sessions&&r.signals,none:!r.sessions&&!r.signals,desktop:r.desktop,copies:r.copies>1})[u])&&[r.name,r.description,r.intro,r.plugin,...r.clients].join(' ').toLowerCase().includes(search))
+ const u=$('usage').value,av=$('action').value
+ const list=rows.filter(r=>(group==='全部'||group===r.group)&&(!av||(r.suggestion||r.action)===av)&&(!u||({recent:r.recent,used:r.sessions,leads:!r.sessions&&r.signals,none:!r.sessions&&!r.signals,desktop:r.desktop,copies:r.copies>1,truncated:r.visibility==='被截断'||r.visibility==='去简介可见',disable:r.suggestion==='可停用观察',issues:r.issues?.length>0})[u])&&[r.name,r.description,r.intro,r.plugin,...r.clients].join(' ').toLowerCase().includes(search))
  $('count').textContent='Skill 清单 · '+list.length
  if(!list.length)add($('list'),'p','没有符合条件的 Skill').id='empty'
  for(const r of list){
@@ -132,8 +179,20 @@ function draw(){
  add(info,'p',r.intro)
  add(info,'p',(r.sessions?r.sessions+' 个会话'+(r.last?'　最近 '+r.last:''):r.signals?'仅有待核实线索':'暂无使用记录')+(r.desktop?'　·　Codex 清单':''),'muted')
  add(s,'span',r.plugin||r.group,'muted')
- add(s,'span',r.action,'tag '+(r.sessions?'good':r.action==='核对副本'?'warn':''))
- const inner=add(d,'div','','detail');add(inner,'b',r.note)
+ const label=r.suggestion||r.action
+ add(s,'span',label,'tag '+(label==='建议保留'||r.sessions?'good':label==='需核实'||label==='需先修可见性'||r.action==='核对副本'?'warn':''))
+ const inner=add(d,'div','','detail');add(inner,'b',r.suggestion_note||r.note)
+ add(inner,'p','证据漏斗：已安装 · 可见性 '+(r.visibility||'未知')+' · 读取 '+(r.funnel?.read||(r.reads?'有记录':'暂无记录'))+' · 照做 待测 · 值得 待测')
+ if(r.visibility_note)add(inner,'p',r.visibility_note,'muted')
+ if(r.est_tokens)add(inner,'p','目录估算 ~'+r.est_tokens+' Token','muted')
+ if(r.disable_guide){
+  add(inner,'p','停用指引：'+r.disable_guide.disable_hint+(r.disable_guide.disable_path?' 建议目录：'+r.disable_guide.disable_path:'')+' '+r.disable_guide.restore_hint)
+ }
+ if(r.shadow_peers?.length){
+  for(const peer of r.shadow_peers){
+   add(inner,'p','同名对比：'+(peer.hash_same?'内容相同':'内容不同')+' · '+peer.lines+' 行 · '+peer.clients.join('/')+' · '+peer.path,'muted')
+  }
+ }
  add(inner,'p','近 30 天 '+r.recent+' 个会话　·　累计记录 '+r.reads+' 条　·　待核实 '+r.signals+' 条')
  add(inner,'p',[...r.clients,Object.entries(r.evidence).map(([k,v])=>k+' × '+v).join(' / ')].filter(Boolean).join('　'))
  if(r.namesakes>1)add(inner,'p','同名条目 '+r.namesakes+' 个，SKILL.md 内容相同的条目 '+r.copies+' 个。')

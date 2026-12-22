@@ -73,6 +73,14 @@ class TopicTests(unittest.TestCase):
         self.assertNotIn("shock-analysis-demand", papers.read("quick")["chosen"])
         self.assert_invalid_selection("screen", "shock-analysis-demand")
 
+    def test_core_and_experimental_partition(self):
+        core = set(papers.CORE_PROFILES)
+        exp = set(papers.EXPERIMENTAL)
+        self.assertEqual(core | exp, set(papers.PROFILES))
+        self.assertTrue(core.isdisjoint(exp))
+        from run30 import parse_args
+        self.assertEqual(parse_args(["run", "--form", "bank-sci"]).form, "bank-sci")
+
     def test_fresh_topic_selection_cannot_overlap_another_topic(self):
         # A new, still ordered selection on disk must not use cached membership.
         self.assert_invalid_selection("code", "exceltable-in-ppt")

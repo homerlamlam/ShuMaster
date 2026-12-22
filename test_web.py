@@ -16,10 +16,21 @@ class StaticReportTests(unittest.TestCase):
                 self.assertNotIn(token, html)
             self.assertIn("原对话", html)
             self.assertIn("Skill 清单", html)
+            self.assertIn("证据漏斗", html)
+            self.assertIn("预算账单", html)
+            self.assertIn("extra-panels", html)
+            self.assertIn("停用指引", html)
             self.assertFalse(hasattr(web_report, "make_server"))
 
     def test_papers(self):
         info = web_report.papers_info()
-        for key, n in run30.papers.COUNTS.items():
-            self.assertEqual(info[key]["answers"], 2*n)
-            self.assertEqual(info[key]["probes"], 2)
+        self.assertEqual(set(info), set(run30.papers.CORE_PROFILES))
+        self.assertLessEqual(len({v["category"] for v in info.values()}), 5)
+        for key, item in info.items():
+            n = run30.papers.COUNTS[key]
+            self.assertEqual(item["answers"], 2*n)
+            self.assertEqual(item["probes"], 2)
+            self.assertTrue(item["scope"])
+            self.assertTrue(item["scoring"])
+        all_info = web_report.papers_info(include_experimental=True)
+        self.assertEqual(set(all_info), set(run30.papers.COUNTS))

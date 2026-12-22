@@ -45,9 +45,23 @@ def explain(line):
 
 def summary(folder):
     audit = json.loads((folder / "audit.json").read_bytes())
-    return dict(summary=audit["summary"], scan_errors=audit["history"]["errors"],
-                installed_clients=detect(), report=str(folder / "index.html"),
-                benchmark_started=False)
+    return dict(
+        summary=audit["summary"],
+        headline=audit.get("headline", []),
+        visibility=audit.get("visibility", {}),
+        budget=audit.get("budget", {}),
+        overlap_groups=len(audit.get("overlap_groups", [])),
+        issues=audit.get("summary", {}).get("issues", 0),
+        scan_errors=audit["history"]["errors"],
+        installed_clients=detect(),
+        report=str(folder / "index.html"),
+        benchmark_started=False,
+    )
+
+
+def diff(health_dir=None, old_id=None, new_id=None):
+    import health
+    return health.compare_scans(health_dir=health_dir, old_id=old_id, new_id=new_id)
 
 
 def models(agent):
@@ -72,11 +86,51 @@ def models(agent):
     })
 
 
-def papers_info():
+def papers_info(include_experimental=False):
     standard = {"screen": "极速体检", "quick": "快速跑分", "pro": "专业测评"}
-    return {key: dict(title=standard.get(key) or papers.read(key).get("title", key),
-                      questions=n, answers=2*n, probes=2)
-            for key, n in papers.COUNTS.items()}
+    keys = papers.PROFILES if include_experimental else papers.CORE_PROFILES
+    result = {}
+    for key in keys:
+        n = papers.COUNTS[key]
+        if key in papers.STANDARD:
+            category = "综合卷"
+        elif key == "all":
+            category = "全题库"
+        elif key in papers.VIDEO:
+            category = "视频剪辑"
+        elif key in papers.TOPICS[1:]:
+            category = "专项卷"
+        else:
+            category = "实验卷"
+        if key == "screen":
+            scope = "选自 30 题专业卷（且为快速卷有序子集），3 题"
+        elif key == "quick":
+            scope = "选自 30 题专业卷（非 64 题全题库），23 题"
+        elif key == "pro":
+            scope = "完整 30 题专业卷（原始参照）"
+        elif key == "all":
+            scope = "30 题专业卷 + 34 道自制视频题，共 64 题"
+        elif key in papers.VIDEO:
+            scope = "视频剪辑四档之一（逐级包含前一档）"
+        elif key in papers.TOPICS[1:]:
+            scope = "按交付物划分的专项卷（选自 64 题全题库）"
+        else:
+            scope = "实验性卷型（尚未验证真实模型区分度）"
+        est = papers.ESTIMATES.get(key)
+        result[key] = dict(
+            title=standard.get(key) or papers.read(key).get("title", key),
+            category=category,
+            experimental=key in papers.EXPERIMENTAL,
+            questions=n,
+            answers=2 * n,
+            probes=2,
+            scope=scope,
+            scoring="仅按本卷逐题等权计分（连续分 0–100），不跨卷混排",
+            est_minutes=est["minutes"] if est else None,
+            est_tokens_median=est["tokens_median"] if est else None,
+            est_source=est["source"] if est else None,
+        )
+    return result
 
 
 def progress(root):

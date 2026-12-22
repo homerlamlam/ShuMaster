@@ -1,5 +1,6 @@
 """Keep verifier collection inside the current task on Windows."""
 
+import io
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,6 @@ class VerifierTests(unittest.TestCase):
 
             with patch.dict("os.environ", {"PYTEST_ADDOPTS": "--collect-only"}), patch(
                 "subprocess.run", run
-            ):
+            ), patch("sys.stdout", new_callable=io.StringIO):
                 result = o.verify(root, "video", source=src, python=sys.executable)
             self.assertEqual(result["passed"], 1)

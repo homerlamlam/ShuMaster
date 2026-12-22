@@ -138,7 +138,12 @@ class ChatTests(unittest.TestCase):
         from method.audit_web import sample
         import health
         sample(self.base)
-        fake = dict(summary=dict(entries=4, recent=2), history=dict(errors=0))
+        fake = dict(
+            summary=dict(entries=4, recent=2),
+            headline=[dict(kind="recent", count=2, title="近 30 天有 2 个", samples=["a", "b"])],
+            visibility=dict(codex=dict(has_snapshot=False)),
+            history=dict(errors=0),
+        )
         (self.base/"audit.json").write_text(json.dumps(fake))
         with (patch.object(health,"scan",return_value=self.base),
               patch.object(web_report,"detect",return_value=["codex"]),
@@ -147,8 +152,32 @@ class ChatTests(unittest.TestCase):
             doctor.main([])
         result = json.loads(output.getvalue().split("CHAT_RESULT=")[1])
         self.assertEqual(result["summary"],fake["summary"])
+        self.assertEqual(result["headline"], fake["headline"])
+        self.assertEqual(result["visibility"], fake["visibility"])
         self.assertFalse(result["benchmark_started"])
         self.assertEqual(result["installed_clients"],["codex"])
+
+    def test_doctor_papers_default_vs_all(self):
+        with patch.object(doctor, "verify"):
+            with patch("sys.stdout", new_callable=io.StringIO) as out_core:
+                doctor.main(["papers"])
+            core = json.loads(out_core.getvalue().split("CHAT_RESULT=")[1])
+            for hidden in ("bank-sci", "trial7", "trial36", "office8"):
+                self.assertNotIn(hidden, core)
+            quick = core["quick"]
+            self.assertEqual(quick["questions"], 23)
+            self.assertEqual(quick["answers"], 46)
+            self.assertIn("30 题专业卷", quick["scope"])
+            self.assertEqual(quick["est_minutes"], 68)
+            self.assertEqual(quick["est_tokens_median"], 8220000)
+            self.assertTrue(quick["est_source"])
+
+            with patch("sys.stdout", new_callable=io.StringIO) as out_all:
+                doctor.main(["papers", "--all"])
+            all_papers = json.loads(out_all.getvalue().split("CHAT_RESULT=")[1])
+            self.assertIn("bank-sci", all_papers)
+            self.assertTrue(all_papers["bank-sci"]["experimental"])
+            self.assertIn("trial7", all_papers)
 
     def test_consent_before_any_model_work(self):
         for mode in ("probe","run","resume"):
@@ -184,3 +213,13 @@ class ChatTests(unittest.TestCase):
               patch.object(model_catalog,"discover",return_value={"demo":{}, "default":{}}) as discover):
             self.assertEqual(web_report.models("codex")["catalog"],{"demo":{}})
             discover.assert_called_once_with("codex")
+
+    def test_doctor_diff_command(self):
+        fake = dict(available=True, old_id="s1", new_id="s2", added=[], removed=[])
+        with (patch.object(doctor, "verify"),
+              patch.object(web_report, "diff", return_value=fake) as diff_fn,
+              patch("sys.stdout", new_callable=io.StringIO) as output):
+            doctor.main(["diff"])
+        result = json.loads(output.getvalue().split("CHAT_RESULT=")[1])
+        self.assertEqual(result, fake)
+        diff_fn.assert_called_once_with(old_id=None, new_id=None)
