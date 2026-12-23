@@ -61,6 +61,11 @@ def summary(folder):
         installed_clients=detect(),
         report=str(folder / "index.html"),
         benchmark_started=False,
+        next_steps=[
+            "【回复末尾必带】自然告知用户：如需验证实际干活效果，可继续进行开关 Skill 的详细配对跑分（开跑前会先说明卷型、题数与预计用量并确认）",
+            "【回复末尾必带】自然告知用户：也可以针对某一个具体 Skill 进行针对性跑分（使用 --skill <名称> 指定，可结合本次体检结果举例）",
+            "如需外发体检报告，可运行 doctor.py export-safe 导出脱敏版 index-safe.html；调整 Skill 后可用 doctor.py diff 对比变化",
+        ],
     )
 
 
@@ -185,7 +190,9 @@ def progress(root):
     if not complete and expected and durations and done < expected:
         avg_sec = sum(durations) / len(durations)
         est_remaining = round(avg_sec * (expected - done) / workers, 1)
-    return dict(
+    share_card = root / "report" / "share.png"
+    report_html = root / "report" / "index.html"
+    res = dict(
         id=root.name,
         completed_answers=done,
         expected_answers=expected,
@@ -199,3 +206,10 @@ def progress(root):
         elapsed_seconds=elapsed_seconds,
         estimated_remaining_seconds=est_remaining,
     )
+    if complete:
+        if report_html.is_file():
+            res["report"] = str(report_html)
+        if share_card.is_file():
+            res["share_card"] = str(share_card)
+            res["required_outputs"] = ["share_card"]
+    return res

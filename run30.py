@@ -460,7 +460,13 @@ def export_report(root, cfg, python=None):
         id=root.name, agent=cfg["provider"], model=cfg["model"],
         off=metrics["off"]["continuous"], on=metrics["on"]["continuous"],
         delta=metrics["continuous"]["delta"], tokens={arm:metrics[arm]["total"] for arm in ("on","off")},
-        seconds=metrics["with_grading"], report=str(report / "index.html")
+        seconds=metrics["with_grading"], report=str(report / "index.html"),
+        share_card=str(report / "share.png"),
+        required_outputs=["share_card"],
+        next_steps=[
+            "【必做】向用户固定输出本次跑分生成的一图流分享图（share_card）及离线详情报告（report）",
+            "可自然提示用户：后续可用 doctor.py history 查看历史跑分，或针对某一个具体 Skill（--skill <名称>）做定向复测",
+        ],
     )), flush=True)
 
 

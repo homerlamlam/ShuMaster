@@ -156,6 +156,9 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(result["visibility"], fake["visibility"])
         self.assertFalse(result["benchmark_started"])
         self.assertEqual(result["installed_clients"],["codex"])
+        steps_text = "\n".join(result["next_steps"])
+        self.assertIn("详细配对跑分", steps_text)
+        self.assertIn("--skill", steps_text)
 
     def test_doctor_papers_default_vs_all(self):
         with patch.object(doctor, "verify"):
@@ -286,3 +289,65 @@ class ChatTests(unittest.TestCase):
             self.assertFalse(papers.needs_media(non_media), non_media)
         for media in ("quick", "pro", "video-screen", "video-quick", "video-pro", "video-all", "all"):
             self.assertTrue(papers.needs_media(media), media)
+
+    def test_export_report_emits_share_card_and_next_steps(self):
+        root = self.base / "demo-run"
+        report = root / "report"
+        report.mkdir(parents=True)
+        (root / "frozen.json").write_text(json.dumps({"chosen": []}), "utf8")
+        (report / "index.html").write_text("<html></html>", "utf8")
+        (report / "pairs.csv").write_text("task\n", "utf8")
+        (report / "results.json").write_text(json.dumps({
+            "summary": {
+                "off": {"continuous": 60.0, "total": 1000},
+                "on": {"continuous": 75.0, "total": 1200},
+                "continuous": {"delta": 15.0},
+                "with_grading": 42.0,
+            }
+        }), "utf8")
+        cfg = dict(form="h", profile="screen", provider="codex", model="demo-model")
+
+        def fake_share(cmd, check=True):
+            (report / "share.png").write_bytes(b"PNG")
+
+        with (
+            patch("run30.sha", return_value="h"),
+            patch("run30.report30.build"),
+            patch("run30.report30.local_review"),
+            patch("run30.sp.run", side_effect=fake_share),
+            patch("sys.stdout", new_callable=io.StringIO) as output,
+        ):
+            run30.export_report(root, cfg, python=sys.executable)
+        res = json.loads(output.getvalue().split("CHAT_RESULT=")[1])
+        self.assertEqual(res["share_card"], str(report / "share.png"))
+        self.assertEqual(res["required_outputs"], ["share_card"])
+        self.assertTrue(any("一图流" in s for s in res["next_steps"]))
+
+    def test_progress_completed_exposes_share_card(self):
+        root = self.base / "runs" / "done-run"
+        report = root / "report"
+        report.mkdir(parents=True)
+        (root / "frozen.json").write_text(json.dumps(papers.read("screen")), "utf8")
+        (report / "index.html").write_text("<html></html>", "utf8")
+        (report / "share.png").write_bytes(b"PNG")
+        (report / "results.json").write_text(json.dumps({
+            "summary": {
+                "off": {"continuous": 60.0, "total": 1000},
+                "on": {"continuous": 75.0, "total": 1200},
+                "continuous": {"delta": 15.0},
+            },
+            "rows": [],
+        }), "utf8")
+        with (
+            patch.object(doctor, "BASE", self.base),
+            patch.object(doctor, "verify"),
+            patch.object(web_report.run_history, "entry", return_value=(
+                dict(count=3, status="已完成", on=75.0, off=60.0, tokens=2200), []
+            )),
+            patch("sys.stdout", new_callable=io.StringIO) as output,
+        ):
+            doctor.main(["status", "--id", "done-run"])
+        res = json.loads(output.getvalue().split("CHAT_RESULT=")[1])
+        self.assertTrue(res["complete"])
+        self.assertEqual(res["share_card"], str(report / "share.png"))
+        self.assertEqual(res["required_outputs"], ["share_card"])
