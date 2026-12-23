@@ -20,8 +20,23 @@ header {gap:16px}
 #summary {margin-top:6px;font-size:14.5px;color:var(--muted);line-height:1.5}
 
 #budget-bar {margin-top:16px;max-width:74%}
-#budget-bar svg {display:block;width:100%;height:14px;border-radius:999px;overflow:hidden}
-#budget-bar p {margin-top:6px;font-size:13px;color:var(--muted);line-height:1.45}
+.bb-scale {position:relative;height:18px;margin-bottom:4px}
+.bb-limit-label {position:absolute;bottom:0;font-size:12px;font-weight:700;line-height:1.2;color:var(--ink);white-space:nowrap}
+.bb-wrap {position:relative;height:12px}
+.bb-track {width:100%;height:100%;border-radius:999px;background:var(--line);overflow:hidden}
+.bb-fill {display:flex;height:100%;border-radius:999px;overflow:hidden}
+.bb-seg {display:block;height:100%}
+.bb-keep {background:#c77700}
+.bb-ok {background:var(--accent)}
+.bb-rec {background:var(--gold)}
+.bb-keep+.bb-rec {box-shadow:inset 1px 0 0 rgba(255,255,255,.6)}
+.bb-limit {position:absolute;top:-3px;bottom:-3px;width:2.5px;margin-left:-1.25px;background:var(--ink);border-radius:2px;box-shadow:0 0 0 1.5px var(--cream);pointer-events:none}
+.bb-meta {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13px;color:var(--muted);line-height:1.45}
+.bb-legend {display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 12px;font-size:12.5px}
+.bb-item {display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.bb-sw {display:inline-block;width:9px;height:9px;border-radius:3px;flex-shrink:0}
+.bb-sw-keep {background:#c77700}
+.bb-sw-rec {background:var(--gold)}
 
 #batch-clean {display:flex;flex-direction:column;gap:10px;margin-top:16px;padding:12px 16px;border-radius:12px;background:var(--paper);border:1px solid #e4cfa3}
 .hero-bar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px}
@@ -263,7 +278,6 @@ __ADVICE__
 <script>
 const data=__DATA__
 const $=id=>document.getElementById(id), add=(p,t,v='',c='')=>{let e=document.createElement(t);if(v!==''&&v!=null)e.textContent=v;if(c)e.className=c;p.append(e);return e}
-const svgEl=(t,attrs={})=>{let e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));return e}
 const rows=data.rows||[], stats=data.summary, h=data.history||{}
 const codexVis=data.visibility?.codex||{}, budget=data.budget||{}, plugins=data.plugins||{}, overlaps=data.overlap_groups||[]
 const PAGE_SIZE=40
@@ -542,25 +556,58 @@ const refBudget=budget.budget_tokens||codexVis.budget_tokens||null
 if(estFull>0&&(refBudget!=null||hasVisIssue)){
  const bb=$('budget-bar');bb.hidden=false
  const maxVal=Math.max(estFull,refBudget||0,1)
- const W=600,H=14
- const usedW=Math.min(W,Math.round(W*estFull/maxVal))
- const rec=budget.recovery_plan?.recoverable_tokens||0
- const recW=rec>0?Math.min(usedW,Math.round(W*rec/maxVal)):0
- const svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'目录占用估算 '+estFull+(refBudget?'，参考上限 '+refBudget:'')})
- svg.append(svgEl('rect',{x:0,y:0,width:W,height:H,rx:7,fill:'#dfe5ed'}))
- svg.append(svgEl('rect',{x:0,y:0,width:usedW,height:H,rx:7,fill:hasVisIssue||(refBudget&&estFull>refBudget)?'#c77700':'#173e83'}))
- if(recW>0)svg.append(svgEl('rect',{x:Math.max(0,usedW-recW),y:0,width:recW,height:H,fill:'#ffca36'}))
- if(refBudget!=null){
-  const lineX=Math.min(W-2,Math.max(2,Math.round(W*refBudget/maxVal)))
-  svg.append(svgEl('rect',{x:lineX-1,y:0,width:2.5,height:H,fill:'#102750'}))
+ const usedPct=Math.min(100,(estFull/maxVal)*100)
+ const rec=Math.min(estFull,Math.max(0,budget.recovery_plan?.recoverable_tokens||0))
+ const keep=Math.max(0,estFull-rec)
+ const over=hasVisIssue||(refBudget!=null&&estFull>refBudget)
+ const showLimit=refBudget!=null&&refBudget<maxVal
+ const limitPct=showLimit?(refBudget/maxVal)*100:0
+ const tickPct=Math.min(99,Math.max(1,limitPct))
+ if(showLimit){
+  const scale=add(bb,'div','','bb-scale')
+  const lbl=add(scale,'span','上限 '+refBudget,'bb-limit-label')
+  if(limitPct<18)lbl.style.left='0'
+  else if(limitPct>82)lbl.style.right='0'
+  else{lbl.style.left=tickPct.toFixed(2)+'%';lbl.style.transform='translateX(-50%)'}
  }
- bb.append(svg)
+ const wrap=add(bb,'div','','bb-wrap')
+ wrap.setAttribute('role','img')
+ wrap.setAttribute('aria-label','目录占用估算 '+estFull+(refBudget!=null?'，参考上限 '+refBudget:'')+(rec>0?'，可释放约 '+rec:''))
+ const track=add(wrap,'div','','bb-track')
+ const fill=add(track,'div','','bb-fill')
+ fill.style.width=usedPct.toFixed(3)+'%'
+ if(keep>0){
+  const kSeg=add(fill,'span','','bb-seg '+(over?'bb-keep':'bb-ok'))
+  if(rec>0)kSeg.style.width=(keep/estFull*100).toFixed(3)+'%'
+  else kSeg.style.flex='1'
+ }
+ if(rec>0){
+  const rSeg=add(fill,'span','','bb-seg bb-rec')
+  rSeg.style.flex='1'
+ }
+ if(showLimit){
+  const tick=add(wrap,'span','','bb-limit')
+  tick.setAttribute('aria-hidden','true')
+  tick.style.left=tickPct.toFixed(2)+'%'
+ }
+ const meta=add(bb,'div','','bb-meta')
  let cap='目录约 '+estFull
  if(refBudget!=null)cap+=' / 上限 '+refBudget
  cap+=' tokens'
- if(budget.recovery_plan?.reaches_budget)cap+=' · 停用零用插件可恢复说明'
- else if(hasVisIssue)cap+='（已超限）'
- add(bb,'p',cap)
+ if(budget.recovery_plan?.reaches_budget)cap+=' · 停用零用插件可恢复'
+ else if(over)cap+='（已超限）'
+ add(meta,'span',cap,'bb-total')
+ if(rec>0){
+  const leg=add(meta,'span','','bb-legend')
+  if(keep>0){
+   const item=add(leg,'span','','bb-item')
+   add(item,'i','','bb-sw bb-sw-keep')
+   item.append(document.createTextNode('保留约 '+keep))
+  }
+  const rItem=add(leg,'span','','bb-item')
+  add(rItem,'i','','bb-sw bb-sw-rec')
+  rItem.append(document.createTextNode('可释放约 '+rec))
+ }
 }
 
 if(batchCleanPrompt||stats.entries){
@@ -577,8 +624,8 @@ if(batchCleanPrompt||stats.entries){
   bar.append(copyBtn(batchCleanPrompt,'一键复制给 AI 批量停用/卸载','primary sm'))
  }
  const hbRow=add(bc,'div','','hero-bench');hbRow.id='hero-bench'
- const dg=add(hbRow,'div','','dim-group');dg.id='bench-dims';dg.setAttribute('role','radiogroup');dg.setAttribute('aria-label','选择跑分场景')
- add(dg,'span','选场景跑分：','dim-label')
+ const dg=add(hbRow,'div','','dim-group');dg.id='bench-dims';dg.setAttribute('role','radiogroup');dg.setAttribute('aria-label','选择跑分领域')
+ add(dg,'span','选领域跑分：','dim-label')
  const hb=add(hbRow,'button','复制问 AI 跑分','ghost sm');hb.type='button';hb.id='hero-copy-bench'
 }
 

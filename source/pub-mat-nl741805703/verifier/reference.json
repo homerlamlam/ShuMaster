@@ -1,0 +1,1 @@
+{"ref": {"variables": ["desk", "night"], "sense": "max", "constraints": [[-1, 0, -30], [0, -1, -50], [1, 0, 150], [0, 1, 180], [-1, -1, -100]], "objective": [5, 8], "x": [150, 180]}, "target": 2190}

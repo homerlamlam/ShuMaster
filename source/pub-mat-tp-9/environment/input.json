@@ -1,0 +1,227 @@
+{
+  "query": "Please create a 3-day travel plan starting from Charleston to New York. The planned dates of travel are from March 17th to March 19th, 2022, with a travel budget of $1,700.",
+  "dates": [
+    "2022-03-17",
+    "2022-03-18",
+    "2022-03-19"
+  ],
+  "origin": "Charleston",
+  "city": "New York",
+  "budget": 1700,
+  "outbound": [
+    [
+      260,
+      "F3635913",
+      "10:59",
+      "12:52"
+    ],
+    [
+      285,
+      "F3637284",
+      "18:19",
+      "20:08"
+    ],
+    [
+      295,
+      "F3761716",
+      "11:28",
+      "13:16"
+    ],
+    [
+      300,
+      "F3772310",
+      "17:32",
+      "19:44"
+    ],
+    [
+      309,
+      "F3638176",
+      "07:10",
+      "09:05"
+    ]
+  ],
+  "inbound": [
+    [
+      137,
+      "F4066693",
+      "17:48",
+      "19:56"
+    ],
+    [
+      146,
+      "F3765045",
+      "09:38",
+      "11:58"
+    ],
+    [
+      159,
+      "F3635945",
+      "07:56",
+      "10:09"
+    ],
+    [
+      170,
+      "F3501627",
+      "09:25",
+      "11:34"
+    ],
+    [
+      170,
+      "F3763642",
+      "09:22",
+      "11:23"
+    ],
+    [
+      190,
+      "F3637311",
+      "15:19",
+      "17:59"
+    ],
+    [
+      284,
+      "F3650028",
+      "18:15",
+      "20:27"
+    ],
+    [
+      287,
+      "F3771263",
+      "15:56",
+      "18:21"
+    ]
+  ],
+  "rooms": [
+    [
+      228,
+      "A Contemporary Homelike Stay in the Best of BK"
+    ],
+    [
+      403,
+      "Modern Brooklyn oasis (PRIVATE ROOM)"
+    ],
+    [
+      800,
+      "Spacious Private Access Near Trains M - L and J"
+    ],
+    [
+      1158,
+      "✈ NYC/Travelers. New Private Access Room Bed Full"
+    ]
+  ],
+  "meals": [
+    [
+      17,
+      "Aryan's Rajasthani Pyaz Ki Kachori"
+    ],
+    [
+      26,
+      "Green Chick Chop"
+    ],
+    [
+      30,
+      "Seasons 52 Fresh Grill"
+    ],
+    [
+      36,
+      "Kamal Chat Bhandar"
+    ],
+    [
+      40,
+      "Garam Masala Food Corner"
+    ],
+    [
+      46,
+      "Baltazar"
+    ],
+    [
+      46,
+      "Gurgaon Hights"
+    ],
+    [
+      53,
+      "Golooji's Chat Waat"
+    ],
+    [
+      55,
+      "Sugary Affairs"
+    ],
+    [
+      67,
+      "Amchur"
+    ],
+    [
+      71,
+      "Lord of the Drinks Forum"
+    ],
+    [
+      74,
+      "Green Restaurant"
+    ],
+    [
+      75,
+      "G Dot"
+    ],
+    [
+      78,
+      "Sir John Bakery Cafe"
+    ],
+    [
+      79,
+      "The Best"
+    ],
+    [
+      86,
+      "Domino's Pizza"
+    ],
+    [
+      89,
+      "Sugar Rush"
+    ],
+    [
+      91,
+      "Shree Rathnam"
+    ],
+    [
+      93,
+      "QD's Restaurant"
+    ],
+    [
+      94,
+      "Goosebumps"
+    ],
+    [
+      94,
+      "Hungry Ullu"
+    ],
+    [
+      95,
+      "Rambhog"
+    ],
+    [
+      99,
+      "736 A.D."
+    ]
+  ],
+  "sights": [
+    "Top of The Rock",
+    "One World Observatory",
+    "SUMMIT One Vanderbilt",
+    "Rockefeller Center",
+    "Statue of Liberty",
+    "The High Line",
+    "Empire State Building",
+    "Brooklyn Bridge",
+    "9/11 Memorial & Museum",
+    "Flatiron Building",
+    "Times Square",
+    "RiseNY",
+    "The Channel Gardens",
+    "The Battery",
+    "Central Park",
+    "Tenement Museum",
+    "MUSEUM OF ICE CREAM",
+    "Radio City Music Hall",
+    "Pier 46 at Hudson River Park",
+    "Tiffany Street Clock"
+  ]
+}

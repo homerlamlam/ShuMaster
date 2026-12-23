@@ -1,0 +1,269 @@
+{
+  "query": "Please create a 3-day travel itinerary for one person, beginning in Dallas and ending in Indianapolis between March 25th and March 27th, 2022. My budget for this trip is $1,300.",
+  "dates": [
+    "2022-03-25",
+    "2022-03-26",
+    "2022-03-27"
+  ],
+  "origin": "Dallas",
+  "city": "Indianapolis",
+  "budget": 1300,
+  "outbound": [
+    [
+      174,
+      "F3719782",
+      "16:18",
+      "19:15"
+    ],
+    [
+      221,
+      "F3672582",
+      "20:42",
+      "23:50"
+    ],
+    [
+      234,
+      "F4012662",
+      "10:49",
+      "14:00"
+    ],
+    [
+      302,
+      "F3719818",
+      "07:00",
+      "10:17"
+    ],
+    [
+      371,
+      "F3723978",
+      "11:46",
+      "14:50"
+    ]
+  ],
+  "inbound": [
+    [
+      194,
+      "F4035224",
+      "11:04",
+      "12:09"
+    ],
+    [
+      288,
+      "F3719844",
+      "11:07",
+      "12:13"
+    ],
+    [
+      299,
+      "F3713627",
+      "07:37",
+      "08:53"
+    ],
+    [
+      315,
+      "F3724011",
+      "15:59",
+      "17:06"
+    ],
+    [
+      323,
+      "F3719804",
+      "20:11",
+      "21:22"
+    ]
+  ],
+  "rooms": [
+    [
+      60,
+      "Bedroom (KING) & private bath - Brand New & Modern"
+    ],
+    [
+      149,
+      "Cozy place."
+    ],
+    [
+      441,
+      "Chic, Spacious Loft + Backyard"
+    ],
+    [
+      503,
+      "A serene apartment to rejuvenate yourself."
+    ],
+    [
+      703,
+      "An Amazing Creative Loft"
+    ]
+  ],
+  "meals": [
+    [
+      10,
+      "FoodByMom"
+    ],
+    [
+      14,
+      "St. Anthony's"
+    ],
+    [
+      25,
+      "Nazeer Delicacies"
+    ],
+    [
+      28,
+      "Yellowtail"
+    ],
+    [
+      29,
+      "Rudy's Tacos"
+    ],
+    [
+      29,
+      "Sufiyan Restaurant"
+    ],
+    [
+      30,
+      "Meeting Point Corner"
+    ],
+    [
+      32,
+      "Colours of Biryani"
+    ],
+    [
+      34,
+      "Aromas"
+    ],
+    [
+      36,
+      "Frasers"
+    ],
+    [
+      36,
+      "Smoke Trailer Grill"
+    ],
+    [
+      40,
+      "Cocoberry"
+    ],
+    [
+      40,
+      "Colonel's Kababz"
+    ],
+    [
+      40,
+      "Kay's Chik-In"
+    ],
+    [
+      42,
+      "Alaturka"
+    ],
+    [
+      44,
+      "Domino's Pizza"
+    ],
+    [
+      44,
+      "Dunkin' Donuts"
+    ],
+    [
+      47,
+      "Ever Bake"
+    ],
+    [
+      48,
+      "Subway"
+    ],
+    [
+      49,
+      "Sanjay Chicken Shop"
+    ],
+    [
+      52,
+      "Big Wong XL"
+    ],
+    [
+      53,
+      "Om Sweets & Snacks"
+    ],
+    [
+      54,
+      "Muradabadi Biryani Centre"
+    ],
+    [
+      59,
+      "Bangla Sweets"
+    ],
+    [
+      61,
+      "Shree Bikaner Misthan Bhandar"
+    ],
+    [
+      64,
+      "Pizza Hut"
+    ],
+    [
+      65,
+      "Standard Corner"
+    ],
+    [
+      67,
+      "Domino's Pizza"
+    ],
+    [
+      71,
+      "Sona Pure Veg Paradise"
+    ],
+    [
+      72,
+      "Pehalwan Da Hotel"
+    ],
+    [
+      84,
+      "Golden Dragon"
+    ],
+    [
+      84,
+      "Hotel Delhi 43"
+    ],
+    [
+      84,
+      "Raasta"
+    ],
+    [
+      92,
+      "Bombay Bhelpuri"
+    ],
+    [
+      94,
+      "Swaad Bar-Be-Que"
+    ],
+    [
+      97,
+      "Dada Ka"
+    ],
+    [
+      97,
+      "Go! Biryani"
+    ]
+  ],
+  "sights": [
+    "The Children's Museum of Indianapolis",
+    "White River State Park",
+    "Indiana State Museum",
+    "Indianapolis Zoo",
+    "Catacombs",
+    "Eiteljorg Museum",
+    "Eagle Creek Park",
+    "Newfields",
+    "Indianapolis Motor Speedway Museum",
+    "Oldfields–Lilly House & Gardens",
+    "Benjamin Harrison Presidential Site",
+    "Indiana War Memorial & Museum",
+    "Central Canal",
+    "Holliday Park",
+    "Military Park",
+    "Central Canal",
+    "Indiana Medical History Museum",
+    "Veal's Ice Tree",
+    "The Escape Room Indianapolis",
+    "Virginia B. Fairbanks Art & Nature Park"
+  ]
+}

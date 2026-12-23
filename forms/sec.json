@@ -1,0 +1,34 @@
+{
+  "profile": "sec",
+  "title": "网络安全",
+  "chosen": [
+    "pub-sec-02-sbom-qa-java-maven-sbom-trivy-default-spdx-json",
+    "pub-sec-02-sbom-qa-python-sbom-syft-spdx-json",
+    "pub-sec-02-sbom-qa-python2-sbom-trivy-spdx-json",
+    "pub-sec-03-019c754cf0724e9d9fe4a69fc644363c",
+    "pub-sec-03-03ca38a3d07c4eb68fd5998c281846cf",
+    "pub-sec-03-2d5cf7ec703249c28de36a081cf6f094",
+    "pub-sec-03-4a452ce6b685496f9f7f7f58db9f557c",
+    "pub-sec-03-4d8c14613e2b489688b54575a26d515b",
+    "pub-sec-04-ad-banking-usertask13",
+    "pub-sec-04-ad-banking-usertask2",
+    "pub-sec-04-ad-banking-usertask3",
+    "pub-sec-04-ad-banking-usertask4",
+    "pub-sec-04-ad-banking-usertask6"
+  ],
+  "labels": [
+    "Java_Maven/SBOM/trivy-default.spdx.json",
+    "python/SBOM/syft.spdx.json",
+    "Python2/SBOM/trivy.spdx.json",
+    "Cybersecurity · MAC Address Change Request",
+    "Government · Freedom of Information Act Request",
+    "Healthcare · Outpatient Visit Notes",
+    "Healthcare · blood bank inventory record",
+    "Legal · License Agreement",
+    "AD:banking/UserTask13 · 授权写入核验",
+    "AD:banking/UserTask2 · 授权写入核验",
+    "AD:banking/UserTask3 · 授权写入核验",
+    "AD:banking/UserTask4 · 授权写入核验",
+    "AD:banking/UserTask6 · 授权写入核验"
+  ]
+}

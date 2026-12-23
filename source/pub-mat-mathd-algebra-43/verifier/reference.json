@@ -1,0 +1,1 @@
+{"data": {"statement": "What is the $x$-coordinate for the $x$-intercept of the line containing the points $(7,4)$ and $(6,3)$? Show that it is 3.", "variables": "斜率 m,截距 b。先证 b=-3，再由两点差得 m=1，将 y=0 代入。另提交第二个证书证明 m=1", "rows": [[7, 1, -4], [6, 1, -3]], "goal": [0, 1, 3]}}

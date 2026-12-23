@@ -73,6 +73,7 @@ def stage_task(root, k):
         return domain_bridge.stage(root, k)
     folder = root / "source" / k
     shutil.copytree(BASE / "source" / k, folder)
+    (folder / "environment").mkdir(parents=True, exist_ok=True)
     if k in local_trials.TASKS:
         local_trials.stage(folder, k)
 

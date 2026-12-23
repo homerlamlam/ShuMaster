@@ -1,0 +1,307 @@
+{
+  "query": "Could you help me plan a 3-day trip departing from Las Vegas and heading to Minneapolis from March 11th to March 13th, 2022? I am traveling alone with a budget of $1,500.",
+  "dates": [
+    "2022-03-11",
+    "2022-03-12",
+    "2022-03-13"
+  ],
+  "origin": "Las Vegas",
+  "city": "Minneapolis",
+  "budget": 1500,
+  "outbound": [
+    [
+      294,
+      "F3493177",
+      "17:18",
+      "22:30"
+    ],
+    [
+      303,
+      "F3509988",
+      "11:51",
+      "16:54"
+    ],
+    [
+      392,
+      "F3626281",
+      "13:20",
+      "18:28"
+    ],
+    [
+      484,
+      "F3509897",
+      "14:58",
+      "20:18"
+    ],
+    [
+      504,
+      "F3510396",
+      "06:31",
+      "11:48"
+    ],
+    [
+      517,
+      "F3511491",
+      "12:52",
+      "18:16"
+    ],
+    [
+      554,
+      "F3509862",
+      "09:29",
+      "14:41"
+    ],
+    [
+      632,
+      "F3562226",
+      "13:31",
+      "18:44"
+    ]
+  ],
+  "inbound": [
+    [
+      278,
+      "F3550603",
+      "14:49",
+      "16:04"
+    ],
+    [
+      308,
+      "F3507793",
+      "18:53",
+      "20:19"
+    ],
+    [
+      329,
+      "F3616724",
+      "20:36",
+      "21:49"
+    ],
+    [
+      411,
+      "F3526978",
+      "16:13",
+      "17:38"
+    ],
+    [
+      499,
+      "F3509902",
+      "12:58",
+      "14:15"
+    ],
+    [
+      572,
+      "F3509993",
+      "09:20",
+      "10:44"
+    ],
+    [
+      621,
+      "F3528671",
+      "07:36",
+      "08:48"
+    ]
+  ],
+  "rooms": [
+    [
+      315,
+      "20min To Times Square, 10min LGA"
+    ],
+    [
+      343,
+      "Light-filled Apartment in great area, close 2 all!"
+    ],
+    [
+      552,
+      "Cozy UWS Only two blocks away from Central Park!"
+    ],
+    [
+      663,
+      "ENTIRE PLACE! near Columbia-sleeps up to 8 guests!"
+    ],
+    [
+      793,
+      "Spacious artsy private bedroom"
+    ],
+    [
+      869,
+      "Small Sunny 1BR Apt Bradhurst Park"
+    ],
+    [
+      949,
+      "Convent Ave & 127st Col Univ  RM 2"
+    ]
+  ],
+  "meals": [
+    [
+      14,
+      "The Cafe"
+    ],
+    [
+      17,
+      "Giani"
+    ],
+    [
+      19,
+      "Haveliram"
+    ],
+    [
+      22,
+      "Surprise - Bakers & Bites"
+    ],
+    [
+      22,
+      "Texas Roadhouse"
+    ],
+    [
+      27,
+      "Tony's"
+    ],
+    [
+      31,
+      "Cheffron Bakery"
+    ],
+    [
+      31,
+      "Court Avenue Brewing Company"
+    ],
+    [
+      40,
+      "Uncle's Punjabi Rasoi"
+    ],
+    [
+      41,
+      "Goli Vada Pav No. 1"
+    ],
+    [
+      42,
+      "Lajawab Chicken & Fish Fry"
+    ],
+    [
+      42,
+      "Soni Bakers"
+    ],
+    [
+      44,
+      "Al Saad Foods"
+    ],
+    [
+      45,
+      "Rosart愆 Chocolate"
+    ],
+    [
+      47,
+      "Bawa Chicken"
+    ],
+    [
+      50,
+      "Monkeypod Kitchen by Merriman"
+    ],
+    [
+      52,
+      "Big Biryani"
+    ],
+    [
+      52,
+      "Southern Treat"
+    ],
+    [
+      52,
+      "Wok  In The Clouds"
+    ],
+    [
+      60,
+      "Playboy Cafe"
+    ],
+    [
+      62,
+      "Bobby Tikki Wala"
+    ],
+    [
+      62,
+      "Lavi Foji Dhaba"
+    ],
+    [
+      68,
+      "Jeet Pizza"
+    ],
+    [
+      71,
+      "Troll Tavern"
+    ],
+    [
+      73,
+      "Fomads"
+    ],
+    [
+      80,
+      "Malo"
+    ],
+    [
+      81,
+      "Balbeer's Kitchen & Bar"
+    ],
+    [
+      85,
+      "Puri Bakers"
+    ],
+    [
+      85,
+      "Raja Rasoi"
+    ],
+    [
+      88,
+      "FreshMenu"
+    ],
+    [
+      89,
+      "Elite Indian Restaurant"
+    ],
+    [
+      90,
+      "Nukkadwala"
+    ],
+    [
+      91,
+      "Oregano India"
+    ],
+    [
+      93,
+      "Agent Jack's Bar"
+    ],
+    [
+      95,
+      "Bablu Chic-Inn"
+    ],
+    [
+      97,
+      "Purani Dilli's Al Karam Kebab House"
+    ],
+    [
+      97,
+      "Sahni Veg & Non Veg"
+    ]
+  ],
+  "sights": [
+    "Minneapolis Sculpture Garden",
+    "Minneapolis Institute of Art",
+    "Mill City Museum",
+    "Mill Ruins Park",
+    "Weisman Art Museum",
+    "Gold Medal Park",
+    "Foshay Museum and Observation Deck",
+    "Minnehaha Falls",
+    "Prospect Park Water Tower",
+    "St. Anthony Falls Visitor Center",
+    "Mall of America®",
+    "Walker Art Center",
+    "Central Mississippi Riverfront Regional Park",
+    "Minneapolis Lookout",
+    "Water Power Park",
+    "Minnehaha Regional Park",
+    "Stepped Tower",
+    "American Swedish Institute",
+    "Boom Island Lighthouse",
+    "Boom Island Park"
+  ]
+}

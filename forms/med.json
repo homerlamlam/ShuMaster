@@ -1,0 +1,26 @@
+{
+  "profile": "med",
+  "title": "媒体与内容制作",
+  "chosen": [
+    "video-silence-remover",
+    "video-sequence",
+    "video-reframe",
+    "field-story",
+    "pub-med-librispeech-1272-128104-0000",
+    "pub-med-librispeech-1272-128104-0001",
+    "pub-med-librispeech-1272-128104-0002",
+    "pub-med-librispeech-1272-128104-0003",
+    "pub-med-librispeech-1272-128104-0004"
+  ],
+  "labels": [
+    "去片头和静音",
+    "按脚本重排片段并同步音频",
+    "横屏转竖屏与主体裁切",
+    "按旁白选镜与组接",
+    "LibriSpeech dev-clean 1272-128104-0000",
+    "LibriSpeech dev-clean 1272-128104-0001",
+    "LibriSpeech dev-clean 1272-128104-0002",
+    "LibriSpeech dev-clean 1272-128104-0003",
+    "LibriSpeech dev-clean 1272-128104-0004"
+  ]
+}

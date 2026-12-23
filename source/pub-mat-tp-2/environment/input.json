@@ -1,0 +1,309 @@
+{
+  "query": "Seeking assistance to develop a travel itinerary for a 3-day trip for one person. The trip will begin in Washington, with Tampa as the destination from March 25th through March 27th, 2022. The budget for this journey is $1,800.",
+  "dates": [
+    "2022-03-25",
+    "2022-03-26",
+    "2022-03-27"
+  ],
+  "origin": "Washington",
+  "city": "Tampa",
+  "budget": 1800,
+  "outbound": [
+    [
+      173,
+      "F3694191",
+      "09:30",
+      "12:01"
+    ],
+    [
+      212,
+      "F4012813",
+      "19:24",
+      "21:42"
+    ],
+    [
+      245,
+      "F3883847",
+      "17:39",
+      "20:06"
+    ],
+    [
+      314,
+      "F4012811",
+      "05:55",
+      "08:24"
+    ],
+    [
+      321,
+      "F3660316",
+      "11:41",
+      "14:13"
+    ],
+    [
+      340,
+      "F3884077",
+      "10:47",
+      "13:12"
+    ],
+    [
+      352,
+      "F3664278",
+      "18:22",
+      "20:40"
+    ],
+    [
+      362,
+      "F3679715",
+      "06:40",
+      "09:17"
+    ],
+    [
+      382,
+      "F4012812",
+      "12:50",
+      "15:13"
+    ]
+  ],
+  "inbound": [
+    [
+      187,
+      "F3873003",
+      "19:07",
+      "21:15"
+    ],
+    [
+      213,
+      "F3879878",
+      "14:02",
+      "16:11"
+    ],
+    [
+      228,
+      "F3707040",
+      "08:41",
+      "10:52"
+    ],
+    [
+      271,
+      "F4037220",
+      "09:57",
+      "12:05"
+    ],
+    [
+      282,
+      "F4037222",
+      "20:38",
+      "22:43"
+    ],
+    [
+      318,
+      "F3880469",
+      "11:03",
+      "13:07"
+    ],
+    [
+      391,
+      "F3662211",
+      "15:41",
+      "17:54"
+    ],
+    [
+      394,
+      "F3694224",
+      "12:41",
+      "14:51"
+    ],
+    [
+      405,
+      "F4037221",
+      "13:10",
+      "15:16"
+    ]
+  ],
+  "rooms": [
+    [
+      164,
+      "Bright duplex apartment"
+    ],
+    [
+      359,
+      "Lovely Guestroom in Elevator Building"
+    ],
+    [
+      547,
+      "Spacious 1+ bedroom apt in NYC"
+    ],
+    [
+      854,
+      "Near all shopping & transportation"
+    ],
+    [
+      979,
+      "Artist Loft East Williamsburg"
+    ],
+    [
+      1156,
+      "Financial District  Private Room"
+    ]
+  ],
+  "meals": [
+    [
+      10,
+      "12212"
+    ],
+    [
+      12,
+      "Gulati"
+    ],
+    [
+      13,
+      "Pind Balluchi"
+    ],
+    [
+      19,
+      "Giani's"
+    ],
+    [
+      22,
+      "Alvi's Food Spot"
+    ],
+    [
+      22,
+      "D.A.A."
+    ],
+    [
+      23,
+      "Brown Town"
+    ],
+    [
+      23,
+      "Lalit Kathi Rolls Momos"
+    ],
+    [
+      27,
+      "Zaika"
+    ],
+    [
+      28,
+      "Butterburrs"
+    ],
+    [
+      29,
+      "Fresh Fast Food"
+    ],
+    [
+      31,
+      "Ghar Ka Khana"
+    ],
+    [
+      33,
+      "Chinese Delights"
+    ],
+    [
+      33,
+      "G Lounge"
+    ],
+    [
+      33,
+      "Smokshh The Lounge"
+    ],
+    [
+      34,
+      "Republic of Chicken"
+    ],
+    [
+      35,
+      "The Zaffran"
+    ],
+    [
+      42,
+      "Gallery Caf愆 - Hyatt Place"
+    ],
+    [
+      47,
+      "Pema's"
+    ],
+    [
+      51,
+      "A Pizza House"
+    ],
+    [
+      52,
+      "Aahar"
+    ],
+    [
+      55,
+      "Baskin Robbins"
+    ],
+    [
+      58,
+      "Cafetorium"
+    ],
+    [
+      59,
+      "Giani"
+    ],
+    [
+      61,
+      "Uptown Fresh Beer Cafe"
+    ],
+    [
+      62,
+      "Babu Shahi Bawarchi"
+    ],
+    [
+      63,
+      "Kobe Hibachi & Sushi"
+    ],
+    [
+      66,
+      "Chaayos"
+    ],
+    [
+      67,
+      "The Tin Cow"
+    ],
+    [
+      69,
+      "TAG"
+    ],
+    [
+      74,
+      "New Pishori Chicken Kabab"
+    ],
+    [
+      91,
+      "Peg Leg Pete's"
+    ],
+    [
+      96,
+      "Fat Lulu's"
+    ],
+    [
+      98,
+      "Club India Cafe & Restaurant"
+    ]
+  ],
+  "sights": [
+    "The Florida Aquarium",
+    "Busch Gardens Tampa Bay",
+    "Adventure Island",
+    "Henry B. Plant Museum",
+    "Museum of Science & Industry",
+    "Tampa Bay History Center",
+    "Glazer Children's Museum",
+    "ZooTampa at Lowry Park",
+    "Tampa Museum of Art",
+    "Sulphur Springs Water Tower",
+    "Congo River Rapids",
+    "MacDill Park on the Riverwalk",
+    "Falcon's Fury",
+    "Tampa Theatre",
+    "Ybor City Museum State Park",
+    "Tampa History Center Dock #3",
+    "USF Botanical Gardens",
+    "Ballast Point Park",
+    "Kumba",
+    "Busch Gardens Tampa Bay Howl-O-Scream"
+  ]
+}

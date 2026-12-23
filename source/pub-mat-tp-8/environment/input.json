@@ -1,0 +1,205 @@
+{
+  "query": "Please help me build a travel plan that departs from Denver to Medford, for a duration of 3 days from March 3rd to March 5th, 2022. This trip is for one person with a budget of $1,700.",
+  "dates": [
+    "2022-03-03",
+    "2022-03-04",
+    "2022-03-05"
+  ],
+  "origin": "Denver",
+  "city": "Medford",
+  "budget": 1700,
+  "outbound": [
+    [
+      296,
+      "F3905467",
+      "18:55",
+      "20:36"
+    ],
+    [
+      453,
+      "F3837398",
+      "11:24",
+      "13:03"
+    ]
+  ],
+  "inbound": [
+    [
+      306,
+      "F3902378",
+      "05:14",
+      "08:48"
+    ],
+    [
+      421,
+      "F3839732",
+      "12:53",
+      "16:39"
+    ]
+  ],
+  "rooms": [
+    [
+      178,
+      "The Fountain House"
+    ],
+    [
+      435,
+      "Private room in well furnished quintessential 2BR!"
+    ],
+    [
+      635,
+      "Quite & Cozy High Raise Atmosphere"
+    ],
+    [
+      752,
+      "Private Room and most of apt in Upper West Side"
+    ],
+    [
+      1022,
+      "Lovely Brooklyn Room near train stop"
+    ],
+    [
+      1169,
+      "Private Room in quiet XL East Village apartment!"
+    ]
+  ],
+  "meals": [
+    [
+      10,
+      "Chiyang"
+    ],
+    [
+      14,
+      "Tasty Dhaba Family Restaurant"
+    ],
+    [
+      15,
+      "Tin Town Caf愆"
+    ],
+    [
+      16,
+      "Cafe Coffee Day"
+    ],
+    [
+      21,
+      "Food Villa"
+    ],
+    [
+      23,
+      "New South Indian Hut"
+    ],
+    [
+      25,
+      "Exotica"
+    ],
+    [
+      28,
+      "Calendar's Kitchen by Satish Kaushik"
+    ],
+    [
+      33,
+      "Keventers"
+    ],
+    [
+      42,
+      "Spicy Curry"
+    ],
+    [
+      47,
+      "Domino's Pizza"
+    ],
+    [
+      49,
+      "Bikaner House"
+    ],
+    [
+      49,
+      "Orange Peel by Rasleen Kochhar"
+    ],
+    [
+      54,
+      "Taste of Tamil Nadu"
+    ],
+    [
+      55,
+      "Desi Tadka"
+    ],
+    [
+      58,
+      "Tandooriwala"
+    ],
+    [
+      61,
+      "Kathi Zone"
+    ],
+    [
+      62,
+      "Hudsons"
+    ],
+    [
+      63,
+      "The Midnight Heroes"
+    ],
+    [
+      64,
+      "The Caspian"
+    ],
+    [
+      71,
+      "Healthy Food Station"
+    ],
+    [
+      78,
+      "Cafe Coffee Day"
+    ],
+    [
+      83,
+      "Monarch Restaurant - Holiday Inn Jaipur City Centre"
+    ],
+    [
+      84,
+      "Sweet Ginger Bakery"
+    ],
+    [
+      86,
+      "Bun Intended"
+    ],
+    [
+      91,
+      "Al-Swad"
+    ],
+    [
+      92,
+      "7st by Mumbai Spices"
+    ],
+    [
+      94,
+      "10 To 10 In Delhi"
+    ],
+    [
+      111,
+      "NIU by Vikings"
+    ]
+  ],
+  "sights": [
+    "Medford Railroad Park",
+    "The Children's Museum of Southern Oregon",
+    "Prescott Park",
+    "Oregon Hills Park",
+    "Donahue Frohnmayer Park",
+    "Fichtner-Mainwaring Park",
+    "Hawthorne Park Playground",
+    "Bear Creek Park",
+    "Crater Rock Museum",
+    "Crater Lake National Park Trust",
+    "Ruhl Park",
+    "Lewis Park",
+    "Alba Park",
+    "Liberty Park",
+    "Don Jones Memorial Park",
+    "Holmes Park",
+    "Vogel Plaza",
+    "Kennedy Park",
+    "RoxyAnn Winery",
+    "DANCIN Vineyards"
+  ]
+}

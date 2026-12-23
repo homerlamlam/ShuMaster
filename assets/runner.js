@@ -1,14 +1,14 @@
 // Read-only guide. Never send scan data or issue run requests.
 const BENCH_FORMS = [
- { id: 'sheets', label: 'Excel 与数据处理', count: 4 },
- { id: 'office', label: '文档与演示', count: 3 },
- { id: 'code', label: '编程与算法', count: 2 },
- { id: 'finance', label: '金融与经济分析', count: 6 },
- { id: 'science', label: '科学数据分析', count: 3 },
- { id: 'design', label: '工程设计与检测', count: 3 },
- { id: 'energy', label: '能源与控制', count: 5 },
- { id: 'operations', label: '排产与调度', count: 3 },
- { id: 'video-screen', label: '视频剪辑', count: 3 }
+ { id: 'sci', label: '自然科学', count: 6 },
+ { id: 'med', label: '媒体与内容制作', count: 9 },
+ { id: 'sec', label: '网络安全', count: 13 },
+ { id: 'ind', label: '工业与物理系统', count: 18 },
+ { id: 'fin', label: '金融与经济', count: 18 },
+ { id: 'off', label: '办公与白领工作', count: 29 },
+ { id: 'dev', label: '软件工程', count: 7 },
+ { id: 'mat', label: '数学与运筹学', count: 15 },
+ { id: 'domains-all', label: '全部八领域', count: 115 }
 ]
 let selectedForm = ''
 
@@ -18,9 +18,12 @@ function buildBenchPrompt() {
  }
  const picked = BENCH_FORMS.find(d => d.id === selectedForm)
  if (picked) {
-  return '我想实测已装 Skill 的实际效果，我平时主要做「' + picked.label + '」，想跑薯大师的 ' + picked.id + ' 专项卷（' + picked.count + ' 题）。请先帮我核对客户端、模型、配置、题数和预计用量，确认后再开跑。'
+  if (picked.id === 'domains-all') {
+   return '我想实测已装 Skill 的实际效果，想跑一次薯大师的 domains-all 八领域公开全卷（' + picked.count + ' 题，覆盖全部 8 个领域）。请先帮我核对客户端、模型、配置、题数和预计用量，确认后再开跑。'
+  }
+  return '我想实测已装 Skill 的实际效果，我平时主要做「' + picked.label + '」，想跑薯大师的 ' + picked.id + ' 公开领域卷（' + picked.count + ' 题）。请先帮我核对客户端、模型、配置、题数和预计用量，确认后再开跑。'
  }
- return '我想实测已装 Skill 的实际效果，请用薯大师帮我选一套合适的核心跑分卷（如极速体检 screen 3 题，或按场景从 ' + BENCH_FORMS.map(d => d.label + ' ' + d.id).join(' / ') + ' 中选一套），先告诉我题数、配置和预计用量，确认后再开跑。'
+ return '我想实测已装 Skill 的实际效果，请用薯大师帮我选一套合适的公开跑分卷（如极速体检 screen 3 题，或从八领域公开卷：' + BENCH_FORMS.map(d => d.label + ' ' + d.id).join(' / ') + ' 中选一套），先告诉我题数、配置和预计用量，确认后再开跑。'
 }
 
 function syncBenchUI() {
@@ -30,7 +33,7 @@ function syncBenchUI() {
    ? '回原对话让 AI 帮我选卷或检查 Skill 安装范围。'
    : (picked
     ? '已选：' + picked.label + '（' + picked.id + ' · ' + picked.count + ' 题）· 回原对话让 AI 帮我选卷确认后开跑。'
-    : '可在上方任选一个场景，或直接回原对话让 AI 帮我选卷跑分（先报用量，确认后才开始）。')
+    : '可在上方任选一个领域或完整八领域全卷，回原对话让 AI 帮我选卷跑分（先报用量，确认后才开始）。')
  }
  const btnLabel = picked ? '复制问 AI 跑分（' + picked.id + '）' : '复制问 AI 跑分'
  for (const id of ['copy-bench', 'hero-copy-bench']) {

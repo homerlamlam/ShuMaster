@@ -1,0 +1,20 @@
+{
+  "profile": "sci",
+  "title": "自然科学",
+  "chosen": [
+    "mars-clouds-clustering",
+    "lake-warming-attribution",
+    "lab-unit-harmonization",
+    "exoplanet-detection-period",
+    "pub-sci-tb-distribution-search",
+    "pub-sci-tb-raman-fitting"
+  ],
+  "labels": [
+    "火星云层聚类",
+    "湖泊升温归因",
+    "实验室单位换算",
+    "系外行星周期检测",
+    "distribution-search",
+    "raman-fitting"
+  ]
+}

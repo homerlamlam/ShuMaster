@@ -104,8 +104,10 @@ def papers_info(include_experimental=False):
         n = papers.COUNTS[key]
         if key in papers.STANDARD:
             category = "综合卷"
-        elif key == "all":
+        elif key in ("all", "domains-all"):
             category = "全题库"
+        elif key in papers.PUBLIC_DOMAINS:
+            category = "八领域卷"
         elif key in papers.VIDEO:
             category = "视频剪辑"
         elif key in papers.TOPICS[1:]:
@@ -120,6 +122,10 @@ def papers_info(include_experimental=False):
             scope = "完整 30 题专业卷（原始参照）"
         elif key == "all":
             scope = "30 题专业卷 + 34 道自制视频题，共 64 题"
+        elif key == "domains-all":
+            scope = f"公开八领域全量合集（共 {n} 题，素材随仓自带，开箱可跑）"
+        elif key in papers.PUBLIC_DOMAINS:
+            scope = f"公开八领域专项卷（{n} 题，素材随仓自带，开箱可跑）"
         elif key in papers.VIDEO:
             scope = "视频剪辑四档之一（逐级包含前一档）"
         elif key in papers.TOPICS[1:]:

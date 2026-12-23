@@ -1,0 +1,38 @@
+{
+  "profile": "mat",
+  "title": "数学与运筹学",
+  "chosen": [
+    "bike-rebalance",
+    "exam-block-sequencing",
+    "manufacturing-fjsp-optimization",
+    "pub-mat-aime-1984-p1",
+    "pub-mat-induction-12dvd4expnp1p20",
+    "pub-mat-mathd-algebra-43",
+    "pub-mat-nl-180744128",
+    "pub-mat-nl-2015083686",
+    "pub-mat-nl-38093970",
+    "pub-mat-nl741805703",
+    "pub-mat-tp-10",
+    "pub-mat-tp-2",
+    "pub-mat-tp-74",
+    "pub-mat-tp-8",
+    "pub-mat-tp-9"
+  ],
+  "labels": [
+    "共享单车再平衡",
+    "考试区块排序",
+    "柔性车间排产",
+    "aime_1984_p1",
+    "induction_12dvd4expnp1p20",
+    "mathd_algebra_43",
+    "NL4Opt · tractor / car",
+    "NL4Opt · small / large",
+    "NL4Opt · factory 1 / factory 2",
+    "NL4Opt · desk / night",
+    "Dallas → Indianapolis",
+    "Washington → Tampa",
+    "Las Vegas → Minneapolis",
+    "Denver → Medford",
+    "Charleston → New York"
+  ]
+}

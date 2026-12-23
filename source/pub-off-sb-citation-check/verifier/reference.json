@@ -1,0 +1,1 @@
+{"source_id": "SB:citation-check", "out": "answer.json", "gold": {"fake_citations": ["Advances in Artificial Intelligence for Natural Language Processing", "Blockchain Applications in Supply Chain Management", "Neural Networks in Deep Learning: A Comprehensive Review"]}, "files_sha256": {"test.bib": "855055b29c1c2e8fa6f9d601cef8560669b15ef3e3941330d8777b5c414b7948"}}

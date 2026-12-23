@@ -78,8 +78,16 @@ class TopicTests(unittest.TestCase):
         exp = set(papers.EXPERIMENTAL)
         self.assertEqual(core | exp, set(papers.PROFILES))
         self.assertTrue(core.isdisjoint(exp))
+        for key in (*papers.PUBLIC_DOMAINS, "domains-all"):
+            self.assertIn(key, core)
+        self.assertEqual(papers.COUNTS["domains-all"], sum(papers.COUNTS[k] for k in papers.PUBLIC_DOMAINS))
+        self.assertFalse(papers.needs_media("sec"))
+        self.assertFalse(papers.needs_media("mat"))
+        self.assertTrue(papers.needs_media("med"))
+        self.assertTrue(papers.needs_media("domains-all"))
         from run30 import parse_args
         self.assertEqual(parse_args(["run", "--form", "bank-sci"]).form, "bank-sci")
+        self.assertEqual(parse_args(["run", "--form", "domains-all"]).form, "domains-all")
 
     def test_fresh_topic_selection_cannot_overlap_another_topic(self):
         # A new, still ordered selection on disk must not use cached membership.

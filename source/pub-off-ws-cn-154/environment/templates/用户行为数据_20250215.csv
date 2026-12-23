@@ -1,0 +1,8 @@
+timestamp,user_id,action,page,device
+2025-02-15 08:23:15,1001,view,home,mobile
+2025-02-15 08:24:02,1001,click,product_A,mobile
+2025-02-15 09:12:44,1002,view,blog,desktop
+2025-02-15 09:15:21,1003,view,home,mobile
+2025-02-15 10:03:56,1002,download,whitepaper,desktop
+2025-02-15 10:45:12,1004,view,pricing,desktop
+2025-02-15 11:20:33,1005,click,contact,mobile

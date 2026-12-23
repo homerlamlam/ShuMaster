@@ -1,0 +1,1 @@
+{"ref": {"variables": ["tractor", "car"], "sense": "min", "constraints": [[2, -1, 0], [-40, -20, -500]], "objective": [1, 1], "x": [6.25, 12.5]}, "target": 18.75}
