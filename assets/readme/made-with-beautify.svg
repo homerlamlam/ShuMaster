@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="420" height="64" viewBox="0 0 420 64"
+     role="img" aria-labelledby="title desc">
+  <title id="title">README made with beautify-github-readme</title>
+  <desc id="desc">Project-native ShuMaster attribution badge linking to oil-oil/beautify-github-readme.</desc>
+
+  <!-- Self-contained rounded cream surface for GitHub light & dark compatibility -->
+  <rect x="1" y="1" width="418" height="62" rx="14" fill="#FCF5E9" stroke="#E8DEC8" stroke-width="2"/>
+
+  <!-- Mini ShuMaster fries-cup motif -->
+  <g transform="translate(18 18)">
+    <polygon points="1,11 4,11 2,3 6,2 8,11 11,11 11,0 15,0 15,11 18,11 20,3 24,4 22,11 25,11 21,26 19,28 6,28 4,26" fill="#FFCA36"/>
+    <polygon points="1,11 25,11 21,26 19,28 6,28 4,26" fill="#102750"/>
+  </g>
+
+  <!-- Subtle vertical divider -->
+  <line x1="54" y1="16" x2="54" y2="48" stroke="#E5DEC9" stroke-width="1.5"/>
+
+  <!-- Text lockup -->
+  <text x="68" y="25"
+        font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+        font-size="11" font-weight="700" fill="#53647C" letter-spacing="1.2">README MADE WITH</text>
+  <text x="68" y="47"
+        font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
+        font-size="19" font-weight="800" fill="#102750" letter-spacing="-0.2">beautify-github-readme</text>
+
+  <!-- Right outbound arrow button cue -->
+  <rect x="366" y="14" width="36" height="36" rx="10" fill="#FFCA36"/>
+  <path d="M378 38 L390 26 M381 26 H390 V35"
+        fill="none" stroke="#102750" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

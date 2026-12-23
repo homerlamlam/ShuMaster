@@ -76,6 +76,10 @@ https://github.com/homerlamlam/ShuMaster 帮我做个 Skill 体检。
 - 维护、题库验收与开发：[docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
 - 八领域整合版（实验性，暂缓扩题）：[research/INTEGRATION.md](research/INTEGRATION.md) · [68 项覆盖进度](research/progress.csv) · [离线浏览](research/domains.html)
 
+<p align="center">
+  <a href="https://github.com/oil-oil/beautify-github-readme"><img src="./assets/readme/made-with-beautify.svg" width="300" alt="README made with beautify-github-readme"></a>
+</p>
+
 ### 来源与许可
 
 代码使用 [Apache 2.0](LICENSE)。清单解析与部分模板沿用 [SkillBench 许可](SkillBench-LICENSE)；除自制视频题外，试题及判分资源来自 [BenchFlow SkillsBench](https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668)（[上游许可](SkillsBench-LICENSE)）。成绩仅供本机对照，不属于官方排行榜。
