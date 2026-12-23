@@ -163,6 +163,14 @@ def suggest_row(row, earliest_codex, today):
     )
 
 
+def _is_long_desc_issue(text):
+    return str(text or "").startswith("简介偏长")
+
+
+def _file_issues(row):
+    return [iss for iss in (row.get("issues") or ()) if not _is_long_desc_issue(iss)]
+
+
 def build_headline(rows, summary, visibility_info, plugin_summary):
     items = []
     codex_vis = visibility_info["codex"]
@@ -212,13 +220,15 @@ def build_headline(rows, summary, visibility_info, plugin_summary):
                 samples=[r["name"] for r in dup_rows[:5]],
             )
         )
-    if summary.get("issues", 0) > 0:
-        issue_samples = [r["name"] for r in rows if r.get("issues")][:5]
+    file_issue_rows = [r for r in rows if _file_issues(r)]
+    file_issue_count = summary.get("file_issues", len(file_issue_rows))
+    if file_issue_count > 0:
+        issue_samples = [r["name"] for r in file_issue_rows][:5]
         items.append(
             dict(
                 kind="issues",
-                count=summary["issues"],
-                title=f"{summary['issues']} 个 Skill 存在静态质检问题（缺 frontmatter / 简介或引用断链）",
+                count=file_issue_count,
+                title=f"{file_issue_count} 个 Skill 存在文件异常（缺格式字段或引用断链）",
                 samples=issue_samples,
             )
         )
@@ -944,6 +954,8 @@ class Audit(ClientScannerMixin):
             disable_candidates=sum(x["suggestion"] == "可停用观察" for x in rows),
             fix_visibility=sum(x["suggestion"] == "需先修可见性" for x in rows),
             issues=sum(bool(x.get("issues")) for x in rows),
+            file_issues=sum(bool(_file_issues(x)) for x in rows),
+            long_desc=sum(any(_is_long_desc_issue(i) for i in (x.get("issues") or ())) for x in rows),
             overlap_groups=len(overlap_groups),
         )
         headline = build_headline(rows, total, visibility_info, plugin_summary)

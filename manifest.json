@@ -29,10 +29,10 @@
   "assets/readme/zh-CN/section-start.svg": "918e9d7173b494bcb9e530c0ae0eb786a155d42aad6e91b3dd537fa88f0aa6a6",
   "assets/readme/zh-CN/showcase.webp": "f6fc09ad3c6b8991a539ab126347eaba12bf293cdc0751bc5750bc7a7b336649",
   "assets/readme/zh-CN/workflow.svg": "3f91e3f17e0dbe146f4fa75299312a154bc84a7053dd6840cde7948295da241b",
-  "assets/report.html": "f379b2f5f81efe729ac68909468c06aba594616abcfb63c9cca52e2289942b75",
+  "assets/report.html": "7314072d74a082fab930b1da3c9304ca6d2bf13c0342600dc8d4307af6a7543a",
   "assets/runner.css": "f70d748446e7f3bd8eb87712de2a85ac055fca4f63318d06d9daf268f8622652",
-  "assets/runner.html": "bd4ea088afe10602da428d527d5e343013ffdab8ee9bea5d310e5cb390866e20",
-  "assets/runner.js": "a163ee578e40787c6c3beb4cf31dd02f7030719ee90134b1907785ab7ae6f576",
+  "assets/runner.html": "d3ce84bcabcecf2933b240980c1e993613b487447b3979be21e8935e575a6cb9",
+  "assets/runner.js": "3fe2d2462257c4ccf8fe6d063adfcc569ffa094d2af8560bc21ad672b142fba7",
   "assets/theme.css": "99a1d52d63dbd75610c9cfec9a3c44ed68721601e8579221be78516f9db0c341",
   "baseline/selection.csv": "a1e453105c8fd60cd62896879c53864815695ecbdb740103050347bc7d8f22b2",
   "calculation.txt": "4863d5d67218ee63a51798bec135651eeae0a2424cee798e065778769b19b9e9",
@@ -521,7 +521,7 @@
   "scripts/field_bundle.py": "6d8feb795a94555b0b82c9806a792bab9d304cfd7936825c09736b3735eaf5c4",
   "scripts/field_video.py": "71838fdc9d006e40c2d613373653161d30ceec22cee13d786160e67b26f6fa7e",
   "scripts/grade30.py": "99318d56163a220247e9ee11c7fe56ef329a45013708f027630c7952f910a983",
-  "scripts/health.py": "6ba6c62fa262be56c1c43fa942f970757210ff01d7b44cc9284f509b1f67bd9d",
+  "scripts/health.py": "a72979090719a6056b15a451b93eb79d18dc2321a9c37eedd66532e5fede5ac3",
   "scripts/health_clients.py": "d521f407ed40b68de803ad7965fac601ec7d813df71b44b5708edec9b87118bf",
   "scripts/local_cards.py": "0b3e6d63a077ade9f3dcd0346ae909a6a53196c87ba1e3abe21bb7b6cbfadf5c",
   "scripts/local_profile.py": "ceb10f6febf6e81c5a31a8f514356134f30eaf039c529112965162f24896aefd",
@@ -868,7 +868,7 @@
   "test_compare.py": "1cc8fcbea3cd7009ac8b596f05f1c5e54aed43f9fa853363763f661ef4b61979",
   "test_domains.py": "ecdfc01b224fb3ee52c7d41cf56e565114bd2ad9b0954fc34caf51c41fef3522",
   "test_field.py": "2ede5090f8852fcd765394b3258e173b819e4360e49e56c3c08fb470f88d2f71",
-  "test_health.py": "fc903db8f1f4489ec40f4ae9745618005436ff43e829ed13ffc1832c806d3fa9",
+  "test_health.py": "422052ac36b1d964bb876eb18327854fa51efb94558b8854d745525ee43482f6",
   "test_history.py": "cdae63826be4de88fca0f3275d5102f58ed71ab8b8617bfd92c3fa8fe2e242d7",
   "test_local_cards.py": "3f7a35272ded6fe13cfb9bcc16adc0bd40ff67dc99e584c332855370c48712b3",
   "test_native.py": "f2343389c150f7d2bc8d00689c60f587f973c2fd74bcc0c609958cbc20cb8c27",
@@ -878,5 +878,5 @@
   "test_sales.py": "06aa23c00864488b21188cdc27a1c5ebccfd3fd839e5b7c50d35bf85eb1e272a",
   "test_sheet_candidates.py": "3a286459cbdb5a5506e4ad2d947855cfc5197df8654c3e67c5e89ee581dc07a4",
   "test_verifier.py": "fe9fef09a45839f59d461eaa452c5c1e8fa2a32f08a284e4a1c8aa2dc5d3b37c",
-  "test_web.py": "6ab5bfbc2e6ce0c41d7da938553186b749b80858a578ae08467ae7cccd9b1b44"
+  "test_web.py": "08f1409aa283402b7cd0d7237f23a80645ce599b470ba5b93abeacc651be7b88"
 }

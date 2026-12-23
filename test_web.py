@@ -14,8 +14,9 @@ class StaticReportTests(unittest.TestCase):
             for token in ("__ADVICE__", "__DATA__", "fetch(", "XMLHttpRequest", "confirmRun",
                           "syncModels", "addModel", "localhost", "127.0.0.1", "<form ", "<dialog", "innerHTML"):
                 self.assertNotIn(token, html)
-            for label in ("原对话", "优先处理", "按插件管理", "全部清单", "三步状态", "名词说明", "复制问 AI", "复制问 AI 跑分", "复制问 AI 测这个", "数据范围与统计方法"):
+            for label in ("原对话", "优先处理", "按插件管理", "全部清单", "三步状态", "名词说明", "复制问 AI", "复制问 AI 跑分", "复制问 AI 测这个", "一键复制给 AI 批量停用/卸载", "说明偏长", "数据范围与统计方法", "--skill "):
                 self.assertIn(label, html)
+            self.assertNotIn('id="bench-cue"', html)
             self.assertFalse(hasattr(web_report, "make_server"))
 
     def test_papers(self):

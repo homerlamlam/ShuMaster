@@ -865,6 +865,20 @@ class HistoryTests(unittest.TestCase):
         self.assertIn("Move-Item", cp["personal_moves"][0]["disable_cmd_ps"])
         self.assertIn("mv ", cp["personal_moves"][0]["disable_cmd_sh"])
 
+    def test_long_desc_separated_from_file_issues_in_summary_and_headline(self):
+        long_only = self.root / ".agents/skills/long_only/SKILL.md"
+        broken_ref = self.root / ".agents/skills/broken_ref/SKILL.md"
+        save(long_only, f"---\nname: long_only\ndescription: {'a' * 340}\n---\nBody")
+        save(broken_ref, "---\nname: broken_ref\ndescription: Short ok\n---\nSee scripts/nope.py")
+        res = health.Audit(self.root).run()
+        self.assertEqual(res["summary"]["long_desc"], 1)
+        self.assertEqual(res["summary"]["file_issues"], 1)
+        self.assertEqual(res["summary"]["issues"], 2)
+        issue_hl = [h for h in res["headline"] if h["kind"] == "issues"]
+        self.assertEqual(len(issue_hl), 1)
+        self.assertEqual(issue_hl[0]["count"], 1)
+        self.assertEqual(issue_hl[0]["samples"], ["broken_ref"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,8 +1,11 @@
 // Read-only guide. Never send scan data or issue run requests.
 const benchPrompt = stats.entries
- ? '我想测测这些 Skill 的实际效果，请用薯大师帮我选一套合适的体检卷，先告诉我题数和预计用量，别直接开跑。'
- : '帮我检查当前 AI 的 Skill 安装位置和扫描范围，并介绍一下怎样用薯大师选卷跑分。'
+ ? '我想实测已装 Skill 的实际效果，我平时主要做【填你的主要工作，如表格/视频/写代码】，请用薯大师帮我选一套合适的跑分卷，先告诉我题数和预计用量，确认后再开跑。'
+ : '请帮我检查当前 AI 的 Skill 安装位置和扫描范围，并介绍怎样用薯大师选卷跑分。'
 $('suggestion').textContent = stats.entries
- ? '静态体检只看“装没装、看没看到、读没读过”。回原对话发一句：“' + benchPrompt + '”'
- : '回原对话发一句：“' + benchPrompt + '”'
-if($('copy-bench'))$('copy-bench').onclick=()=>copyText(benchPrompt,$('copy-bench'))
+ ? '回原对话让 AI 帮我选卷做开关对照跑分（先报用量，确认后才开始）。'
+ : '回原对话让 AI 帮我选卷或检查 Skill 安装范围。'
+for(const id of ['copy-bench','hero-copy-bench']){
+ const btn=$(id)
+ if(btn)btn.onclick=()=>copyText(benchPrompt,btn)
+}

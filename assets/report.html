@@ -11,25 +11,29 @@ header {gap:16px}
 #glossary>summary {list-style:none;font-size:14px;font-weight:600;color:var(--accent);padding:6px 12px;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--paper)}
 #glossary>summary::-webkit-details-marker {display:none}
 #glossary>summary:hover {background:var(--wash);text-decoration:none}
-#glossary .gloss-body {position:absolute;right:0;top:44px;width:360px;max-width:90vw;z-index:20;background:var(--paper);border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:0 12px 28px rgba(16,39,80,.10)}
+#glossary .gloss-body {position:absolute;right:0;top:44px;width:320px;max-width:90vw;z-index:20;background:var(--paper);border:1px solid var(--border);border-radius:14px;padding:14px 16px;box-shadow:0 12px 28px rgba(16,39,80,.10)}
 
-#compare {position:relative;isolation:isolate;overflow:hidden;padding:30px 34px 28px}
-#compare:before {content:"";position:absolute;z-index:-1;right:16px;top:12px;width:236px;height:184px;max-width:30%;opacity:.92;mask-image:linear-gradient(to right,transparent,#000 18%);background:url(data:image/png;base64,__BIRD__) right top/contain no-repeat;mix-blend-mode:multiply;pointer-events:none}
+#compare {position:relative;isolation:isolate;overflow:hidden;padding:26px 32px 24px}
+#compare:before {content:"";position:absolute;z-index:-1;right:16px;top:12px;width:220px;height:172px;max-width:30%;opacity:.92;mask-image:linear-gradient(to right,transparent,#000 18%);background:url(data:image/png;base64,__BIRD__) right top/contain no-repeat;mix-blend-mode:multiply;pointer-events:none}
 .hero-head {max-width:74%}
-#verdict {font-size:28px;font-weight:800;letter-spacing:-.3px;line-height:1.3;color:var(--ink)}
-#summary {margin-top:8px;font-size:15px;color:var(--muted);line-height:1.55}
+#verdict {font-size:26px;font-weight:800;letter-spacing:-.3px;line-height:1.3;color:var(--ink)}
+#summary {margin-top:6px;font-size:14.5px;color:var(--muted);line-height:1.5}
 
-#budget-bar {margin-top:20px;max-width:74%}
-#budget-bar svg {display:block;width:100%;height:16px;border-radius:999px;overflow:hidden}
-#budget-bar p {margin-top:7px;font-size:13px;color:var(--muted);line-height:1.5}
+#budget-bar {margin-top:16px;max-width:74%}
+#budget-bar svg {display:block;width:100%;height:14px;border-radius:999px;overflow:hidden}
+#budget-bar p {margin-top:6px;font-size:13px;color:var(--muted);line-height:1.45}
 
-#priority-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:22px}
-.pcard {background:var(--paper);border:1px solid #eadcc0;border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+#batch-clean {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 14px;margin-top:16px;padding:12px 16px;border-radius:12px;background:var(--paper);border:1px solid #e4cfa3}
+#batch-clean span {font-size:14px;font-weight:600;color:var(--ink)}
+.hero-acts {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+#priority-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:16px}
+.pcard {background:var(--paper);border:1px solid #eadcc0;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
 .pcard-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 8px}
-.pcard h3 {font-size:16px;font-weight:700;color:var(--ink);white-space:nowrap}
-.pcard .pcard-num {font:700 13px/1 var(--face);color:var(--amber);background:var(--sand);padding:4px 8px;border-radius:6px;white-space:nowrap}
-.pcard p {font-size:14px;color:var(--muted);line-height:1.55;flex:1}
-.pcard-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.pcard h3 {font-size:15.5px;font-weight:700;color:var(--ink);white-space:nowrap}
+.pcard .pcard-num {font:700 12.5px/1 var(--face);color:var(--amber);background:var(--sand);padding:4px 8px;border-radius:6px;white-space:nowrap}
+.pcard p {font-size:13.5px;color:var(--muted);line-height:1.5;flex:1}
+.pcard-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
 
 button,select,input {font:inherit;min-height:40px;padding:6px 13px;border:1px solid var(--border);border-radius:10px;background:var(--paper);color:var(--ink);max-width:100%;min-width:0}
 button,select {cursor:pointer}
@@ -42,28 +46,32 @@ button.ghost:hover:enabled {background:#e5ecf5}
 button.sm {min-height:34px;padding:5px 11px;font-size:13px;border-radius:8px}
 button.copied {background:#e2f6ee;color:var(--positive);border-color:#b8e5d4}
 
-#workspace {margin-top:28px;scroll-margin-top:16px}
-#tabs {display:flex;align-items:flex-end;gap:4px;border-bottom:2px solid var(--line);margin-bottom:20px;overflow-x:auto}
-#tabs button {border:none;border-radius:10px 10px 0 0;background:none;color:var(--muted);padding:11px 18px;min-height:46px;font-size:15px;font-weight:600;white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-2px}
+#workspace {margin-top:24px;scroll-margin-top:16px}
+#tabs {display:flex;align-items:flex-end;gap:4px;border-bottom:2px solid var(--line);margin-bottom:18px;overflow-x:auto}
+#tabs button {border:none;border-radius:10px 10px 0 0;background:none;color:var(--muted);padding:10px 16px;min-height:44px;font-size:15px;font-weight:600;white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-2px}
 #tabs button:hover {color:var(--ink);background:var(--wash)}
 #tabs button[aria-selected="true"] {color:var(--ink);border-bottom-color:var(--gold);font-weight:700}
 .tab-count {display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:600;background:var(--wash);color:var(--muted)}
 #tabs button[aria-selected="true"] .tab-count {background:var(--sand);color:var(--amber)}
 
-.section-block {margin-bottom:28px}
-.section-head {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-bottom:10px}
-.section-head h2 {font-size:18px;font-weight:700;color:var(--ink)}
-.section-head p {font-size:14px;color:var(--muted)}
+.section-block {margin-bottom:24px}
+.section-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-bottom:8px}
+.section-head h2 {font-size:17px;font-weight:700;color:var(--ink)}
+.section-head p {font-size:13.5px;color:var(--muted)}
+.fold-sec {border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--paper)}
+.fold-sec>summary {font-size:14.5px;font-weight:700;color:var(--ink);padding:12px 0;min-height:42px}
+.fold-sec .fold-body {padding:0 0 14px}
+.fold-foot {margin-top:10px;display:flex;justify-content:flex-end}
 
 .panel-list {border-block:1px solid var(--line)}
 .panel-list>details+details {border-top:1px solid var(--line)}
-.skill-row>summary {display:grid;grid-template-columns:minmax(0,1fr) auto auto 20px;align-items:center;gap:14px;padding:14px 12px;color:var(--ink);list-style:none}
+.skill-row>summary {display:grid;grid-template-columns:minmax(0,1fr) auto auto 20px;align-items:center;gap:12px;padding:12px;color:var(--ink);list-style:none}
 .skill-row>summary::-webkit-details-marker {display:none}
 .skill-row>summary:hover,.skill-row[open] {background:var(--wash);text-decoration:none}
 .skill-row>summary::after {content:"＋";font-size:18px;color:var(--muted);text-align:center}
 .skill-row[open]>summary::after {content:"−"}
 .skill-row .s-title {font-size:15px;font-weight:700;color:var(--ink);display:block}
-.skill-row .s-desc {font-size:14px;color:var(--muted);margin:2px 0 0;line-height:1.45}
+.skill-row .s-desc {font-size:13.5px;color:var(--muted);margin:2px 0 0;line-height:1.45}
 .skill-row .s-meta {font-size:13px;color:var(--muted);white-space:nowrap}
 
 .tag {font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap;justify-self:start}
@@ -71,60 +79,57 @@ button.copied {background:#e2f6ee;color:var(--positive);border-color:#b8e5d4}
 .tag.warn {background:var(--sand);color:var(--amber)}
 .tag.plain {background:none;color:var(--muted);padding-inline:2px}
 
-.detail {padding:14px 16px 18px;border-top:1px solid var(--line);background:var(--paper);font-size:14px}
-.steps {display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:10px 12px;border-radius:10px;background:var(--wash);margin-bottom:14px}
+.detail {padding:12px 14px 14px;border-top:1px solid var(--line);background:var(--paper);font-size:13.5px}
+.steps {display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:8px 12px;border-radius:10px;background:var(--wash);margin-bottom:12px}
 .step {display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink)}
-.step-sep {width:18px;height:1px;background:var(--border);display:inline-block}
-.dot {width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0}
+.step-sep {width:16px;height:1px;background:var(--border);display:inline-block}
+.dot {width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
 .dot.ok {background:var(--positive)}
 .dot.warn {background:#c77700}
 .dot.muted {background:var(--border)}
 
-dl.kv {display:grid;grid-template-columns:108px minmax(0,1fr);gap:8px 16px;margin:0}
-dl.kv dt {font-size:13px;font-weight:600;color:var(--muted);line-height:1.6}
-dl.kv dd {margin:0;font-size:14px;color:var(--ink);line-height:1.6;min-width:0}
+dl.kv {display:grid;grid-template-columns:84px minmax(0,1fr);gap:6px 14px;margin:0}
+dl.kv dt {font-size:13px;font-weight:600;color:var(--muted);line-height:1.55}
+dl.kv dd {margin:0;font-size:13.5px;color:var(--ink);line-height:1.55;min-width:0}
 dl.kv dd code {font-size:12.5px;background:var(--wash);padding:2px 6px;border-radius:6px;word-break:break-all}
-dl.kv dd p {color:var(--ink);margin:0 0 4px}
+dl.kv dd p {color:var(--ink);margin:0 0 3px}
 dl.kv dd p:last-child {margin-bottom:0}
-.detail-caveat {margin-top:12px;font-size:12.5px;color:var(--muted)}
-.bench-cue {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;margin-top:18px;padding-top:14px;border-top:1px solid #eadcc0;font-size:13.5px;color:var(--muted)}
-.bench-cue span {line-height:1.5}
-.detail-foot {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
-.detail-foot .detail-caveat {margin:0}
+.detail-foot {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
 
-.plug-cand {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;padding:14px 12px;border-top:1px solid var(--line)}
+.plug-cand {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;padding:12px;border-top:1px solid var(--line)}
 .plug-cand:first-child {border-top:none}
 .plug-cand-info b {font-size:15px;color:var(--ink)}
 .plug-cand-info span {display:block;font-size:13px;color:var(--muted);margin-top:2px}
 .plug-cand-actions {display:flex;gap:8px;flex-wrap:wrap}
 
-.plugin-row>summary {display:grid;grid-template-columns:minmax(0,1fr) auto auto 20px;align-items:center;gap:14px;padding:15px 12px;color:var(--ink);list-style:none}
+.plugin-tip {font-size:13px;color:var(--muted);margin:0 0 10px}
+.plugin-row>summary {display:grid;grid-template-columns:minmax(0,1fr) auto auto 20px;align-items:center;gap:12px;padding:13px 12px;color:var(--ink);list-style:none}
 .plugin-row>summary::-webkit-details-marker {display:none}
 .plugin-row>summary:hover,.plugin-row[open]>summary {background:var(--wash);text-decoration:none}
 .plugin-row>summary::after {content:"＋";font-size:18px;color:var(--muted);text-align:center}
 .plugin-row[open]>summary::after {content:"−"}
 .plugin-row .p-name {font-size:15px;font-weight:700;color:var(--ink)}
 .plugin-row .p-sub {display:block;font-size:13px;color:var(--muted);margin-top:2px}
-.plugin-body {padding:12px 14px 16px;border-top:1px solid var(--line);background:var(--paper)}
-.plugin-note {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;border-radius:10px;background:var(--wash);margin-bottom:10px;font-size:13.5px;color:var(--ink)}
-.plugin-body .panel-list {border-bottom:none}
+.plugin-body {padding:8px 12px 12px;border-top:1px solid var(--line);background:var(--paper)}
+.plugin-body .panel-list {border-block:none}
 
-.overlap-card {padding:14px 12px;border-top:1px solid var(--line)}
+.overlap-card {padding:12px;border-top:1px solid var(--line)}
 .overlap-card:first-child {border-top:none}
 .overlap-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
-.overlap-head b {font-size:14.5px;color:var(--ink)}
-.overlap-members {display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.overlap-chip {font-size:13px;padding:4px 10px;border-radius:999px;background:var(--wash);color:var(--ink)}
+.overlap-head b {font-size:14px;color:var(--ink)}
+.overlap-scope {font-size:12.5px;color:var(--muted)}
+.overlap-members {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.overlap-chip {font-size:13px;padding:3px 9px;border-radius:999px;background:var(--wash);color:var(--ink)}
 .overlap-chip.used {background:#e2f6ee;color:var(--positive)}
-.overlap-terms {margin-top:6px;font-size:13px;color:var(--muted)}
+.overlap-terms {margin-top:6px;font-size:12.5px;color:var(--muted)}
 
-.toolbar {display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;margin-bottom:14px}
+.toolbar {display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;margin-bottom:12px}
 #query {flex:1;min-width:220px;max-width:360px;padding-left:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2350617a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14ZM15 15l6 6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:12px center;background-size:16px}
 #quick-filters {display:flex;flex-wrap:wrap;gap:6px}
 #quick-filters button {border-radius:999px;min-height:36px;padding:5px 14px;font-size:13.5px;border:1px solid var(--line);background:var(--paper);color:var(--muted)}
 #quick-filters button:hover {color:var(--ink);border-color:var(--border)}
 #quick-filters button.on {background:var(--ink);color:var(--paper);border-color:var(--ink)}
-#more-filters {margin-bottom:12px}
+#more-filters {margin-bottom:10px}
 #more-filters>summary {font-size:13.5px;color:var(--accent);padding:4px 0;min-height:32px;display:inline-block}
 .more-row {display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 12px;background:var(--wash);border-radius:10px;margin-top:4px}
 #groups {display:flex;gap:4px;background:var(--paper);padding:3px;border-radius:9px;border:1px solid var(--line)}
@@ -132,39 +137,39 @@ dl.kv dd p:last-child {margin-bottom:0}
 #groups button.on {background:var(--ink);color:var(--paper)}
 
 .pager {display:flex;align-items:center;justify-content:center;gap:10px;margin-top:16px;flex-wrap:wrap}
-.empty-state {background:var(--wash);border-radius:16px;padding:28px 24px;text-align:center}
-.empty-state h3 {font-size:18px;color:var(--ink);margin-bottom:6px}
-.empty-state p {font-size:14px;color:var(--muted);max-width:460px;margin:0 auto 14px}
+.empty-state {background:var(--wash);border-radius:16px;padding:24px 20px;text-align:center}
+.empty-state h3 {font-size:17px;color:var(--ink);margin-bottom:6px}
+.empty-state p {font-size:13.5px;color:var(--muted);max-width:420px;margin:0 auto 12px}
 
-footer {margin-top:24px;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px}
-footer details p {margin:6px 0;line-height:1.6}
+footer {margin-top:20px;padding-top:10px;border-top:1px solid var(--line);font-size:13px}
+footer details p {margin:5px 0;line-height:1.55}
 [hidden] {display:none!important}
 input::placeholder {color:var(--muted);opacity:1}
 
 @media(max-width:960px){
  .hero-head,#budget-bar {max-width:72%}
- #compare:before {width:180px;height:142px;right:10px}
+ #compare:before {width:170px;height:134px;right:10px}
 }
 @media(max-width:760px){
  main {padding:0 16px 48px}
- #compare {padding:20px 18px 18px}
- #compare:before {width:72px;height:56px;right:10px;top:12px;opacity:.5}
+ #compare {padding:18px 16px}
+ #compare:before {width:68px;height:52px;right:10px;top:12px;opacity:.5}
  .hero-head,#budget-bar {max-width:100%}
- .hero-head {padding-right:64px}
- #verdict {font-size:22px}
- #summary {font-size:14px}
+ .hero-head {padding-right:60px}
+ #verdict {font-size:21px}
+ #summary {font-size:13.5px}
  #priority-cards {grid-template-columns:1fr;gap:10px}
- #tabs button {padding:10px 12px;font-size:14px}
- .skill-row>summary,.plugin-row>summary {grid-template-columns:minmax(0,1fr) auto 18px;padding:12px 8px;gap:8px}
+ #tabs button {padding:9px 12px;font-size:14px}
+ .skill-row>summary,.plugin-row>summary {grid-template-columns:minmax(0,1fr) auto 18px;padding:11px 8px;gap:8px}
  .skill-row .s-meta,.plugin-row .p-est {grid-column:1;font-size:12.5px}
  dl.kv {grid-template-columns:1fr;gap:2px}
- dl.kv dt {margin-top:8px}
+ dl.kv dt {margin-top:6px}
  dl.kv dt:first-child {margin-top:0}
  #query {max-width:none;width:100%;font-size:16px}
  select {font-size:16px;flex:1}
  #groups {width:100%;justify-content:space-between}
  #groups button {flex:1;padding:4px 6px}
- .detail {padding:12px}
+ .detail {padding:10px 12px}
 }
 </style>
 <main>
@@ -176,10 +181,10 @@ input::placeholder {color:var(--muted);opacity:1}
    <summary>名词说明</summary>
    <div class="gloss-body">
     <dl class="kv">
-     <dt>模型看不到说明</dt><dd>装的 Skill 太多超出容量时，AI 只会看到名字，看不到用途说明，也就不知道什么时候该调用它。</dd>
-     <dt>先停用两周</dt><dd>长期没用过且模型看得到的个人 Skill，建议先挪到同级停用文件夹观察两周，确认没影响再决定去留，随时可移回。</dd>
-     <dt>按插件管理</dt><dd>随插件一起安装的 Skill 不要单删里面的文件，以免影响插件运行；不用时直接停用整个插件。</dd>
-     <dt>目录占用估算</dt><dd>按每个 Skill 的名称和说明长度估算的上下文占用，仅作精简排序参考。</dd>
+     <dt>看不到说明</dt><dd>超容量时模型只见名称，不见用途说明。</dd>
+     <dt>先停用观察</dt><dd>个人 Skill 可移入停用目录观察两周，随时恢复。</dd>
+     <dt>按插件管理</dt><dd>勿单删插件内文件，不用时停用整个插件。</dd>
+     <dt>占用估算</dt><dd>按名称与说明估算的目录 tokens，供精简参考。</dd>
     </dl>
    </div>
   </details>
@@ -192,8 +197,8 @@ input::placeholder {color:var(--muted);opacity:1}
   <p id="summary"></p>
  </div>
  <div id="budget-bar" hidden></div>
+ <div id="batch-clean" hidden></div>
  <div id="priority-cards" hidden></div>
- <div id="bench-cue" class="bench-cue"></div>
 </section>
 
 <section id="workspace">
@@ -207,12 +212,12 @@ input::placeholder {color:var(--muted);opacity:1}
  <div id="panel-plugins" role="tabpanel" aria-labelledby="tab-plugins" hidden></div>
  <div id="panel-all" role="tabpanel" aria-labelledby="tab-all" hidden>
   <div class="toolbar">
-   <input type="search" id="query" placeholder="搜索名称、用途或插件" aria-label="搜索 Skill">
+   <input type="search" id="query" placeholder="搜索名称、说明或插件" aria-label="搜索 Skill">
    <div id="quick-filters" role="group" aria-label="快捷筛选">
     <button type="button" data-q="all" class="on">全部</button>
     <button type="button" data-q="attention">需处理</button>
-    <button type="button" data-q="recent">最近用过</button>
-    <button type="button" data-q="unused">还没用过</button>
+    <button type="button" data-q="recent">近30天</button>
+    <button type="button" data-q="unused">未用过</button>
    </div>
   </div>
   <details id="more-filters">
@@ -221,12 +226,13 @@ input::placeholder {color:var(--muted);opacity:1}
     <div id="groups" role="group" aria-label="按来源筛选"></div>
     <select id="usage" aria-label="按状态筛选">
      <option value="">全部状态</option>
-     <option value="truncated">模型看不到说明或被截断</option>
-     <option value="disable">可先停用两周</option>
-     <option value="issues">文件有质检问题</option>
-     <option value="copies">同名或内容相同</option>
-     <option value="desktop">最近一次对话可见</option>
-     <option value="none">暂无使用记录</option>
+     <option value="truncated">说明被隐藏或截断</option>
+     <option value="disable">可停用观察</option>
+     <option value="issues">文件异常（缺格式/断链）</option>
+     <option value="longdesc">说明偏长</option>
+     <option value="copies">同名或重复</option>
+     <option value="desktop">最近对话可见</option>
+     <option value="none">无记录</option>
     </select>
    </div>
   </details>
@@ -242,7 +248,7 @@ __ADVICE__
  <details>
   <summary>数据范围与统计方法</summary>
   <div id="method-body"></div>
-  <p>记录来自显式调用、已完成的 Skill 工具调用或读取 SKILL.md 的成功线索。主会话与子任务按会话归并，文档中顺带提及名称不计入使用。没有记录不等于没用。所有扫描与报告仅保存在本机，分享前请核对个人路径及名称。</p>
+  <p>仅统计显式调用、Skill 工具调用或成功读取 SKILL.md；无记录不等于没用。本机离线报告，分享前请核对路径。</p>
  </details>
 </footer>
 </main>
@@ -257,40 +263,58 @@ const PAGE_SIZE=40
 
 $('date').textContent=(data.date||'').slice(0,10)
 
+const isLongDesc=iss=>String(iss||'').startsWith('简介偏长')
+const fileIssuesOf=r=>(r.issues||[]).filter(iss=>!isLongDesc(iss))
+const longDescOf=r=>(r.issues||[]).filter(iss=>isLongDesc(iss))
+const hasFileError=r=>fileIssuesOf(r).length>0||r.copies>1||r.namesakes>1
+const hasLongDesc=r=>longDescOf(r).length>0
+
 function plainVisibility(v){
- if(v==='可见')return '模型看得到'
- if(v==='去简介可见')return '只看得到名字，看不到说明'
- if(v==='被截断')return '超出容量，模型看不到'
- if(v==='未在最近清单')return '未出现在最近对话里'
- return '暂未确认'
+ if(v==='可见')return '可见'
+ if(v==='去简介可见')return '只见名称'
+ if(v==='被截断')return '被截断'
+ if(v==='未在最近清单')return '未在最近清单'
+ return '未知'
 }
 function plainSuggestion(s){
  if(s==='需先修可见性')return '先恢复说明'
- if(s==='可停用观察')return '可先停用两周'
- if(s==='建议保留')return '建议保留'
- if(s==='需核实')return '核对冲突或线索'
- if(s==='按插件管理')return '按插件管理'
- if(s==='随项目管理')return '随项目管理'
- if(s==='系统内置')return '系统内置'
- if(s==='继续观察')return '先观察'
+ if(s==='可停用观察')return '可停用两周'
+ if(s==='建议保留')return '保留'
+ if(s==='需核实')return '需核对'
+ if(s==='按插件管理')return '随插件'
+ if(s==='随项目管理')return '随项目'
+ if(s==='系统内置')return '内置'
+ if(s==='继续观察')return '观察'
  return s||''
+}
+function shortAdvice(r){
+ if(r.disable_guide?.mode==='move_folder')return '移入停用目录观察两周，随时可移回。'
+ if(r.group==='插件')return '随插件 '+(r.plugin||'')+' 管理，勿单删。'
+ if(r.group==='项目')return '随项目代码库管理。'
+ if(r.group==='系统')return '客户端内置。'
+ if(r.copies>1||r.namesakes>1)return '存在同名或重复，请核对来源。'
+ if(r.suggestion==='需先修可见性')return '超容量导致说明隐藏，先精简再评估。'
+ if(r.suggestion==='建议保留')return r.recent?'近 30 天有使用记录。':'近 90 天内有记录。'
+ if(r.suggestion==='需核实')return '仅有待确认线索，先核对。'
+ return '观察中，暂不建议停用。'
 }
 function plainIssue(txt){
  return String(txt||'')
-  .replace('缺少 YAML frontmatter','开头格式缺失，模型可能识别不到')
-  .replace('缺少 name 字段','缺少名称字段')
-  .replace('缺少 description 字段','缺少用途说明，模型不知何时该用')
+  .replace('缺少 YAML frontmatter','缺开头 frontmatter')
+  .replace('缺少 name 字段','缺 name 字段')
+  .replace('缺少 description 字段','缺用途说明')
   .replace('简介偏长','说明偏长')
 }
 function tagTone(r){
  const s=r.suggestion||r.action
- if(s==='需先修可见性'||s==='需核实'||r.issues?.length||r.copies>1||r.namesakes>1)return 'warn'
+ if(s==='需先修可见性'||s==='需核实'||hasFileError(r))return 'warn'
  if(s==='建议保留')return 'good'
  return 'plain'
 }
 function isAttention(r){
- return r.visibility==='被截断'||r.visibility==='去简介可见'||r.suggestion==='可停用观察'||r.suggestion==='需先修可见性'||(r.issues?.length>0)||r.copies>1||r.namesakes>1
+ return r.visibility==='被截断'||r.visibility==='去简介可见'||r.suggestion==='可停用观察'||r.suggestion==='需先修可见性'||hasFileError(r)
 }
+function shortDate(d){return d&&d.length>=10?d.slice(5):d||''}
 function copyText(text,btn){
  const orig=btn.dataset.orig||btn.textContent
  btn.dataset.orig=orig
@@ -310,8 +334,8 @@ function fallbackCopy(text,done){
  try{document.execCommand('copy')}catch(_){}
  ta.remove();done()
 }
-function copyBtn(text,label='复制问 AI'){
- const b=add(document.createDocumentFragment(),'button',label,'ghost sm');b.type='button'
+function copyBtn(text,label='复制问 AI',cls='ghost sm'){
+ const b=add(document.createDocumentFragment(),'button',label,cls);b.type='button'
  b.onclick=e=>{e.stopPropagation();copyText(text,b)}
  return b
 }
@@ -346,166 +370,206 @@ function renderSkillRow(r){
  const info=add(s,'div')
  add(info,'span',r.name,'s-title')
  if(r.intro&&r.intro!==r.name)add(info,'p',r.intro,'s-desc')
- const meta=r.recent?'近 30 天用过 '+r.recent+' 次':(r.reads?'历史用过 '+r.reads+' 次':(r.signals?'可能有读过（待确认）':'暂无记录'))
- add(s,'span',meta+(r.last?' · '+r.last:''),'s-meta')
+ const meta=r.recent?'近30天 '+r.recent+'次':(r.reads?'累计 '+r.reads+'次':(r.signals?'待确认':'无记录'))
+ add(s,'span',meta+(r.last?' · '+shortDate(r.last):''),'s-meta')
  add(s,'span',plainSuggestion(r.suggestion||r.action),'tag '+tagTone(r))
 
  const inner=add(d,'div','','detail')
- // 3-step visual status strip
  const steps=add(inner,'div','','steps');steps.setAttribute('aria-label','三步状态')
  const step1=add(steps,'span','','step');add(step1,'span','','dot ok');add(step1,'span','已安装')
  add(steps,'span','','step-sep')
  const visTone=r.visibility==='可见'?'ok':(r.visibility==='被截断'||r.visibility==='去简介可见'?'warn':'muted')
- const step2=add(steps,'span','','step');add(step2,'span','','dot '+visTone);add(step2,'span','模型可见：'+plainVisibility(r.visibility))
+ const step2=add(steps,'span','','step');add(step2,'span','','dot '+visTone);add(step2,'span','模型：'+plainVisibility(r.visibility))
  add(steps,'span','','step-sep')
  const useTone=r.reads?'ok':'muted'
- const step3=add(steps,'span','','step');add(step3,'span','','dot '+useTone);add(step3,'span','使用记录：'+meta)
+ const step3=add(steps,'span','','step');add(step3,'span','','dot '+useTone);add(step3,'span',meta)
 
- // GOV.UK two-column Summary List
  const dl=add(inner,'dl','','kv')
  const addRow=(k,fn)=>{add(dl,'dt',k);const dd=add(dl,'dd');fn(dd)}
- addRow('建议做法',dd=>{
-  add(dd,'p',r.suggestion_note||r.note||'暂无说明')
-  if(r.disable_guide){
-   const g=r.disable_guide
-   add(dd,'p',g.disable_hint)
-   if(g.disable_path){const p=add(dd,'p','建议停用目录：');add(p,'code',g.disable_path)}
-   add(dd,'p',g.restore_hint,'muted')
-  }
+ addRow('建议',dd=>{
+  add(dd,'p',shortAdvice(r))
+  if(r.disable_guide?.disable_path){const p=add(dd,'p','停用目录：');add(p,'code',r.disable_guide.disable_path)}
  })
- if(r.visibility!=='可见'&&r.visibility_note)addRow('可见说明',dd=>add(dd,'p',r.visibility_note))
  if(r.est_tokens&&(r.clients||[]).some(c=>c==='Codex'||c==='共享')){
-  addRow('目录占用',dd=>add(dd,'p','约 '+r.est_tokens+'（按名称与说明估算）'))
+  addRow('占用',dd=>add(dd,'p','约 '+r.est_tokens+' tokens'))
  }
- addRow('使用统计',dd=>{
-  const ev=Object.entries(r.evidence||{}).map(([k,v])=>k+' × '+v).join(' / ')
-  add(dd,'p','近 30 天 '+r.recent+' 个对话 · 累计 '+r.reads+' 次'+(r.signals?' · 待确认线索 '+r.signals+' 条':''))
-  if(r.clients?.length||ev)add(dd,'p',[...(r.clients||[]),ev].filter(Boolean).join(' · '),'muted')
- })
- if(r.issues?.length||r.shadow_peers?.length){
-  addRow('需要注意',dd=>{
-   for(const iss of (r.issues||[]))add(dd,'p',plainIssue(iss))
+ const ev=Object.entries(r.evidence||{}).map(([k,v])=>k.replace(' · ',' ')+' ×'+v).join(' / ')
+ if(r.reads||r.signals||r.clients?.length){
+  const parts=[]
+  if(r.clients?.length&&!ev)parts.push(r.clients.join('/'))
+  if(r.reads)parts.push('近30天 '+r.recent+'会话 · 累计 '+r.reads+'次')
+  if(r.signals)parts.push('线索 '+r.signals)
+  if(ev)parts.push(ev)
+  addRow('记录',dd=>add(dd,'p',parts.join(' · ')))
+ }
+ const fIss=fileIssuesOf(r), lIss=longDescOf(r)
+ if(fIss.length||r.shadow_peers?.length||lIss.length){
+  addRow('质检',dd=>{
+   for(const iss of fIss)add(dd,'p',plainIssue(iss))
    for(const peer of (r.shadow_peers||[])){
-    add(dd,'p','同名冲突：'+(peer.hash_same?'内容相同':'内容不同')+' · '+peer.lines+' 行 · '+peer.clients.join('/')+' · '+peer.path)
+    add(dd,'p','同名'+(peer.hash_same?'（内容同）':'（内容异）')+' · '+peer.clients.join('/')+' · '+peer.path)
    }
+   for(const iss of lIss)add(dd,'p',plainIssue(iss),'muted')
   })
  }
- if(r.description&&r.description!==r.intro)addRow('用途原文',dd=>add(dd,'p',r.description,'muted'))
- addRow('文件位置',dd=>{
+ if(r.description&&r.description!==r.intro)addRow('原文',dd=>add(dd,'p',r.description,'muted'))
+ addRow('路径',dd=>{
   const src=(r.plugin?r.plugin+' · ':'')+(r.group||'')
   if(src)add(dd,'p',src,'muted')
   add(dd,'code',r.path)
  })
  const foot=add(inner,'div','','detail-foot')
- add(foot,'p','历史记录只能说明有没有读过，实际好不好用可在原对话用薯大师跑前后对照。','detail-caveat')
- foot.append(copyBtn('我想单独测测 Skill「'+r.name+'」的实际效果，请用薯大师帮我选一套合适的卷，先告诉我题数和预计用量，别直接开跑。','复制问 AI 测这个'))
+ foot.append(copyBtn('我想针对 Skill「'+r.name+'」跑一次薯大师项目里的定向测试（--skill '+r.name+'），请先帮我推荐合适的测试卷，并告诉我题数、配置和预计用量，确认后再开跑。','复制问 AI 测这个'))
  return d
 }
 
 // ---------- Priority Data & Cards ----------
 const staleRows=rows.filter(r=>r.suggestion==='可停用观察')
-const cleanupPlan=data.cleanup_plan||{}
-if((cleanupPlan.personal_moves?.length||0)+(cleanupPlan.unused_plugins?.length||0)>0){
- const cList=(cleanupPlan.personal_moves||[]).map(m=>m.name).slice(0,5)
- const cpNames=(cleanupPlan.unused_plugins||[]).map(p=>p.plugin).slice(0,5)
- const parts=[]
- if(cList.length)parts.push('个人 Skill：'+cList.join('、'))
- if(cpNames.length)parts.push('零使用插件：'+cpNames.join('、'))
- window._cleanupPrompt='请先逐项帮我核对这份可撤销停用建议（不要直接执行任何移动或删除），确认无影响后再由我决定是否移到停用目录：'+parts.join('；')
-}
-const problemRows=rows.filter(r=>(r.issues?.length>0)||r.copies>1||r.namesakes>1)
+const fileErrorRows=rows.filter(r=>hasFileError(r))
+const longDescRows=rows.filter(r=>hasLongDesc(r)&&!hasFileError(r))
 const candPlugins=budget.recovery_plan?.candidate_plugins||[]
+const cleanupPlan=data.cleanup_plan||{}
+const allUnusedPlugins=(cleanupPlan.unused_plugins?.length?cleanupPlan.unused_plugins:candPlugins)
+const allStaleMoves=(cleanupPlan.personal_moves?.length?cleanupPlan.personal_moves:staleRows)
 const hasVisIssue=codexVis.omit_descriptions===true||stats.truncated>0||stats.no_desc>0
+
+// Global batch disable/uninstall prompt (full lists, zero truncation, confirm before execute)
+let batchCleanPrompt=''
+if(allUnusedPlugins.length||allStaleMoves.length){
+ const lines=['请帮我整理以下建议停用或卸载的插件与个人 Skill，先按类别列出完整清单和各自用途，等我确认后再一次性执行停用或卸载（不要未经确认直接改动）：']
+ if(allUnusedPlugins.length){
+  lines.push('- 零使用插件（共 '+allUnusedPlugins.length+' 个，停用或卸载整个插件，勿单删内部文件）：'+allUnusedPlugins.map(p=>p.plugin).join('、'))
+ }
+ if(allStaleMoves.length){
+  lines.push('- 长期未用个人 Skill（共 '+allStaleMoves.length+' 个，可移入停用目录或卸载）：'+allStaleMoves.map(m=>m.name).join('、'))
+ }
+ batchCleanPrompt=lines.join('\n')
+}
+
+function overlapScope(og){
+ const groups=new Set(og.members.map(m=>m.group))
+ const plugs=new Set(og.members.map(m=>m.plugin).filter(Boolean))
+ if(groups.size===1&&groups.has('系统'))return {actionable:false,label:'系统内置（无需手动删减）'}
+ if(groups.size===1&&groups.has('插件')&&plugs.size===1)return {actionable:false,label:'同属插件 '+[...plugs][0]+'（按插件整体管理）'}
+ return {actionable:true,label:'跨来源重叠'}
+}
+const actionableOverlaps=overlaps.filter(og=>overlapScope(og).actionable)
 
 const priorityCards=[]
 if(hasVisIssue){
  const parts=[]
  if(codexVis.omitted_count)parts.push('省略 '+codexVis.omitted_count+' 条')
- else if(stats.truncated>0)parts.push('疑似截断 '+stats.truncated+' 条')
- if(stats.no_desc>0)parts.push(stats.no_desc+' 条说明被隐藏')
- else if(codexVis.omit_descriptions===true)parts.push('全部说明被隐藏')
- const pNames=candPlugins.slice(0,3).map(p=>p.plugin)
- priorityCards.push({
+ else if(stats.truncated>0)parts.push('截断 '+stats.truncated+' 条')
+ if(stats.no_desc>0)parts.push(stats.no_desc+' 条隐藏')
+ else if(codexVis.omit_descriptions===true)parts.push('说明隐藏')
+ const pFirst=candPlugins[0]?.plugin||''
+ const pSample=candPlugins.length>1?pFirst+' 等':pFirst
+ const card={
   title:'模型看不到说明',
-  badge:parts.join(' · ')||'超出容量',
-  text:pNames.length
-   ?'装得太多超出容量了。先看看这 '+candPlugins.length+' 个没用过的插件（'+pNames.join('、')+'），停用后预计释放约 '+budget.recovery_plan.recoverable_tokens+'。'
-   :'装得太多超出容量了，模型只看得到名字，不知道什么时候该用。',
-  actionLabel:'查看相关项',
+  badge:parts.join(' · ')||'超容量',
+  text:candPlugins.length
+   ?'超容量，优先停用 '+candPlugins.length+' 个零用插件（'+pSample+'）。'
+   :'超容量，模型只见名称不见说明。',
+  actionLabel:candPlugins.length?'查看插件':'查看受影响项',
   onAction:()=>{
    if(candPlugins.length){setTab('priority',false);$('sec-budget')?.scrollIntoView()}
    else{setAllFilter('all','','truncated');setTab('all',false);$('workspace').scrollIntoView()}
-  },
-  prompt:pNames.length
-   ?'帮我核对这几个一直没用过的插件分别包含什么，我再决定要不要停用，不要删除：'+pNames.join('、')
-   :'帮我看看哪些 Skill 可以精简，好让模型重新看到 Skill 说明，不要删除任何文件。'
- })
+  }
+ }
+ if(!batchCleanPrompt){
+  card.prompt='帮我看看哪些 Skill 可以精简，以恢复模型查看 Skill 说明，先列方案由我确认，不要直接改动。'
+ }
+ priorityCards.push(card)
 }
 if(staleRows.length){
- const sNames=staleRows.slice(0,5).map(r=>r.name)
  priorityCards.push({
-  title:'长期没用过，可先停用',
+  title:'长期未用，可停用',
   badge:staleRows.length+' 个',
-  text:'这些个人 Skill 模型看得到，但超过 90 天没读过。可以先挪到停用文件夹观察两周，随时能移回。',
+  text:'超 90 天无记录，可移入停用目录观察两周。',
   actionLabel:'查看名单',
-  onAction:()=>{setTab('priority',false);$('sec-stale')?.scrollIntoView()},
-  prompt:'帮我介绍一下这几个超过 90 天没用过的 Skill 分别是干嘛的，我再决定要不要停用两周，不要删除：'+sNames.join('、')
+  onAction:()=>{setTab('priority',false);$('sec-stale')?.scrollIntoView()}
  })
 }
-if(problemRows.length){
- const bNames=problemRows.slice(0,5).map(r=>r.name)
+if(fileErrorRows.length){
+ const kinds=[]
+ if(fileErrorRows.some(r=>fileIssuesOf(r).some(i=>i.startsWith('缺少'))))kinds.push('缺格式')
+ if(fileErrorRows.some(r=>fileIssuesOf(r).some(i=>i.startsWith('引用'))))kinds.push('引用断链')
+ if(fileErrorRows.some(r=>r.copies>1||r.namesakes>1))kinds.push('同名冲突')
+ const errLabels=[...new Set(fileErrorRows.map(r=>r.plugin?r.plugin+':'+r.name:r.name))]
  priorityCards.push({
-  title:'文件异常或同名冲突',
-  badge:problemRows.length+' 个',
-  text:'存在开头格式缺失、引用断链或同名文件，可能导致模型识别不到或加载错版本。',
+  title:'文件异常或冲突',
+  badge:fileErrorRows.length+' 个',
+  text:'存在'+(kinds.join('、')||'文件异常')+'，建议核对修复。',
   actionLabel:'查看详情',
   onAction:()=>{setTab('priority',false);$('sec-problem')?.scrollIntoView()},
-  prompt:'帮我检查这几个有质检问题或同名冲突的 Skill，告诉我该保留哪个、怎么修复，不要直接改动：'+bNames.join('、')
+  prompt:'帮我检查以下 '+errLabels.length+' 个存在格式缺失、引用断链或同名冲突的 Skill，告诉我怎么修复或保留哪个，先列方案由我确认，不要直接改动：'+errLabels.join('、')
  })
 }
 if(priorityCards.length<3&&overlaps.length){
- const g=overlaps[0], mNames=g.members.map(m=>m.name)
- priorityCards.push({
-  title:'有几组功能重叠',
+ const mNames=overlaps[0].members.map(m=>m.name)
+ const card={
+  title:'功能重叠',
   badge:overlaps.length+' 组',
-  text:'多个 Skill 用途高度相似（如 '+mNames.slice(0,3).join('、')+'），留一个最近用过的通常就够了。',
-  actionLabel:'查看重叠组',
-  onAction:()=>{setTab('priority',false);$('sec-overlap')?.scrollIntoView()},
-  prompt:'帮我比较这几个功能重叠的 Skill 有什么区别，建议留哪一个，不要删除：'+mNames.join('、')
- })
+  text:'如 '+mNames.slice(0,2).join('、')+(mNames.length>2?' 等':'')+'，用途相近。',
+  actionLabel:'查看重叠',
+  onAction:()=>{setTab('priority',false);$('sec-overlap')?.scrollIntoView()}
+ }
+ if(actionableOverlaps.length){
+  const groupsTxt=actionableOverlaps.map((og,idx)=>(idx+1)+'. '+og.members.map(m=>m.name).join('、')).join('；')
+  card.prompt='帮我对比以下功能重叠的 Skill 组，建议每组保留哪一个，先列建议由我确认，不要直接改动：'+groupsTxt
+ }
+ priorityCards.push(card)
 }
 
 // ---------- Zone 1: Hero ----------
 const g=stats.grouped||{}
 $('verdict').textContent=stats.entries
- ?(priorityCards.length?'装了 '+stats.entries+' 个 Skill，先看这 '+priorityCards.length+' 件事':'装了 '+stats.entries+' 个 Skill，目前状态很清爽')
- :'暂未扫描到已安装的 Skill'
-$('summary').textContent='个人 '+(g['个人']||0)+' 个'+(g['项目']?' · 项目 '+g['项目']+' 个':'')+' · 插件 '+(g['插件']||0)+' 个（'+stats.plugins+' 个插件）· 系统内置 '+(g['系统']||0)+' 个 · 近 30 天用过 '+stats.recent+' 个'
+ ?(priorityCards.length?stats.entries+' 个 Skill · '+priorityCards.length+' 类待处理':stats.entries+' 个 Skill · 状态清爽')
+ :'未扫描到已安装 Skill'
+$('summary').textContent='个人 '+(g['个人']||0)+(g['项目']?' · 项目 '+g['项目']:'')+' · 插件 '+(g['插件']||0)+'（'+stats.plugins+' 插件）· 系统 '+(g['系统']||0)+' · 近30天活跃 '+stats.recent
 
-// Inline SVG budget bar (only when budget data or overflow exists)
 const estFull=budget.estimated_full_tokens||codexVis.estimated_full_tokens||0
 const refBudget=budget.budget_tokens||codexVis.budget_tokens||null
 if(estFull>0&&(refBudget!=null||hasVisIssue)){
  const bb=$('budget-bar');bb.hidden=false
  const maxVal=Math.max(estFull,refBudget||0,1)
- const W=600,H=16
+ const W=600,H=14
  const usedW=Math.min(W,Math.round(W*estFull/maxVal))
  const rec=budget.recovery_plan?.recoverable_tokens||0
  const recW=rec>0?Math.min(usedW,Math.round(W*rec/maxVal)):0
  const svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'目录占用估算 '+estFull+(refBudget?'，参考上限 '+refBudget:'')})
- svg.append(svgEl('rect',{x:0,y:0,width:W,height:H,rx:8,fill:'#dfe5ed'}))
- svg.append(svgEl('rect',{x:0,y:0,width:usedW,height:H,rx:8,fill:hasVisIssue||(refBudget&&estFull>refBudget)?'#c77700':'#173e83'}))
+ svg.append(svgEl('rect',{x:0,y:0,width:W,height:H,rx:7,fill:'#dfe5ed'}))
+ svg.append(svgEl('rect',{x:0,y:0,width:usedW,height:H,rx:7,fill:hasVisIssue||(refBudget&&estFull>refBudget)?'#c77700':'#173e83'}))
  if(recW>0)svg.append(svgEl('rect',{x:Math.max(0,usedW-recW),y:0,width:recW,height:H,fill:'#ffca36'}))
  if(refBudget!=null){
   const lineX=Math.min(W-2,Math.max(2,Math.round(W*refBudget/maxVal)))
   svg.append(svgEl('rect',{x:lineX-1,y:0,width:2.5,height:H,fill:'#102750'}))
  }
  bb.append(svg)
- let cap='目录占用估算约 '+estFull
- if(refBudget!=null)cap+=' / 参考上限 '+refBudget
- if(rec>0&&candPlugins.length)cap+='（黄色部分：停用 '+candPlugins.length+' 个零使用插件可释放约 '+rec+(budget.recovery_plan.reaches_budget?'，预计可恢复说明':'')+'）'
- else if(hasVisIssue)cap+='（已超出容量，说明被隐藏）'
+ let cap='目录约 '+estFull
+ if(refBudget!=null)cap+=' / 上限 '+refBudget
+ cap+=' tokens'
+ if(budget.recovery_plan?.reaches_budget)cap+=' · 停用零用插件可恢复说明'
+ else if(hasVisIssue)cap+='（已超限）'
  add(bb,'p',cap)
+}
+
+if(batchCleanPrompt||stats.entries){
+ const bc=$('batch-clean');bc.hidden=false
+ if(batchCleanPrompt){
+  const sumParts=[]
+  if(allUnusedPlugins.length){
+   const recTok=allUnusedPlugins.reduce((acc,p)=>acc+(p.est_tokens||0),0)
+   sumParts.push(allUnusedPlugins.length+' 个零用插件'+(recTok?'（释约 '+recTok+' tokens）':''))
+  }
+  if(allStaleMoves.length)sumParts.push(allStaleMoves.length+' 个长期未用个人 Skill')
+  add(bc,'span','建议批量处理：'+sumParts.join(' + '))
+ }else{
+  add(bc,'span','快捷操作')
+ }
+ const acts=add(bc,'div','','hero-acts')
+ if(batchCleanPrompt)acts.append(copyBtn(batchCleanPrompt,'一键复制给 AI 批量停用/卸载','primary sm'))
+ const hb=add(acts,'button','复制问 AI 跑分','ghost sm');hb.type='button';hb.id='hero-copy-bench'
 }
 
 if(priorityCards.length){
@@ -518,12 +582,9 @@ if(priorityCards.length){
   add(el,'p',c.text)
   const acts=add(el,'div','','pcard-actions')
   const go=add(acts,'button',c.actionLabel,'primary sm');go.type='button';go.onclick=c.onAction
-  acts.append(copyBtn(c.prompt))
+  if(c.prompt)acts.append(copyBtn(c.prompt))
  }
 }
-const cue=$('bench-cue')
-add(cue,'span','想看开关 Skill 后实际做出来的活好不好？回原对话就能用薯大师跑前后对照（先报预计用量，确认后才开始）。')
-cue.append(copyBtn('我想测测这些 Skill 的实际效果，我平时主要做【填你的工作，比如表格/视频/写代码】，请用薯大师帮我选一套卷，先告诉我题数和预计用量，别直接开跑。','复制问 AI 跑分'))
 
 // ---------- Panel 1: 优先处理 ----------
 const pPriority=$('panel-priority')
@@ -532,70 +593,83 @@ if(candPlugins.length){
  priGroups++
  const sec=add(pPriority,'section','','section-block');sec.id='sec-budget'
  const sh=add(sec,'div','','section-head')
- add(sh,'h2','容量大户：一直没用过的插件')
- add(sh,'p','停用整个插件即可释放目录空间，不要单删内部文件')
+ add(sh,'h2','零使用插件（'+candPlugins.length+'）')
+ add(sh,'p','停用整个插件释放空间，勿单删内部文件')
  const list=add(sec,'div','','panel-list')
  for(const cp of candPlugins){
   const row=add(list,'div','','plug-cand')
   const info=add(row,'div','','plug-cand-info')
   add(info,'b',cp.plugin)
-  add(info,'span',cp.count+' 个 Skill · 占用估算约 '+cp.est_tokens+' · 历史使用 0 次')
+  add(info,'span',cp.count+' 个 · 约 '+cp.est_tokens+' tokens · 0 次')
   const acts=add(row,'div','','plug-cand-actions')
-  const openBtn=add(acts,'button','展开看里面','ghost sm');openBtn.type='button'
+  const openBtn=add(acts,'button','查看内容','ghost sm');openBtn.type='button'
   openBtn.onclick=()=>{
    setTab('plugins',false)
    const target=[...$('panel-plugins').querySelectorAll('details.plugin-row')].find(d=>d.dataset.plugin===cp.plugin)
    if(target){target.open=true;target.scrollIntoView()}
   }
-  acts.append(copyBtn('帮我看看插件 '+cp.plugin+' 里有哪些 Skill，是否值得保留，不要删除。'))
  }
 }
 if(staleRows.length){
  priGroups++
  const sec=add(pPriority,'section','','section-block');sec.id='sec-stale'
  const sh=add(sec,'div','','section-head')
- add(sh,'h2','可先停用两周试试（个人 Skill）')
- add(sh,'p','模型看得到但超过 90 天没读过，挪走观察两周，随时可移回')
- if(window._cleanupPrompt)sh.append(copyBtn(window._cleanupPrompt,'复制停用核对提示'))
+ add(sh,'h2','长期未用个人 Skill（'+staleRows.length+'）')
  const list=add(sec,'div','','panel-list')
  for(const r of staleRows)list.append(renderSkillRow(r))
 }
-if(problemRows.length){
+if(fileErrorRows.length){
  priGroups++
  const sec=add(pPriority,'section','','section-block');sec.id='sec-problem'
  const sh=add(sec,'div','','section-head')
- add(sh,'h2','文件异常或同名冲突')
- add(sh,'p','建议先核对这些文件，避免模型加载失败或用错版本')
+ add(sh,'h2','文件异常与同名冲突（'+fileErrorRows.length+'）')
  const list=add(sec,'div','','panel-list')
- for(const r of problemRows)list.append(renderSkillRow(r))
+ for(const r of fileErrorRows)list.append(renderSkillRow(r))
 }
 if(overlaps.length){
  priGroups++
  const sec=add(pPriority,'section','','section-block');sec.id='sec-overlap'
  const sh=add(sec,'div','','section-head')
- add(sh,'h2','功能重叠，建议挑一个留')
- add(sh,'p','用途高度相似的 Skill 会分散选择，可优先保留近 30 天用过的')
+ add(sh,'h2','功能重叠（'+overlaps.length+' 组）')
  const list=add(sec,'div','','panel-list')
  for(const og of overlaps){
+  const sc=overlapScope(og)
   const card=add(list,'div','','overlap-card')
   const oh=add(card,'div','','overlap-head')
-  add(oh,'b','相似度约 '+Math.round(og.max_similarity*100)+'%')
-  oh.append(copyBtn('帮我对比这几个功能重叠的 Skill 哪个更好用、该留哪个，不要删除：'+og.members.map(m=>m.name).join('、')))
+  add(oh,'b','相似 '+Math.round(og.max_similarity*100)+'%')
+  if(sc.actionable){
+   oh.append(copyBtn('帮我对比这几个功能重叠的 Skill，建议保留哪一个，先列建议由我确认，不要直接改动：'+og.members.map(m=>m.name).join('、')))
+  }else{
+   add(oh,'span',sc.label,'overlap-scope')
+  }
   const mem=add(card,'div','','overlap-members')
   for(const m of og.members){
-   const label=m.name+(m.recent?'（近30天用过）':m.reads?'（曾用过）':'（没用过）')
+   const label=m.name+(m.recent?' · 近30天':m.reads?' · 曾用':' · 未用')
    add(mem,'span',label,'overlap-chip'+(m.reads?' used':''))
   }
-  if(og.shared_terms?.length)add(card,'p','共同关键词：'+og.shared_terms.join('、'),'overlap-terms')
+  if(og.shared_terms?.length)add(card,'p','关键词：'+og.shared_terms.join('、'),'overlap-terms')
+ }
+}
+if(longDescRows.length){
+ const fold=add(pPriority,'details','','section-block fold-sec');fold.id='sec-longdesc'
+ add(fold,'summary','说明偏长（'+longDescRows.length+' 个 · 仅占容量，非文件报错）')
+ const fb=add(fold,'div','','fold-body')
+ const list=add(fb,'div','','panel-list')
+ for(const r of longDescRows.slice(0,20))list.append(renderSkillRow(r))
+ if(longDescRows.length>20){
+  const ff=add(fb,'div','','fold-foot')
+  const allL=add(ff,'button','在全部清单查看全部 '+longDescRows.length+' 个','ghost sm');allL.type='button'
+  allL.onclick=()=>{setAllFilter('all','全部','longdesc');setTab('all',false);$('workspace').scrollIntoView()}
  }
 }
 if(!priGroups){
  const em=add(pPriority,'div','','empty-state')
- add(em,'h3','目前没有急需处理的问题')
- add(em,'p','已扫描 '+stats.entries+' 个 Skill，其中近 30 天有 '+stats.recent+' 个留下使用记录。你可以浏览全部清单，或两周后让 AI 再跑一次体检对比变化。')
+ add(em,'h3','暂无急需处理项')
+ add(em,'p','已扫描 '+stats.entries+' 个 Skill，近 30 天活跃 '+stats.recent+' 个。')
  const go=add(em,'button','查看全部清单','primary');go.type='button';go.onclick=()=>setTab('all',false)
 }
-add($('tab-priority'),'span',String(priGroups),'tab-count')
+const priItems=candPlugins.length+staleRows.length+fileErrorRows.length+overlaps.length
+add($('tab-priority'),'span',String(priItems),'tab-count')
 
 // ---------- Panel 2: 按插件管理 ----------
 const pPlugins=$('panel-plugins')
@@ -604,21 +678,19 @@ add($('tab-plugins'),'span',String(pluginEntries.length),'tab-count')
 if(!pluginEntries.length){
  const em=add(pPlugins,'div','','empty-state')
  add(em,'h3','暂无插件 Skill')
- add(em,'p','当前扫描没有发现来自插件的 Skill，所有条目都在「全部清单」里。')
+ add(em,'p','未发现插件来源，全部条目见「全部清单」。')
 }else{
+ add(pPlugins,'p','插件内文件勿单删，不用时停用整个插件。','plugin-tip')
  const list=add(pPlugins,'div','','panel-list')
  for(const [pname,ps] of pluginEntries){
   const d=document.createElement('details');d.className='plugin-row';d.dataset.plugin=pname
   const s=add(d,'summary')
   const info=add(s,'div')
   add(info,'span',pname,'p-name')
-  add(info,'span',ps.count+' 个 Skill · 近 30 天用过 '+ps.recent+' 个 · 历史用过 '+ps.used+' 个'+(ps.last?' · 最近 '+ps.last:''),'p-sub')
+  add(info,'span',ps.count+' 个 · 近30天 '+ps.recent+' · 累计 '+ps.used+(ps.last?' · '+shortDate(ps.last):''),'p-sub')
   add(s,'span',ps.est_tokens!=null?'约 '+ps.est_tokens:'','s-meta p-est')
-  add(s,'span',ps.used===0?'长期未用':'有使用记录','tag '+(ps.used===0?'warn':'good'))
+  add(s,'span',ps.used===0?'未用':'在用','tag '+(ps.used===0?'warn':'good'))
   const body=add(d,'div','','plugin-body')
-  const note=add(body,'div','','plugin-note')
-  add(note,'span','随插件整体管理，不要单删内部文件；不用时请在客户端停用整个插件。')
-  note.append(copyBtn('帮我看看插件 '+pname+' 里有哪些 Skill，是否建议停用整个插件，不要直接修改。'))
   const innerList=add(body,'div','','panel-list')
   const kids=rows.filter(r=>r.plugin===pname)
   for(const kr of kids)innerList.append(renderSkillRow(kr))
@@ -664,7 +736,8 @@ function draw(){
    const ok={
     truncated:r.visibility==='被截断'||r.visibility==='去简介可见',
     disable:r.suggestion==='可停用观察',
-    issues:r.issues?.length>0,
+    issues:fileIssuesOf(r).length>0,
+    longdesc:hasLongDesc(r),
     copies:r.copies>1||r.namesakes>1,
     desktop:r.desktop,
     none:!r.sessions&&!r.signals
@@ -677,8 +750,8 @@ function draw(){
  $('count').textContent='全部清单 · '+filtered.length+' 个'
  if(!filtered.length){
   const em=add(listEl,'div','','empty-state')
-  add(em,'h3','没有找到匹配的 Skill')
-  add(em,'p','试试换个关键词，或清除筛选查看全部条目。')
+  add(em,'h3','无匹配项')
+  add(em,'p','换个关键词或清除筛选。')
   const rst=add(em,'button','清除筛选','primary');rst.type='button'
   rst.onclick=()=>{$('query').value='';setAllFilter('all','全部','')}
   return
@@ -687,7 +760,7 @@ function draw(){
  for(const r of slice)listEl.append(renderSkillRow(r))
  if(filtered.length>shown){
   const left=filtered.length-shown
-  const more=add(pagerEl,'button','显示更多（还有 '+left+' 个）','ghost');more.type='button'
+  const more=add(pagerEl,'button','显示更多（余 '+left+'）','ghost');more.type='button'
   more.onclick=()=>{shown+=PAGE_SIZE;draw()}
   const allBtn=add(pagerEl,'button','展开全部','ghost sm');allBtn.type='button'
   allBtn.onclick=()=>{shown=filtered.length;draw()}
@@ -699,13 +772,9 @@ draw()
 
 // ---------- Footer: 数据范围与统计方法 ----------
 const mb=$('method-body')
-add(mb,'p','扫描范围：本机已知个人、共享及内置目录（传 --workspace 时含项目级 Skill），Codex 最近会话的插件清单或启用配置，以及 Claude 已安装插件。相同真实路径已去重。条目总数不等于任一客户端实际可见数量。')
-if(data.sanitized)add(mb,'p','此报告为脱敏导出版本，已将用户主目录路径替换为 <USER_HOME>。')
-else add(mb,'p','隐私提示：本机离线报告含真实文件路径和用户名，请勿直接外发。如需分享，请让 AI 执行 doctor.py export-safe 生成脱敏报告。')
-add(mb,'p','分类：'+Object.entries(stats.grouped||{}).map(([k,v])=>k+' '+v).join(' · ')+' · 相同文件 '+stats.duplicate_groups+' 组')
-if(h.catalog_rows)add(mb,'p','Codex 最近清单 '+h.catalog_rows+' 项，本机匹配 '+stats.desktop+' 项。')
-add(mb,'p','已扫描 '+h.logs+' 份日志或会话库，排除 '+h.excluded+' 份疑似评测记录。Codex 合并为 '+h.codex_sessions+' 个会话'+(h.earliest_codex?'，最早开始于 '+h.earliest_codex:'')+'。跳过异常 '+h.errors+' 项。')
-for(const [k,c] of Object.entries(data.clients||{})){
- add(mb,'p',k+'：'+(c.scanned?'扫描 '+c.scanned+' 份':'未找到可用记录')+'，排除 '+c.excluded+' 份'+(c.errors?'，异常 '+c.errors:''))
-}
+add(mb,'p','范围：个人/共享/内置目录、Codex 与 Claude 插件（传 --workspace 含项目级），相同真实路径已去重。'+(data.sanitized?'（脱敏导出版本）':'外发请执行 doctor.py export-safe 脱敏。'))
+add(mb,'p','汇总：'+Object.entries(stats.grouped||{}).map(([k,v])=>k+' '+v).join(' · ')+' · 重复组 '+stats.duplicate_groups+(h.catalog_rows?' · Codex 清单 '+h.catalog_rows+'（匹配 '+stats.desktop+'）':''))
+add(mb,'p','日志：扫描 '+h.logs+' · 排除 '+h.excluded+' · Codex 会话 '+h.codex_sessions+(h.earliest_codex?'（起 '+h.earliest_codex+'）':'')+' · 异常 '+h.errors)
+const cParts=Object.entries(data.clients||{}).map(([k,c])=>k+' '+(c.scanned?'扫'+c.scanned+'/排'+c.excluded:'无记录')+(c.errors?'/错'+c.errors:''))
+if(cParts.length)add(mb,'p','客户端：'+cParts.join(' · '))
 </script></html>
