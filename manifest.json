@@ -30,7 +30,7 @@
   "assets/readme/zh-CN/section-start.svg": "918e9d7173b494bcb9e530c0ae0eb786a155d42aad6e91b3dd537fa88f0aa6a6",
   "assets/readme/zh-CN/showcase.webp": "f6fc09ad3c6b8991a539ab126347eaba12bf293cdc0751bc5750bc7a7b336649",
   "assets/readme/zh-CN/workflow.svg": "3f91e3f17e0dbe146f4fa75299312a154bc84a7053dd6840cde7948295da241b",
-  "assets/report.html": "37c1b6d4120ac9c7d33a0421df6a780da0819a3bb1667b46a12a912803d40d86",
+  "assets/report.html": "15ec658f305d9e88f87a0012d4927cbe2229d3521a75ce1cf8319175e89d530b",
   "assets/runner.css": "f70d748446e7f3bd8eb87712de2a85ac055fca4f63318d06d9daf268f8622652",
   "assets/runner.html": "d3ce84bcabcecf2933b240980c1e993613b487447b3979be21e8935e575a6cb9",
   "assets/runner.js": "1535b6b9698b390e93c429b2dab8a2925bbae962fce19bd60d8e9b79d6ccf76c",
@@ -1273,5 +1273,5 @@
   "test_sales.py": "06aa23c00864488b21188cdc27a1c5ebccfd3fd839e5b7c50d35bf85eb1e272a",
   "test_sheet_candidates.py": "3a286459cbdb5a5506e4ad2d947855cfc5197df8654c3e67c5e89ee581dc07a4",
   "test_verifier.py": "fe9fef09a45839f59d461eaa452c5c1e8fa2a32f08a284e4a1c8aa2dc5d3b37c",
-  "test_web.py": "a36c9058492a751883af75e56d101c7d807c897ebc989ba96d4656eb829ab6ae"
+  "test_web.py": "d11bbe6d3471fce2bf367f719cc0a717e270e7c2556c0cdfbe0ce9f89dba66fa"
 }
