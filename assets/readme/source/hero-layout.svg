@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg"
      width="1200" height="420" viewBox="0 0 1200 420"
      role="img" aria-labelledby="title desc">
-  <title id="title">薯大师 · ShuMaster</title>
-  <desc id="desc">零服务端、纯本机的 AI Skill 静态体检与配对效果跑分工具。先做 0 额度静态扫描盘点占用与截断，再按需开/关 Skill 同题配对验证实际效果。</desc>
+  <title id="title">ShuMaster · Local AI Skill Auditor &amp; Paired Benchmark</title>
+  <desc id="desc">Zero-server, 100% local AI Skill static auditor and paired ON/OFF benchmark tool. Start with a 0-credit static scan for budgets and truncation, then verify real task gains on demand.</desc>
 
   <defs>
     <clipPath id="canvas-clip">
@@ -18,52 +18,51 @@
     <rect id="canvas-bg" x="0" y="0" width="1200" height="420" rx="24" fill="#FCF5E9"/>
     <rect x="1" y="1" width="1198" height="418" rx="23" fill="none" stroke="#E8DEC8" stroke-width="2"/>
 
-    <!-- Left subtle warm accent wash behind right visual area -->
+    <!-- Subtle warm accent wash behind right visual area -->
     <circle cx="1050" cy="120" r="220" fill="#FFF6DF" opacity="0.7"/>
 
     <!-- Eyebrow: fries-cup mark + label -->
     <g id="eyebrow" transform="translate(56 44)">
-      <!-- Geometric fries-cup mark derived from assets/theme.css .brand:before -->
       <polygon points="2,13 5,13 3,3 8,2 10,13 13,13 13,0 18,0 18,13 21,13 23,3 28,4 26,13 29,13 25,31 23,33 7,33 5,31" fill="#FFCA36"/>
       <polygon points="2,13 29,13 25,31 23,33 7,33 5,31" fill="#102750"/>
       <text x="42" y="24"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="18" font-weight="700" fill="#173E83" letter-spacing="0.4">LOCAL AI SKILL DIAGNOSTICS · 零服务端 · 纯本机</text>
+            font-size="18" font-weight="700" fill="#173E83" letter-spacing="0.4">LOCAL AI SKILL DIAGNOSTICS · ZERO SERVER · 100% LOCAL</text>
     </g>
 
     <!-- Animated gold highlight bar under title -->
-    <rect id="title-highlight" x="56" y="168" width="388" height="10" rx="5" fill="#FFCA36"/>
+    <rect id="title-highlight" x="56" y="168" width="320" height="10" rx="5" fill="#FFCA36"/>
 
     <!-- Main title -->
     <text id="hero-title" x="56" y="150"
           font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-          font-size="56" font-weight="800" fill="#102750" letter-spacing="-0.5">薯大师 · ShuMaster</text>
+          font-size="54" font-weight="800" fill="#102750" letter-spacing="-0.6">ShuMaster · 薯大师</text>
 
     <!-- Two-line plain-language value proposition -->
     <g id="hero-sub" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-       font-size="22" font-weight="500" fill="#334866">
-      <text x="56" y="218">盘清本机 AI Skill 占用与截断，0 额度免费体检</text>
-      <text x="56" y="256">按需开 / 关 Skill 同题配对，用客观交付物验证提分</text>
+       font-size="21" font-weight="500" fill="#334866">
+      <text x="56" y="218">Audit AI Skills, context budgets &amp; truncation at 0 credits</text>
+      <text x="56" y="254">Verify real task gains with paired ON / OFF benchmarks</text>
     </g>
 
     <!-- Three metadata pills -->
     <g id="hero-pills" transform="translate(56 298)"
        font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
        font-size="18" font-weight="700" fill="#102750">
-      <rect x="0" y="0" width="166" height="42" rx="21" fill="#FFF1C5" stroke="#EBC96B" stroke-width="1.5"/>
-      <text x="83" y="27" text-anchor="middle">0 额度静态体检</text>
+      <rect x="0" y="0" width="164" height="42" rx="21" fill="#FFF1C5" stroke="#EBC96B" stroke-width="1.5"/>
+      <text x="82" y="27" text-anchor="middle">0-Credit Audit</text>
 
-      <rect x="180" y="0" width="214" height="42" rx="21" fill="#FFFFFF" stroke="#DFE5ED" stroke-width="1.5"/>
-      <text x="287" y="27" text-anchor="middle">Win / macOS / Linux</text>
+      <rect x="178" y="0" width="214" height="42" rx="21" fill="#FFFFFF" stroke="#DFE5ED" stroke-width="1.5"/>
+      <text x="285" y="27" text-anchor="middle">Win / macOS / Linux</text>
 
-      <rect x="408" y="0" width="136" height="42" rx="21" fill="#FFFFFF" stroke="#DFE5ED" stroke-width="1.5"/>
-      <text x="476" y="27" text-anchor="middle">Apache 2.0</text>
+      <rect x="406" y="0" width="136" height="42" rx="21" fill="#FFFFFF" stroke="#DFE5ED" stroke-width="1.5"/>
+      <text x="474" y="27" text-anchor="middle">Apache 2.0</text>
     </g>
 
     <!-- Subtle footer note under pills -->
     <text x="56" y="378"
           font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-          font-size="18" fill="#53647C">支持 Codex · Claude Code · Gemini CLI · Antigravity</text>
+          font-size="18" fill="#53647C">Works with Codex · Claude Code · Gemini CLI · Antigravity</text>
 
     <!-- Reserved slot for transparent seagull-cutout.png (composited in build_hero.py) -->
     <g id="seagull-slot"/>
@@ -73,19 +72,19 @@
       <rect x="686" y="166" width="460" height="106" rx="14" fill="#FFFFFF" stroke="#E5DEC9" stroke-width="1.5"/>
       <text x="712" y="198"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="18" font-weight="700" fill="#102750">静态体检 · 上下文预算</text>
-      <rect x="996" y="177" width="124" height="28" rx="14" fill="#E2F6EE"/>
-      <text x="1058" y="197" text-anchor="middle"
+            font-size="18" font-weight="700" fill="#102750">Static Audit · Context Budget</text>
+      <rect x="976" y="177" width="144" height="28" rx="14" fill="#E2F6EE"/>
+      <text x="1048" y="196" text-anchor="middle"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="16" font-weight="700" fill="#086A50">示例 · 0 额度</text>
+            font-size="15" font-weight="700" fill="#086A50">Demo · 0 Credits</text>
       <rect x="712" y="213" width="408" height="14" rx="7" fill="#EFE9DC"/>
       <g clip-path="url(#bar-clip)">
         <rect x="712" y="213" width="228" height="14" fill="#102750"/>
         <rect x="940" y="213" width="66" height="14" fill="#FFCA36"/>
       </g>
-      <text x="712" y="256"
+      <text x="712" y="255"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="20" font-weight="700" fill="#102750">已占预算 72% · 2 项简介被截断</text>
+            font-size="18.5" font-weight="700" fill="#102750">72% Budget Used · 2 Descriptions Truncated</text>
     </g>
 
     <!-- Animated card 2: paired benchmark delta card -->
@@ -93,10 +92,10 @@
       <rect x="714" y="286" width="432" height="94" rx="14" fill="#102750"/>
       <text x="740" y="320"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="18" font-weight="600" fill="#C7D6EE">配对跑分 · 开关对照（示例）</text>
+            font-size="18" font-weight="600" fill="#C7D6EE">Paired Benchmark (Demo)</text>
       <text x="740" y="356"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="20" font-weight="700" fill="#FFFFFF">关闭 83.9  →  开启 89.1</text>
+            font-size="20" font-weight="700" fill="#FFFFFF">OFF 83.9  →  ON 89.1</text>
       <text x="1120" y="347" text-anchor="end"
             font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
             font-size="40" font-weight="800" fill="#FFCA36">+5.2</text>

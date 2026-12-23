@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg"
      width="1200" height="276" viewBox="0 0 1200 276"
      role="img" aria-labelledby="title desc">
-  <title id="title">薯大师四步使用流程</title>
-  <desc id="desc">01 发一句话给 AI（1–2 MB 稀疏轻克隆），02 0 额度静态体检（盘点、预算、截断），03 按需配对跑分（先报题数与用量），04 离线报告与分享（只读查看、脱敏外发）。</desc>
+  <title id="title">ShuMaster Four-Step Workflow</title>
+  <desc id="desc">01 Prompt Local AI with a lightweight sparse clone, 02 0-credit static audit, 03 optional paired benchmark after confirming scope and tokens, 04 read-only offline report and export-safe redaction.</desc>
 
   <defs>
     <clipPath id="wf-clip">
@@ -14,13 +14,12 @@
     <rect x="0" y="0" width="1200" height="276" rx="24" fill="#FCF5E9"/>
     <rect x="1" y="1" width="1198" height="274" rx="23" fill="none" stroke="#E8DEC8" stroke-width="2"/>
 
-    <!-- Top subtle caption -->
     <text x="48" y="42"
           font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-          font-size="18" font-weight="700" fill="#173E83" letter-spacing="0.4">WORKFLOW · 从发一句话到拿到离线报告</text>
+          font-size="18" font-weight="700" fill="#173E83" letter-spacing="0.4">WORKFLOW · FROM ONE PROMPT TO OFFLINE REPORT</text>
     <text x="1152" y="42" text-anchor="end"
           font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-          font-size="18" fill="#53647C">默认止步于第 2 步（0 额度）</text>
+          font-size="18" fill="#53647C">Stops at Step 2 by default (0 credits)</text>
 
     <!-- Card 1 -->
     <g transform="translate(48 64)">
@@ -31,13 +30,13 @@
             font-size="18" font-weight="800" fill="#102750">01</text>
       <text x="22" y="84"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="22" font-weight="800" fill="#102750">发一句话给 AI</text>
+            font-size="22" font-weight="800" fill="#102750">Prompt Local AI</text>
       <text x="22" y="118"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="18" fill="#334866">1–2 MB 稀疏轻克隆</text>
+            font-size="18" fill="#334866">1–2 MB sparse clone</text>
       <text x="22" y="148"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="18" fill="#53647C">无需配环境 · 无需密钥</text>
+            font-size="18" fill="#53647C">No setup · No API key</text>
     </g>
 
     <!-- Arrow 1 -->
@@ -53,19 +52,19 @@
       <text x="44" y="42" text-anchor="middle"
             font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
             font-size="18" font-weight="800" fill="#102750">02</text>
-      <rect x="164" y="22" width="62" height="28" rx="14" fill="#E2F6EE"/>
-      <text x="195" y="42" text-anchor="middle"
+      <rect x="136" y="22" width="90" height="28" rx="14" fill="#E2F6EE"/>
+      <text x="181" y="41" text-anchor="middle"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="16" font-weight="700" fill="#086A50">0 额度</text>
+            font-size="15" font-weight="700" fill="#086A50">0 Credits</text>
       <text x="22" y="84"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="22" font-weight="800" fill="#102750">静态体检扫描</text>
+            font-size="22" font-weight="800" fill="#102750">Static Audit</text>
       <text x="22" y="118"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="18" fill="#334866">盘点 · 预算 · 截断</text>
+            font-size="18" fill="#334866">Inventory · Budget · Cuts</text>
       <text x="22" y="148"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="18" fill="#53647C">只读不修改任何配置</text>
+            font-size="18" fill="#53647C">Read-only &amp; safe</text>
     </g>
 
     <!-- Arrow 2 -->
@@ -81,19 +80,19 @@
       <text x="44" y="42" text-anchor="middle"
             font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
             font-size="18" font-weight="800" fill="#FFCA36">03</text>
-      <rect x="172" y="22" width="54" height="28" rx="14" fill="#FFF1C5"/>
-      <text x="199" y="42" text-anchor="middle"
+      <rect x="142" y="22" width="84" height="28" rx="14" fill="#FFF1C5"/>
+      <text x="184" y="41" text-anchor="middle"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="16" font-weight="700" fill="#864500">可选</text>
+            font-size="15" font-weight="700" fill="#864500">Optional</text>
       <text x="22" y="84"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="22" font-weight="800" fill="#102750">按需配对跑分</text>
+            font-size="22" font-weight="800" fill="#102750">Paired Benchmark</text>
       <text x="22" y="118"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="18" fill="#334866">先报题数与预计用量</text>
+            font-size="18" fill="#334866">Confirm scope &amp; tokens</text>
       <text x="22" y="148"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="18" fill="#53647C">开 / 关 Skill 同题对照</text>
+            font-size="18" fill="#53647C">ON vs OFF same tasks</text>
     </g>
 
     <!-- Arrow 3 -->
@@ -111,13 +110,13 @@
             font-size="18" font-weight="800" fill="#102750">04</text>
       <text x="22" y="84"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="22" font-weight="800" fill="#FFFFFF">离线报告与分享</text>
+            font-size="22" font-weight="800" fill="#FFFFFF">Offline Report</text>
       <text x="22" y="118"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="18" fill="#D6E2F5">index.html 只读查看</text>
+            font-size="18" fill="#D6E2F5">Read-only index.html</text>
       <text x="22" y="148"
             font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-            font-size="18" fill="#FFCA36">export-safe 脱敏外发</text>
+            font-size="18" fill="#FFCA36">export-safe redaction</text>
     </g>
   </g>
 </svg>

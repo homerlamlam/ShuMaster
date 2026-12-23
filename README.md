@@ -1,85 +1,91 @@
-<p align="center">
-  <img src="./assets/readme/hero.gif" width="100%" alt="薯大师 · ShuMaster：零服务端、纯本机的 AI Skill 静态体检与配对效果跑分工具（静态回退见 assets/readme/hero.png）">
+<p align="right">
+  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
-帮你弄清楚本机装了多少 AI Skill、最近到底用了哪些、有没有被上下文预算截断，以及开启后**实际干活有没有变好**。
+<p align="center">
+  <img src="./assets/readme/hero.gif" width="100%" alt="ShuMaster: zero-server, 100% local AI Skill static auditor and paired ON/OFF benchmark tool (static fallback: assets/readme/hero.png)">
+</p>
 
-把下面这句话发给你电脑上能执行命令的 AI（Codex、Claude Code、Gemini CLI、Antigravity 等），即可先做一次**零额度静态体检**：
+Find out how many AI Skills are installed on your machine, which ones were actually used recently, whether any descriptions are truncated by context budgets, and whether turning them ON **genuinely improves real deliverables**.
+
+Send this single line to any local AI agent that can run commands (Codex, Claude Code, Gemini CLI, Antigravity, etc.) to start with a **0-credit static audit**:
 
 ```text
-https://github.com/homerlamlam/ShuMaster 帮我做个 Skill 体检。
+https://github.com/homerlamlam/ShuMaster Please run a static Skill audit on my machine.
 ```
 
-- **零服务端、纯本机**：所有扫描、日志和报告只留在你电脑上，不上传原始记录，不需要填 API 密钥。
-- **0 额度静态体检优先**：默认只做静态扫描与轻克隆（约 1–2 MB），不启动模型，不修改或删除任何 Skill。
-- **跑分先确认再花钱**：只有在你明确确认模型、强度、卷型、预计用量和本机执行风险后，才会启动开关 Skill 的配对对照测试。
+- **Zero server, 100% local**: Every scan, log, and report stays on your computer. No raw history is uploaded and no API key is required.
+- **0-credit static audit first**: Defaults to a lightweight sparse clone (~1–2 MB) and read-only scan—no model calls, and no Skills are modified or deleted.
+- **Confirm before spending tokens**: Paired ON/OFF benchmarks run only after you explicitly confirm the model, reasoning effort, suite, estimated usage, and local execution risk.
 
 <p align="center">
-  <img src="./assets/readme/section-proof.svg" width="100%" alt="01 真实产出 · 先看体检再决定（离线 HTML · 零服务端）">
+  <img src="./assets/readme/section-proof.svg" width="100%" alt="01 Real Outputs · Audit Before Running (Offline HTML · Zero Server)">
 </p>
 
 <p align="center">
-  <img src="./assets/readme/showcase.webp" width="100%" alt="薯大师离线产出预览：左侧为静态体检离线报告，右上为开关 Skill 配对报告，右下为自动合成的一图流分享卡">
+  <img src="./assets/readme/showcase.webp" width="100%" alt="ShuMaster offline output preview: static audit report on the left, paired ON/OFF benchmark report top right, and generated share card bottom right">
 </p>
 
-> 以上界面由仓库内置渲染引擎基于**合成示例数据**生成，不含任何真实用户路径或私有跑分记录。
+> Screens above are rendered by ShuMaster's built-in offline engines using **synthetic demo data** (report UI is currently in Simplified Chinese; zero real user paths or private runs).
 
-| 能力 | 消耗额度 | 平台支持 | 说明 |
+| Capability | Token Cost | Platforms | What It Does |
 |---|---:|---|---|
-| **静态体检**（`doctor.py`） | 0 | Windows / macOS / Linux | 盘点个人、项目（`--workspace`）、插件、内置 Skill；统计近 30 天记录、上下文预算占用（支持中文估算）、截断/隐藏简介、重复与断链、功能重叠组，并生成可撤销停用建议 |
-| **体检对比**（`doctor.py diff`） | 0 | Windows / macOS / Linux | 调整 Skill 或两周后对比两次体检：增删项、Token 占用变化、简介是否恢复、观察项是否被用到 |
-| **脱敏分享**（`doctor.py export-safe`） | 0 | Windows / macOS / Linux | 一键将报告中的本机用户路径替换为 `<USER_HOME>`，生成可放心外发的 `index-safe.html` |
-| **配对跑分**（`run30.py`） | 按模型用量 | 原生 CLI（Codex / Claude Code / Gemini CLI / Antigravity） | 同一模型对每题作答两遍（开/关 Skill），比较客观交付物、耗时和 Token；支持按卷型检查依赖、共享 `.envs/` 缓存与 `--retry-failed` 单题隔离续跑 |
+| **Static Audit** (`doctor.py`) | 0 | Windows / macOS / Linux | Inventories personal, project (`--workspace`), plugin, and built-in Skills; tracks 30-day usage traces, CJK-aware context budget share, truncated/hidden descriptions, duplicates, broken links, and overlap groups, with reversible disable suggestions |
+| **Audit Diff** (`doctor.py diff`) | 0 | Windows / macOS / Linux | Compares two scans after cleanup or two weeks later: added/removed Skills, token delta, recovered descriptions, and whether watched items were used |
+| **Redacted Share** (`doctor.py export-safe`) | 0 | Windows / macOS / Linux | Replaces local user home paths with `<USER_HOME>` and outputs a shareable `index-safe.html` |
+| **Paired Benchmark** (`run30.py`) | Model usage | Native CLIs (Codex / Claude Code / Gemini CLI / Antigravity) | Runs the same model twice per task (Skills ON vs OFF) and compares objective deliverables, runtime, and tokens; checks per-suite dependencies, shares `.envs/` cache, and supports `--retry-failed` single-task isolated resume |
 
 <p align="center">
-  <img src="./assets/readme/section-start.svg" width="100%" alt="02 三步开始 · 发一句话给本机 AI（1–2 MB 轻克隆 · 0 额度）">
+  <img src="./assets/readme/section-start.svg" width="100%" alt="02 Three Steps to Start (One Prompt · 0 Credits)">
 </p>
 
 <p align="center">
-  <img src="./assets/readme/workflow.svg" width="100%" alt="薯大师四步流程：01 发一句话给 AI，02 静态体检扫描，03 按需配对跑分，04 离线报告与分享">
+  <img src="./assets/readme/workflow.svg" width="100%" alt="ShuMaster four-step workflow: 01 Prompt Local AI, 02 Static Audit, 03 Paired Benchmark, 04 Offline Report">
 </p>
 
-1. **发链接给本机 AI**（支持 Codex、Claude Code、Gemini CLI、Antigravity 等）：
-   - 发送：`https://github.com/homerlamlam/ShuMaster 帮我做个 Skill 体检。`
-   - 仅做静态体检时，AI 会使用轻量稀疏克隆（约 1–2 MB），无需下载 126 MB 跑分素材。
-2. **查看本机离线报告**：
-   - AI 会在原对话先说最多 3 条优先发现，再提供本机 `health/<扫描编号>/index.html` 只读报告。
-   - 如需外发给别人，说「帮我导出脱敏版体检报告」。
-3. **（可选）测实际效果**：
-   - 说：「我常做表格 / 视频 / 写代码，帮我选一套卷，先告诉我题数和预计用量，别直接开跑。」
-   - 确认模型、强度、题数、预计用量和本机代码执行风险后，AI 才会开始跑分。
+1. **Send the repo link to your local AI** (Codex, Claude Code, Gemini CLI, Antigravity, etc.):
+   - Prompt: `https://github.com/homerlamlam/ShuMaster Please run a static Skill audit on my machine.`
+   - For static audits only, the agent uses a lightweight sparse clone (~1–2 MB), skipping the 126 MB benchmark asset set.
+2. **Review your offline report**:
+   - The agent shares up to 3 top findings in chat first, then links the read-only local `health/<scan-id>/index.html` report.
+   - To share safely with others, ask it to export a redacted report (`doctor.py export-safe`).
+3. **(Optional) Measure real task impact**:
+   - Say: *"I often work with spreadsheets / video / code. Suggest a benchmark suite and tell me the task count and estimated usage first—do not start running yet."*
+   - Paired runs begin only after you confirm model, effort, task count, usage estimate, and local code execution risk.
 
 <p align="center">
-  <img src="./assets/readme/section-papers.svg" width="100%" alt="03 核心卷型与安全边界（先确认用量 · 风险透明）">
+  <img src="./assets/readme/section-papers.svg" width="100%" alt="03 Core Suites & Safety Boundaries (Confirm First · Clear Risks)">
 </p>
 
-| 卷型 | 命令行卷名 | 题数 × 两组 | 串行估时 | 总 Token 中位数 | 是否需要 FFmpeg |
+| Suite | CLI Flag | Tasks × Arms | Serial Est. Time | Median Total Tokens | FFmpeg Required |
 |---|---|---:|---:|---:|---|
-| 极速体检 | `screen` | 3 × 2 | 9 分钟 | 106 万 | 否 |
-| 快速跑分 | `quick` | 23 × 2 | 68 分钟 | 822 万 | 是（含去静音题） |
-| 专业测评 | `pro` | 30 × 2 | 100 分钟 | 1,172 万 | 是（含去静音题） |
-| 专项卷 | `sheets` / `office` / `code` / `finance` / `science` / `design` / `energy` / `operations` | 2–6 × 2 | — | — | 否 |
-| 视频剪辑四档 | `video-screen` / `video-quick` / `video-pro` / `video-all` | 3 / 10 / 20 / 35 × 2 | — | — | 是 |
-| 全题库 | `all` | 64 × 2 | — | — | 是 |
+| Quick Screen | `screen` | 3 × 2 | 9 min | 1.06M | No |
+| Quick Run | `quick` | 23 × 2 | 68 min | 8.22M | Yes (silence removal) |
+| Full Reference | `pro` | 30 × 2 | 100 min | 11.72M | Yes (silence removal) |
+| Domain Suites | `sheets` / `office` / `code` / `finance` / `science` / `design` / `energy` / `operations` | 2–6 × 2 | — | — | No |
+| Video Editing Tiers | `video-screen` / `video-quick` / `video-pro` / `video-all` | 3 / 10 / 20 / 35 × 2 | — | — | Yes |
+| Full Bank | `all` | 64 × 2 | — | — | Yes |
 
-> 表中串行数据来自四轮 Astra 历史记录，含缓存，不含安装、双探针与判分。不同卷型各自等权计分（0–100），不跨卷混排。完整卷型由 `doctor.py papers` 统一输出。
+> Serial estimates come from four historical Astra rounds (including cached tokens; excluding environment setup, dual probes, and grading). Each suite is equal-weight scored (0–100) independently and never mixed across suites. Run `doctor.py papers` for the complete list.
 
-### 隐私与安全承诺
+### Privacy & Safety Commitments
 
-- 静态体检只读取已知 Skill 目录和会话记录，**不修改、不删除**任何 Skill，也不执行历史记录中的命令。
-- 跑分会在本机临时目录直接执行模型生成的 Python 代码，**没有容器强隔离**；请勿在存放敏感机密文件的环境下运行。
-- 本机原始报告和逐题明细包含真实路径，外发前请先使用 `doctor.py export-safe`。
+- Static audits only read known Skill directories and session logs—they **never modify or delete** any Skill, and never execute commands found inside logs.
+- Paired benchmarks execute model-generated Python code directly in local temporary directories **without container isolation**; do not run in environments containing sensitive secrets.
+- Raw local reports and per-task details contain real local paths; always run `doctor.py export-safe` before sharing externally.
 
-### 更多文档
+### Documentation
 
-- AI 执行协议：[AGENTS.md](AGENTS.md) · 标准 Skill 入口：[SKILL.md](SKILL.md)
-- 维护、题库验收与开发：[docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
-- 八领域整合版（实验性，暂缓扩题）：[research/INTEGRATION.md](research/INTEGRATION.md) · [68 项覆盖进度](research/progress.csv) · [离线浏览](research/domains.html)
+*(Agent protocol, contributor docs, and research pages are currently in Chinese.)*
+
+- Agent execution protocol: [AGENTS.md](AGENTS.md) · Standard Skill entry: [SKILL.md](SKILL.md)
+- Maintenance, task verification & contributing: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
+- Eight-domain integration (experimental, expansion paused): [research/INTEGRATION.md](research/INTEGRATION.md) · [68-item coverage](research/progress.csv) · [offline browser](research/domains.html)
 
 <p align="center">
   <a href="https://github.com/oil-oil/beautify-github-readme"><img src="./assets/readme/made-with-beautify.svg" width="300" alt="README made with beautify-github-readme"></a>
 </p>
 
-### 来源与许可
+### Credits & License
 
-代码使用 [Apache 2.0](LICENSE)。清单解析与部分模板沿用 [SkillBench 许可](SkillBench-LICENSE)；除自制视频题外，试题及判分资源来自 [BenchFlow SkillsBench](https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668)（[上游许可](SkillsBench-LICENSE)）。成绩仅供本机对照，不属于官方排行榜。
+Code is licensed under [Apache 2.0](LICENSE). Manifest parsing and selected templates follow [SkillBench License](SkillBench-LICENSE). Aside from custom video tasks, benchmark tasks and grading assets come from [BenchFlow SkillsBench](https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668) ([upstream license](SkillsBench-LICENSE)). Scores are for local comparison only and are not an official leaderboard.

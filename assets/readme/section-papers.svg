@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg"
      width="1200" height="112" viewBox="0 0 1200 112"
      role="img" aria-labelledby="title desc">
-  <title id="title">03 核心卷型与安全边界</title>
-  <desc id="desc">章节标题：核心卷型速览与隐私安全承诺，先确认用量且风险透明。</desc>
+  <title id="title">03 Core Suites &amp; Safety Boundaries</title>
+  <desc id="desc">Section banner: Core benchmark suites and privacy/safety boundaries.</desc>
 
   <rect x="0" y="0" width="1200" height="112" rx="18" fill="#FCF5E9"/>
   <rect x="1" y="1" width="1198" height="110" rx="17" fill="none" stroke="#E8DEC8" stroke-width="2"/>
@@ -19,9 +19,9 @@
 
   <text x="160" y="69"
         font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-        font-size="36" font-weight="800" fill="#102750">核心卷型与安全边界</text>
+        font-size="36" font-weight="800" fill="#102750">Core Suites &amp; Safety Boundaries</text>
 
   <text x="1162" y="63" text-anchor="end"
         font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
-        font-size="20" font-weight="600" fill="#53647C">先确认用量 · 风险透明</text>
+        font-size="20" font-weight="600" fill="#53647C">Confirm First · Clear Risks</text>
 </svg>
