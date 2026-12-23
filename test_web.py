@@ -14,7 +14,7 @@ class StaticReportTests(unittest.TestCase):
             for token in ("__ADVICE__", "__DATA__", "fetch(", "XMLHttpRequest", "confirmRun",
                           "syncModels", "addModel", "localhost", "127.0.0.1", "<form ", "<dialog", "innerHTML"):
                 self.assertNotIn(token, html)
-            for label in ("原对话", "优先处理", "按插件管理", "全部清单", "三步状态", "名词说明", "复制问 AI", "复制问 AI 跑分", "复制问 AI 测这个", "一键复制给 AI 批量停用/卸载", "说明偏长", "数据范围与统计方法", "--skill "):
+            for label in ("原对话", "优先处理", "按插件管理", "全部清单", "三步状态", "名词说明", "复制问 AI", "复制问 AI 跑分", "复制问 AI 测这个", "一键复制给 AI 批量停用/卸载", "说明偏长", "数据范围与统计方法", "--skill ", "Excel 与数据处理", "文档与演示", "video-screen"):
                 self.assertIn(label, html)
             self.assertNotIn('id="bench-cue"', html)
             self.assertFalse(hasattr(web_report, "make_server"))
@@ -29,8 +29,12 @@ class StaticReportTests(unittest.TestCase):
             self.assertEqual(item["probes"], 2)
             self.assertTrue(item["scope"])
             self.assertTrue(item["scoring"])
+            self.assertFalse(item["requires_external_assets"])
         all_info = web_report.papers_info(include_experimental=True)
         self.assertEqual(set(all_info), set(run30.papers.COUNTS))
+        self.assertTrue(all_info["bank-off"]["requires_external_assets"])
+        self.assertTrue(all_info["bank-dev"]["requires_external_assets"])
+        self.assertTrue(all_info["office8"]["requires_external_assets"])
 
     def test_benchmark_report_and_share_card(self):
         import io

@@ -35,16 +35,16 @@
 ## 2. 用户想测实际效果时（配对跑分）
 
 1. **按需补齐跑分素材**：如果当前是轻量稀疏克隆且用户确实要跑分，先说明需要下载跑分素材，征得同意后执行 `git sparse-checkout disable`。
-2. **推荐合适卷型**：执行 `python -B -X utf8 doctor.py papers`（默认返回核心卷型的卷名、分类、题数、两组作答次数、计分范围 `scope`、计分方法 `scoring` 以及可用的历史估算 `est_minutes`/`est_tokens_median`；如需实验卷追加 `--all`）。用户只问用量时不要启动跑分。
+2. **推荐合适卷型**：执行 `python -B -X utf8 doctor.py papers`（默认返回公开仓库自带素材的核心卷型：卷名、分类、题数、两组作答次数、计分范围 `scope`、计分方法 `scoring` 以及可用的历史估算 `est_minutes`/`est_tokens_median`）。用户只问用量时不要启动跑分。注意：`--all` 列出的实验卷中凡标记 `requires_external_assets: true`（如 `bank-*`、`trial36`、`office8`/`dev8`/`media8`）均依赖仓库外私有题库素材，公开仓库用户请统一选用核心卷。
 3. **确认客户端与模型**：
    - 优先使用当前对话所属客户端。仅在用户希望跑分或查询模型时执行 `python -B -X utf8 doctor.py models --agent <codex|claude|gemini|agy>`。
-   - 保留供应商前缀，不可假设预置清单代表登录权限；无法确定当前模型时在对话中澄清。
+   - 严格使用返回的 `options[强度]` 二元组 `[model_id, effort]` 传给 `--model` 和 `--effort`（例如 `agy` 已把强度编入模型 ID 如 `gemini-4-neon-medium`，此时 `--effort` 必须传 `default`）。保留供应商前缀，不可假设预置清单代表登录权限；无法确定当前模型时在对话中澄清。
 4. **按卷型检查依赖**：执行 `python -B -X utf8 run30.py check --agent <客户端> --model <具体ID> --effort <强度> --form <卷名>`。
    - 不含音视频题的卷型（如 `screen`、`sheets`、`office`、`code`、`finance`、`science`、`design`、`energy`、`operations`）只需 `uv`（Codex 另需 `git`）；含音视频题的卷型（`quick`、`pro`、视频四档、`all`）另需 `ffmpeg` 和 `ffprobe`。
-   - 首次准备依赖会自动缓存到 `.envs/` 目录供后续复跑共享。
+   - 首次正式跑分时，`uv` 会自动联网下载 Python 3.12.14 与 `env.txt` 中的隔离依赖包（约数百 MB），完成后缓存至 `.envs/` 目录供后续复跑共享。
 5. **确认前必须交代清楚**：在原对话里明确列出：
    - 客户端、具体模型、推理强度、卷型、题数、两组正式作答次数、额外双探针及可能重试；
-   - 可用的历史耗时/Token 估算（费用未知就说明未知）；
+   - 可用的历史耗时/Token 估算（费用未知就说明未知），以及首次跑分需 `uv` 联网拉取约数百 MB 隔离依赖（仅首次）；
    - **安全提示**：跑分会在本机临时目录直接执行模型生成的 Python 代码，没有容器强隔离，请勿在存放敏感机密文件的环境下运行；
    - **数据说明**：模型服务会收到题面、工具输出和可见 Skill 信息。
    - 等用户明确同意本次配置。「帮我体检」只授权静态扫描。

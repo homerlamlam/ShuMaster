@@ -520,6 +520,22 @@ def main():
         "Invalid model/effort",
     )
     verify_files()
+    if args.mode in ("check", "run", "resume") and args.form:
+        selected_check = papers.read(args.form)["chosen"]
+        if any(t in local_trials.TASKS for t in selected_check):
+            require(
+                local_trials.PACK.is_dir(),
+                f"Form {args.form} requires private external benchmark assets (../题库说明/逐题验收/pack9) not included in the public repository. Choose a core form from `doctor.py papers` instead.",
+            )
+        if any(t in domain_bridge.TASKS for t in selected_check):
+            has_ext = (
+                (BASE.parent / "题库说明").is_dir()
+                or bool(os.environ.get("SHU_OFF_BASE") or os.environ.get("SHU_DEV_ROOT"))
+            )
+            require(
+                has_ext,
+                f"Form {args.form} requires private external domain assets (../题库说明) not included in the public repository. Choose a core form from `doctor.py papers` instead.",
+            )
     if args.mode in ("run", "resume"):
         selected = papers.read(args.form)["chosen"]
         local_trials.validate(selected)
@@ -667,7 +683,12 @@ def main():
         return
     if not resume:
         prepare(root, form)
-        pilot30.setup(root, native=agent if runner else False, skill=args.skill)
+        resolved_skill = (
+            skill_choice.resolve(args.skill, config["inventory"]["on"])
+            if args.skill
+            else ""
+        )
+        pilot30.setup(root, native=agent if runner else False, skill=resolved_skill)
         a.save(root / "ready.json", True)
     else:
         require((root / "ready.json").exists(), "Incomplete setup. Use a new id.")

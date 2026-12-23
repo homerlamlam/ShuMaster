@@ -23,9 +23,16 @@ header {gap:16px}
 #budget-bar svg {display:block;width:100%;height:14px;border-radius:999px;overflow:hidden}
 #budget-bar p {margin-top:6px;font-size:13px;color:var(--muted);line-height:1.45}
 
-#batch-clean {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 14px;margin-top:16px;padding:12px 16px;border-radius:12px;background:var(--paper);border:1px solid #e4cfa3}
-#batch-clean span {font-size:14px;font-weight:600;color:var(--ink)}
-.hero-acts {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#batch-clean {display:flex;flex-direction:column;gap:10px;margin-top:16px;padding:12px 16px;border-radius:12px;background:var(--paper);border:1px solid #e4cfa3}
+.hero-bar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px}
+.hero-bar span {font-size:14px;font-weight:600;color:var(--ink)}
+.hero-bench {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
+.hero-bar+.hero-bench {padding-top:10px;border-top:1px solid var(--line)}
+.dim-group {display:flex;align-items:center;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.dim-label {font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.dim-chip {min-height:30px;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--paper);color:var(--muted)}
+.dim-chip:hover {color:var(--ink);border-color:var(--border)}
+.dim-chip.on {background:var(--ink);color:var(--paper);border-color:var(--ink)}
 
 #priority-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:16px}
 .pcard {background:var(--paper);border:1px solid #eadcc0;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
@@ -419,7 +426,9 @@ function renderSkillRow(r){
   add(dd,'code',r.path)
  })
  const foot=add(inner,'div','','detail-foot')
- foot.append(copyBtn('我想针对 Skill「'+r.name+'」跑一次薯大师项目里的定向测试（--skill '+r.name+'），请先帮我推荐合适的测试卷，并告诉我题数、配置和预计用量，确认后再开跑。','复制问 AI 测这个'))
+ const rawSkill=r.declared_name||r.name
+ const cliSkill=(r.plugin&&r.namesakes>1)?(r.plugin+':'+rawSkill):rawSkill
+ foot.append(copyBtn('我想针对 Skill「'+rawSkill+'」跑一次薯大师项目里的定向测试（--skill '+cliSkill+'），请先帮我推荐合适的测试卷，并告诉我题数、配置和预计用量，确认后再开跑。','复制问 AI 测这个'))
  return d
 }
 
@@ -557,19 +566,20 @@ if(estFull>0&&(refBudget!=null||hasVisIssue)){
 if(batchCleanPrompt||stats.entries){
  const bc=$('batch-clean');bc.hidden=false
  if(batchCleanPrompt){
+  const bar=add(bc,'div','','hero-bar')
   const sumParts=[]
   if(allUnusedPlugins.length){
    const recTok=allUnusedPlugins.reduce((acc,p)=>acc+(p.est_tokens||0),0)
    sumParts.push(allUnusedPlugins.length+' 个零用插件'+(recTok?'（释约 '+recTok+' tokens）':''))
   }
   if(allStaleMoves.length)sumParts.push(allStaleMoves.length+' 个长期未用个人 Skill')
-  add(bc,'span','建议批量处理：'+sumParts.join(' + '))
- }else{
-  add(bc,'span','快捷操作')
+  add(bar,'span','建议批量处理：'+sumParts.join(' + '))
+  bar.append(copyBtn(batchCleanPrompt,'一键复制给 AI 批量停用/卸载','primary sm'))
  }
- const acts=add(bc,'div','','hero-acts')
- if(batchCleanPrompt)acts.append(copyBtn(batchCleanPrompt,'一键复制给 AI 批量停用/卸载','primary sm'))
- const hb=add(acts,'button','复制问 AI 跑分','ghost sm');hb.type='button';hb.id='hero-copy-bench'
+ const hbRow=add(bc,'div','','hero-bench');hbRow.id='hero-bench'
+ const dg=add(hbRow,'div','','dim-group');dg.id='bench-dims';dg.setAttribute('role','radiogroup');dg.setAttribute('aria-label','选择跑分场景')
+ add(dg,'span','选场景跑分：','dim-label')
+ const hb=add(hbRow,'button','复制问 AI 跑分','ghost sm');hb.type='button';hb.id='hero-copy-bench'
 }
 
 if(priorityCards.length){

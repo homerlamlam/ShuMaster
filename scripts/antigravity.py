@@ -15,8 +15,14 @@ BUILTINS = {
 }
 METHOD = "agy probe self-report + workspace masks + tool audit (no init.skills)"
 COMMAND = "python solve.py"
+_SESSION_PREFIX = (
+    "Windows non-interactive session. "
+    if platform_utils.is_windows()
+    else "Non-interactive session. "
+)
 PROTOCOL = (
-    "Windows non-interactive session. The ONLY permitted shell command is exactly "
+    _SESSION_PREFIX
+    + "The ONLY permitted shell command is exactly "
     + COMMAND
     + ". Use native file editing tools to create or update solve.py in the current directory. "
     "For any exploration, calculations or checks, put Python code in solve.py and "
@@ -132,7 +138,7 @@ def usage(u):
     )
 
 
-def parse(raw, model, arm):
+def parse(raw, model, arm, effort="default"):
     events = [
         json.loads(l)
         for l in raw.decode("utf-8-sig").splitlines()
@@ -160,7 +166,12 @@ def parse(raw, model, arm):
     thread = result["conversation_id"]
     require(thread and init["conversation_id"] == thread, "agy session mismatch")
     actual = init["init"].get("model") or "agy-default"
-    require(model == "default" or model == actual, "agy model override not confirmed")
+    model_ok = (
+        model == "default"
+        or model == actual
+        or (effort != "default" and f"{model}-{effort}" == actual)
+    )
+    require(model_ok, "agy model override not confirmed")
     counts = usage(result["usage"])
     used = set()
     calls = []
@@ -290,7 +301,7 @@ class Antigravity(Native):
         )
         masks(wd, blocked)
         try:
-            ev, usage, tools, response = parse(log.read_bytes(), self.model, arm)
+            ev, usage, tools, response = parse(log.read_bytes(), self.model, arm, self.effort)
         except RuntimeError as exc:
             raise RuntimeError(f"{exc} Trace: {log}") from exc
         if probe:

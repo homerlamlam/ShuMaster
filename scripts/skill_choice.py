@@ -13,9 +13,30 @@ def choices(rows):
     return sorted((name for name, n in names.items() if n == 1), key=str.casefold)
 
 
-def check(name, inventory):
-    if name and (not valid(name) or inventory.count(name) != 1):
+def resolve(name, inventory):
+    if not name:
+        return ""
+    if not valid(name):
         raise ValueError("Selected skill unavailable or ambiguous")
+    if inventory.count(name) == 1:
+        return name
+    folded = name.casefold()
+    exact_ci = [x for x in inventory if x.casefold() == folded]
+    if len(exact_ci) == 1:
+        return exact_ci[0]
+    bare = name.partition(":")[2] if ":" in name else name
+    bare_folded = bare.casefold()
+    by_suffix = [
+        x for x in inventory
+        if (x.partition(":")[2] if ":" in x else x).casefold() == bare_folded
+    ]
+    if len(by_suffix) == 1:
+        return by_suffix[0]
+    raise ValueError("Selected skill unavailable or ambiguous")
+
+
+def check(name, inventory):
+    resolve(name, inventory)
 
 
 def instruction(name):

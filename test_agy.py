@@ -114,6 +114,15 @@ class TestAgy(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.parse("off")
 
+    def test_model_effort_suffix_accepted(self):
+        events = self.events()
+        events[0]["init"]["model"] = "gemini-4-neon-medium"
+        raw = b"\n".join(json.dumps(e).encode() for e in events)
+        ev, _, _, _ = ag.parse(raw, "gemini-4-neon", "on", "medium")
+        self.assertEqual(ev["model"], "gemini-4-neon-medium")
+        with self.assertRaises(RuntimeError):
+            ag.parse(raw, "gemini-4-neon", "on", "high")
+
     def test_inventory(self):
         for value in ['["../file"]', '["demo","demo"]', "not an array", '["NUL"]']:
             with self.assertRaises(RuntimeError):

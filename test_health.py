@@ -879,6 +879,26 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(issue_hl[0]["count"], 1)
         self.assertEqual(issue_hl[0]["samples"], ["broken_ref"])
 
+    def test_declared_name_and_skill_choice_resolve(self):
+        import skill_choice
+        fp = self.root / ".agents/skills/ShuMaster/SKILL.md"
+        save(fp, "---\nname: shumaster\ndescription: Skill audit\n---")
+        res = health.Audit(self.root).run()
+        row = next(r for r in res["rows"] if r["name"] == "ShuMaster")
+        self.assertEqual(row["declared_name"], "shumaster")
+        inv = ["shumaster", "cloudbase:miniprogram-development", "p1:dup", "p2:dup"]
+        self.assertEqual(skill_choice.resolve("shumaster", inv), "shumaster")
+        self.assertEqual(skill_choice.resolve("ShuMaster", inv), "shumaster")
+        self.assertEqual(
+            skill_choice.resolve("miniprogram-development", inv),
+            "cloudbase:miniprogram-development",
+        )
+        self.assertEqual(skill_choice.resolve("p1:dup", inv), "p1:dup")
+        with self.assertRaises(ValueError):
+            skill_choice.resolve("dup", inv)
+        with self.assertRaises(ValueError):
+            skill_choice.resolve("missing", inv)
+
 
 if __name__ == "__main__":
     unittest.main()

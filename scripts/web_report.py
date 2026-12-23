@@ -124,6 +124,8 @@ def papers_info(include_experimental=False):
             scope = "视频剪辑四档之一（逐级包含前一档）"
         elif key in papers.TOPICS[1:]:
             scope = "按交付物划分的专项卷（选自 64 题全题库）"
+        elif key in papers.DOMAINS or key in papers.LOCAL:
+            scope = "实验性卷型（需仓库外私有题库素材，公开仓库仅支持核心卷；尚未验证真实模型区分度）"
         else:
             scope = "实验性卷型（尚未验证真实模型区分度）"
         est = papers.ESTIMATES.get(key)
@@ -131,6 +133,7 @@ def papers_info(include_experimental=False):
             title=standard.get(key) or papers.read(key).get("title", key),
             category=category,
             experimental=key in papers.EXPERIMENTAL,
+            requires_external_assets=key in papers.DOMAINS or key in papers.LOCAL,
             questions=n,
             answers=2 * n,
             probes=2,

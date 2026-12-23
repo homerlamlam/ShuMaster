@@ -15,14 +15,18 @@ def profile(f, cli=()):
     stat = f.stat()
     issues = []
     fm = re.match(r"\A---[ \t]*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|\Z)", desc)
+    declared_name = ""
     if not fm:
         issues.append("缺少 YAML frontmatter")
         m = re.search(r"(?m)^description:\s*([\s\S]*?)(?=\n(?:\S)|\Z)", desc)
         detail = " ".join(m[1].strip(' "|>\x27-').split()) if m else ""
     else:
         head = fm.group(1)
-        if not re.search(r"(?m)^name:\s*\S", head):
+        nm = re.search(r"(?m)^name:\s*(.+)$", head)
+        if not nm or not nm.group(1).strip(' "\'\t\r'):
             issues.append("缺少 name 字段")
+        else:
+            declared_name = nm.group(1).strip(' "\'\t\r')
         m = re.search(r"(?m)^description:\s*([\s\S]*?)(?=\n(?:\S)|\Z)", head)
         detail = " ".join(m[1].strip(' "|>\x27-').split()) if m else ""
         if not detail:
@@ -56,6 +60,7 @@ def profile(f, cli=()):
     )
     return dict(
         name=f.parent.name,
+        declared_name=declared_name,
         group=group,
         plugin=plugin,
         cli=f in cli,
