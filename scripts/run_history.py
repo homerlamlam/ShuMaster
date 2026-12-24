@@ -1,11 +1,15 @@
 """Discover local ShuMaster runs. No paths supplied by the HTTP client."""
 import hashlib
-import json
 import os
 import re
 from datetime import datetime
 from pathlib import Path
-import platform_utils
+if __package__:
+    from . import platform_utils
+    from .local_io import read_json, write_text
+else:
+    import platform_utils
+    from local_io import read_json, write_text
 
 
 FILES = ("index.html", "share.png", "return.zip", "pairs.csv", "selection.csv", "results.json")
@@ -24,7 +28,7 @@ def register(base):
     try:
         folder = registry()
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / (key(base) + ".txt")).write_text(str(base), encoding="utf8")
+        write_text(folder / (key(base) + ".txt"), str(base))
     except OSError:
         pass  # Discovery must never be a prerequisite for scoring.
 
@@ -69,7 +73,7 @@ def safe(path):
 def data(path):
     try:
         if safe(path) and path.stat().st_size <= 16_000_000:
-            value = json.loads(path.read_bytes())
+            value = read_json(path)
             if isinstance(value, dict):
                 return value
     except (OSError, ValueError, RuntimeError):
@@ -82,10 +86,24 @@ def entry(root, active, names, current):
     cfg = data(root / "config.json")
     out = root / "report"
     result = data(out / "results.json")
-    rows = result.get("rows") or []
-    summary = result.get("summary", {})
-    paper = result.get("selection") or data(root / "frozen.json")
+    rows = result.get("rows")
+    if not isinstance(rows, list) or not all(
+        isinstance(row, dict) and isinstance(row.get("task"), str)
+        and all(isinstance(row.get(a, {}), dict) for a in ("off", "on"))
+        for row in rows
+    ):
+        rows = []
+    summary = result.get("summary")
+    if not isinstance(summary, dict) or not all(
+        isinstance(summary.get(a, {}), dict) for a in ("off", "on")
+    ):
+        summary = {}
+    paper = result.get("selection")
+    if not isinstance(paper, dict) or not paper:
+        paper = data(root / "frozen.json")
     profile = paper.get("profile") or cfg.get("profile")
+    if not isinstance(profile, str):
+        profile = ""
     on_rows = [r.get("on") or {} for r in rows]
     first = on_rows[0] if on_rows else {}
     arms = ("off", "on")
@@ -94,13 +112,20 @@ def entry(root, active, names, current):
     valid_scores = all(type(v) in (int, float) and 0 <= v <= 100 for v in scores.values())
     # Old summary-only reports may not list the original selection.
     chosen = paper.get("chosen")
+    valid_selection = isinstance(chosen, list) and all(isinstance(t, str) for t in chosen)
     paired = chosen is None or (
-        [r.get("task") for r in rows] == chosen
+        valid_selection and [r.get("task") for r in rows] == chosen
         and all(isinstance(r.get(arm), dict) and r[arm] for r in rows for arm in arms)
     )
     stamp = re.match(r"web-(\d{8}-\d{6})-", job)
-    when = (datetime.strptime(stamp[1], "%Y%m%d-%H%M%S") if stamp else
-            datetime.fromtimestamp(root.stat().st_mtime))
+    when = None
+    if stamp:
+        try:
+            when = datetime.strptime(stamp[1], "%Y%m%d-%H%M%S")
+        except ValueError:
+            pass  # User-defined identifiers may coincidentally look like timestamps.
+    if when is None:
+        when = datetime.fromtimestamp(root.stat().st_mtime)
     files = {}
     for name in names:
         f = root / (job + "-return.zip") if name == "return.zip" else out / name
@@ -123,7 +148,7 @@ def entry(root, active, names, current):
                 model=first.get("model") or cfg.get("model") or cfg.get("requested_model", ""),
                 effort=first.get("effort") or cfg.get("effort", ""),
                 skill=cfg.get("skill") or result.get("skill") or "",
-                count=len(chosen or rows),
+                count=len(chosen) if valid_selection else len(rows),
                 evidence=sum(bool(r.get("reads") or r.get("injected")) for r in on_rows),
                 files=list(files))
     item["different"] = any(

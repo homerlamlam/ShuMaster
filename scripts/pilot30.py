@@ -8,6 +8,7 @@ import platform_utils
 import skill_choice
 import domain_bridge
 from local_cards import read_card
+from local_io import file_hash
 
 
 def input_snapshot(wd, expected=None):
@@ -22,8 +23,7 @@ def input_snapshot(wd, expected=None):
         if path.is_dir():
             result[name] = None
         else:
-            with path.open("rb") as stream:
-                result[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+            result[name] = file_hash(path)
     return result
 
 
@@ -88,9 +88,9 @@ def setup(root, keys=None, native=False, skill=""):
             )
 
 
-def prepare_work(root, arm, k):
+def prepare_work(root, arm, k, *, destination=None):
     src = root / "source" / k / "environment"
-    wd = root / arm / k
+    wd = destination or root / arm / k
     wd.mkdir()
     for f in src.iterdir():
         if f.name in ("Dockerfile", "skills", "groundtruth"):

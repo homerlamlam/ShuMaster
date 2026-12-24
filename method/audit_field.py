@@ -1,6 +1,5 @@
 """Render control edits for the five field tasks, then run the production grader."""
 
-import json
 import shutil
 import subprocess
 import sys
@@ -138,7 +137,7 @@ def render(key, src, wd, variant):
             order = [1] * len(order)
         args = []
         cuts = []
-        for i, (cam, a, b) in enumerate(zip(order, ref["cuts"], ref["cuts"][1:])):
+        for i, (cam, a, b) in enumerate(zip(order, ref["cuts"], ref["cuts"][1:], strict=False)):
             args.extend(["-i", env / f"cam{cam}.mp4"])
             cuts.append(f"[{i}:v]trim=end_frame={b - a},setpts=PTS-STARTPTS[v{i}]")
         ff(

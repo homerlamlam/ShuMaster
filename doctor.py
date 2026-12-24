@@ -2,33 +2,124 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
+import os
 import re
+import stat
 import sys
+from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 AGENTS = ("agy", "claude", "codex", "gemini")
 
 
-def verify(allow_sparse=True):
-    for name, digest in json.loads((BASE / "manifest.json").read_bytes()).items():
-        p = BASE / name
-        if not p.resolve().is_relative_to(BASE):
+def sha_file(path, buffer=None):
+    """Bound memory even for the largest benchmark inputs."""
+    digest = hashlib.sha256()
+    if buffer is None:
+        buffer = memoryview(bytearray(256 * 1024))
+    with open(path, "rb", buffering=0) as stream:
+        while n := stream.readinto(buffer):
+            digest.update(buffer[:n])
+    return digest.hexdigest()
+
+
+def _missing(name):
+    return RuntimeError(
+        "Missing release file: " + name
+        + " (if using sparse checkout, disable it for benchmarks or download a fresh release zip)"
+    )
+
+
+def _release_files(root, allow_sparse):
+    """Inspect each parent once. Never traverse a link outside the release."""
+    directories = {}
+    for name, digest in json.loads((root / "manifest.json").read_bytes()).items():
+        if "\\" in name or ":" in name or "\x00" in name or any(
+            part in ("", ".", "..") for part in name.split("/")
+        ):
             raise RuntimeError("Changed release file: " + name)
-        if not p.is_file():
-            if allow_sparse and name.startswith(("source/", "research/")):
+        directory, _, leaf = name.rpartition("/")
+        directories.setdefault(directory, {})[leaf] = (name, digest)
+
+    checked = {"": str(root)}
+
+    def safe_stat(path, info):
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            if not Path(path).resolve(strict=True).is_relative_to(root):
+                raise RuntimeError("Changed release file: " + str(path))
+            return os.stat(path)
+        return info
+
+    def directory_path(key):
+        if key not in checked:
+            parent, _, leaf = key.rpartition("/")
+            source = directory_path(parent)
+            path = os.path.join(source, leaf) if source else None
+            try:
+                if path and not stat.S_ISDIR(safe_stat(path, os.lstat(path)).st_mode):
+                    path = None
+            except FileNotFoundError:
+                path = None
+            checked[key] = path
+        return checked[key]
+
+    for key, wanted in directories.items():
+        optional = allow_sparse and key.partition("/")[0] in ("source", "research")
+        folder = directory_path(key)
+        if not folder:
+            if optional:
                 continue
+            raise _missing(next(iter(wanted.values()))[0])
+        # On Windows the directory listing already contains sizes and attributes.
+        # Use a direct lookup for other platforms and case aliases.
+        entries = {}
+        if os.name == "nt":
+            with os.scandir(folder) as listing:
+                entries = {e.name: e for e in listing if e.name in wanted}
+        for leaf, (name, digest) in wanted.items():
+            path = os.path.join(folder, leaf)
+            try:
+                info = entries[leaf].stat(follow_symlinks=False) if leaf in entries else os.lstat(path)
+                info = safe_stat(path, info)
+            except FileNotFoundError as exc:
+                if optional:
+                    continue
+                raise _missing(name) from exc
+            if not stat.S_ISREG(info.st_mode):
+                raise RuntimeError("Changed release file: " + name)
+            yield info.st_size, path, digest, name
+
+
+def _check_files(files):
+    buffer = memoryview(bytearray(256 * 1024))
+    for _, path, expected, name in files:
+        try:
+            current = sha_file(path, buffer)
+        except FileNotFoundError as exc:
+            raise _missing(name) from exc
+        if current != expected:
             raise RuntimeError(
-                "Missing release file: "
-                + name
-                + " (if using sparse checkout, disable it for benchmarks or download a fresh release zip)"
+                "Changed release file: " + name
+                + " (if caused by Git CRLF conversion, set git config core.autocrlf false and re-clone or download a fresh release zip)"
             )
-        if hashlib.sha256(p.read_bytes()).hexdigest() != digest:
-            raise RuntimeError(
-                "Changed release file: "
-                + name
-                + " (if caused by Git CRLF conversion, set `git config core.autocrlf false` and re-clone or download a fresh release zip)"
-            )
+
+
+def verify(allow_sparse=True, *, base=None):
+    """Always hash the actual bytes. Small installations avoid worker startup."""
+    files = list(_release_files(base or BASE, allow_sparse))
+    if len(files) < 16 or sum(item[0] for item in files) < 32 * 1024 * 1024:
+        return _check_files(files)
+    from concurrent.futures import ThreadPoolExecutor
+
+    # Balance large files and per-file open overhead across four bounded buffers.
+    batches = [[] for _ in range(4)]
+    sizes = [0] * len(batches)
+    for item in sorted(files, reverse=True):
+        i = sizes.index(min(sizes))
+        batches[i].append(item)
+        sizes[i] += item[0] + 48 * 1024
+    with ThreadPoolExecutor(max_workers=len(batches)) as pool:
+        list(pool.map(_check_files, batches))
 
 
 def main(argv=None):
@@ -44,7 +135,9 @@ def main(argv=None):
     parser.add_argument("--no-open", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     verify()
-    sys.path.insert(0, str(BASE / "scripts"))
+    scripts = str(BASE / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
     import web_report
     if args.action == "scan":
         import health
@@ -54,8 +147,8 @@ def main(argv=None):
             if not ws.is_dir():
                 parser.error("Workspace directory does not exist: " + args.workspace)
             workspace = ws.resolve()
-        folder = health.scan(workspace=workspace) if workspace else health.scan()
-        result = web_report.summary(folder)
+        folder, audit = health.scan_report(workspace=workspace)
+        result = web_report.summary(folder, audit)
     elif args.action == "models":
         if not args.agent:
             parser.error("Specify the current agent with --agent")
@@ -100,9 +193,12 @@ def main(argv=None):
         result = web_report.progress(root)
         if args.action == "stop" and not result["complete"]:
             flag = root.parent / (".stop-" + args.id)
-            if not flag.exists():
+            try:
                 with flag.open("x"):
                     pass
+            except FileExistsError:
+                if not flag.is_file():
+                    raise
             result["stop_requested"] = True
     print("CHAT_RESULT=" + json.dumps(result), flush=True)
 

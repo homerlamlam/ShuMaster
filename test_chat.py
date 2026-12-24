@@ -145,7 +145,7 @@ class ChatTests(unittest.TestCase):
             history=dict(errors=0),
         )
         (self.base/"audit.json").write_text(json.dumps(fake))
-        with (patch.object(health,"scan",return_value=self.base),
+        with (patch.object(health,"scan_report",return_value=(self.base, fake)),
               patch.object(web_report,"detect",return_value=["codex"]),
               patch("subprocess.Popen",side_effect=AssertionError),
               patch("sys.stdout",new_callable=io.StringIO) as output):

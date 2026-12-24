@@ -1,6 +1,5 @@
 """Native Codex execution, per-arm configuration and session evidence."""
 
-import hashlib
 import json
 import os
 import shutil
@@ -10,16 +9,9 @@ from collections import Counter
 from pathlib import Path
 
 import bench
+from local_io import read_json as read, write_json as save
 import platform_utils
-from skill_evidence import PluginFallback, frozen_paths, inspect_session
-
-def read(p):
-    return json.loads(p.read_bytes())
-
-
-def save(p, obj):
-    p.parent.mkdir(exist_ok=True, parents=True)
-    p.write_text(json.dumps(obj, ensure_ascii=False, indent=2), "utf8")
+from skill_evidence import PluginFallback, file_hash, frozen_paths, inspect_session
 
 
 def env_for(root, work):
@@ -44,6 +36,7 @@ def stage(root):
     common = ["-c", "skills.max_context_tokens=10000"]
     # Never accept a smaller shared fallback after seeing a fuller inventory.
     seen = Counter()
+    reason = ""
     for delay in (0, 1, 3):
         if delay:
             print(f"Codex preflight: {reason}. Retrying both groups in {delay}s", flush=True)
@@ -72,7 +65,7 @@ def stage(root):
     save(
         root / "catalog.json",
         [
-            {"path": str(f), "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+            {"path": str(f), "sha256": file_hash(f)}
             for f in sorted(wanted)
         ],
     )
@@ -145,6 +138,28 @@ def solve(root, k, arm):
     return _attempt(root, k, arm, rejected)
 
 
+def trial_events(path):
+    """Keep accounting and command evidence. Full outputs remain in the original trace."""
+    events = []
+    with path.open(encoding="utf-8-sig", errors="replace") as stream:
+        for line in stream:
+            if not line.startswith("{") or not line.rstrip().endswith("}"):
+                continue
+            event = json.loads(line)
+            kind = event["type"]
+            if not events:
+                events.append({"type": kind, "thread_id": event.get("thread_id")})
+            elif kind == "turn.completed":
+                events.append({"type": kind, "usage": event.get("usage")})
+            elif kind == "item.completed":
+                item = event["item"]
+                fields = {key: item[key] for key in ("type", "command", "exit_code") if key in item}
+                if item.get("message"):
+                    fields["message"] = item["message"][:250]
+                events.append({"type": kind, "item": fields})
+    return events
+
+
 def _attempt(root, k, arm, rejected):
     work = root / arm / k
     flags = read(root / "flags.json")[arm]
@@ -173,11 +188,7 @@ def _attempt(root, k, arm, rejected):
         except sp.TimeoutExpired:
             code = -1
     end = time.time()
-    events = [
-        json.loads(s)
-        for s in (log / (k + ".jsonl")).read_text("utf8", errors="replace").splitlines()
-        if s.startswith("{") and s.endswith("}")
-    ]
+    events = trial_events(log / (k + ".jsonl"))
     usages = [
         x["usage"] for x in events if x["type"] == "turn.completed" and x.get("usage")
     ]

@@ -1,23 +1,14 @@
 """Local report data for agent replies. No HTTP endpoints or process launcher."""
-import json
 import subprocess
 
 from doctor import AGENTS
-import model_catalog
-import native
-import papers
 import run_history
 
 
 def detect():
-    found = []
-    for a in AGENTS:
-        try:
-            native.which(a)
-        except RuntimeError:
-            continue
-        found.append(a)
-    return found
+    from platform_utils import client_path
+
+    return [name for name in AGENTS if client_path(name)]
 
 
 def explain(line):
@@ -43,8 +34,11 @@ def explain(line):
     return "运行中断，请让 Agent 核对本机日志。"
 
 
-def summary(folder):
-    audit = json.loads((folder / "audit.json").read_bytes())
+def summary(folder, audit=None):
+    if audit is None:
+        from local_io import read_json
+
+        audit = read_json(folder / "audit.json")
     cp = audit.get("cleanup_plan") or {}
     return dict(
         summary=audit["summary"],
@@ -75,6 +69,8 @@ def diff(health_dir=None, old_id=None, new_id=None):
 
 
 def models(agent):
+    import model_catalog
+
     if agent not in AGENTS or agent not in detect():
         raise ValueError("Selected native client is unavailable")
     if agent == "claude":
@@ -97,6 +93,8 @@ def models(agent):
 
 
 def papers_info(include_experimental=False):
+    import papers
+
     standard = {"screen": "极速体检", "quick": "快速跑分", "pro": "专业测评"}
     keys = papers.PROFILES if include_experimental else papers.CORE_PROFILES
     result = {}
@@ -136,7 +134,7 @@ def papers_info(include_experimental=False):
             scope = "实验性卷型（尚未验证真实模型区分度）"
         est = papers.ESTIMATES.get(key)
         result[key] = dict(
-            title=standard.get(key) or papers.read(key).get("title", key),
+            title=standard.get(key) or papers.SPECIAL[key].get("title", key),
             category=category,
             experimental=key in papers.EXPERIMENTAL,
             requires_external_assets=key in papers.DOMAINS or key in papers.LOCAL,
@@ -154,7 +152,7 @@ def papers_info(include_experimental=False):
 
 def progress(root):
     import time
-    completed_files = {}
+    completed_files = set()
     spent_tokens = 0
     durations = []
     earliest_start = None
@@ -164,14 +162,17 @@ def progress(root):
             for f in runs_dir.glob("*.json"):
                 if not f.is_file():
                     continue
-                completed_files[(arm, f.stem)] = f
                 rec = run_history.data(f)
+                if not rec or rec.get("exit_code", 0) != 0:
+                    continue
+                completed_files.add((arm, f.stem))
                 if type(rec.get("total")) is int and rec["total"] >= 0:
                     spent_tokens += rec["total"]
-                if isinstance(rec.get("seconds"), (int, float)) and rec["seconds"] >= 0:
-                    durations.append(float(rec["seconds"]))
-                if isinstance(rec.get("start"), (int, float)):
-                    earliest_start = rec["start"] if earliest_start is None else min(earliest_start, rec["start"])
+                seconds, start = rec.get("seconds"), rec.get("start")
+                if type(seconds) in (int, float) and 0 <= seconds < 2**63:
+                    durations.append(float(seconds))
+                if type(start) in (int, float) and 0 <= start < 2**63:
+                    earliest_start = start if earliest_start is None else min(earliest_start, start)
     in_progress = []
     for arm in ("on", "off"):
         trace_dir = root / "trace" / arm
@@ -184,7 +185,7 @@ def progress(root):
     expected = 2 * item["count"] or None
     complete = item["status"] in ("已完成", "复判")
     cfg = run_history.data(root / "config.json")
-    workers = cfg.get("workers") if isinstance(cfg.get("workers"), int) and cfg["workers"] > 0 else 5
+    workers = cfg.get("workers") if type(cfg.get("workers")) is int and cfg["workers"] > 0 else 5
     if earliest_start is None and (root / "config.json").is_file():
         try:
             earliest_start = (root / "config.json").stat().st_mtime

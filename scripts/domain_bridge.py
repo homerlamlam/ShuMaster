@@ -6,11 +6,8 @@ import math
 import os
 import re
 import shutil
-import subprocess
 import sys
-import tempfile
 import time
-import xml.etree.ElementTree as ET
 
 BASE = Path(__file__).resolve().parents[1]
 ROOT = BASE / "research" / "domains"
@@ -43,6 +40,9 @@ def check_tree(root):
 
 
 def invoke(task, action, work):
+    import subprocess
+    import tempfile
+
     module = folder(task)
     with tempfile.TemporaryDirectory() as tmp:
         response = Path(tmp) / "response.json"
@@ -104,6 +104,8 @@ def validate_grade(result):
 
 
 def grade(root, arm, task, dest, work):
+    import xml.etree.ElementTree as ET
+
     import official
     digest = official.digest(root / "source" / task / "verifier.json")
     if digest != fingerprint(task):

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>薯大师 · 专项题库 · {version}</title>
+<style>{theme}
+{style}</style>
+</head>
+<body>
+{icons}
+<main class="frame">
+  <header class="topbar">
+    <div class="brand">薯大师<span class="brand-sub">专项题库</span></div>
+    <nav class="header-tools" aria-label="题库文件">{links}</nav>
+  </header>
+  <header class="banner library">
+    <div>
+      <h1>{version}</h1>
+      <p>{domains} 个领域，{topics} 个专项，已接入 {available} 道自动评分题。</p>
+    </div>
+    <div class="coverage">
+      <div class="between"><span>已有自动评分</span><b>{measured} / {topics} 项</b></div>
+      <meter min="0" max="{topics}" value="{measured}" aria-label="有自动评分的专项"></meter>
+      <div class="between"><span>{enough} 项至少有 3 题</span><span>{ungraded} 项暂无自动分</span></div>
+    </div>
+  </header>
+  <details class="info-row imports" id="import">
+    <summary>导入跑分报告 <span>results.json</span></summary>
+    <p>支持多份报告，仅在本页读取。每个模型按推理强度、组别和指定 Skill 分开汇总。同一题多次作答先取平均，再逐题等权。未测留空，排除暂停、回归和未映射任务。仅比较题号一致的结果。</p>
+    <div class="row"><input type="file" id="files" multiple accept=".json" aria-label="导入报告"><button id="save" class="btn primary" disabled>导出分项成绩</button></div>
+    <div id="msg" role="status"></div><div id="result"></div>
+  </details>
+  <div class="toolbar">
+    <label class="search"><svg class="icon"><use href="#i-search"/></svg><input id="q" type="search" placeholder="搜索专项、题目、题号或题库" aria-label="搜索题库"></label>
+    <select id="domain" aria-label="领域"><option value="">全部领域</option></select>
+    <select id="state" aria-label="专项状态"><option value="">所有专项状态</option></select>
+    <span id="count" aria-live="polite"></span>
+  </div>
+  <section class="browser">
+    <nav id="topics" class="sheet" aria-label="专项列表"></nav>
+    <div id="right">
+      <div class="section-head">
+        <div id="eyebrow"></div>
+        <h2 id="name"></h2>
+        <p id="description"></p>
+      </div>
+      <div class="between records"><select id="filter" aria-label="按记录状态筛选"></select><span id="number" aria-live="polite"></span></div>
+      <div id="cards"></div>
+      <button id="more" class="btn" hidden>继续显示</button>
+    </div>
+    <div class="empty-state sheet" id="empty" hidden>
+      <h2>未找到匹配的专项</h2><p>试试其他关键词，或从全部领域重新查找。</p><button class="btn" id="reset">清除筛选</button>
+    </div>
+  </section>
+  <footer>{description}</footer>
+</main>
+<script type="application/json" id="topics-data">{data}</script>
+<script>{script}</script>
+</body>
+</html>

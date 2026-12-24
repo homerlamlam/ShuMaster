@@ -1,5 +1,7 @@
 """Opt-in browser regression with synthetic inventory and no network. No CLI calls."""
 import argparse
+import csv
+import json
 import sys
 import tempfile
 import unittest
@@ -10,8 +12,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dashboard
 import health
 
+BASE = Path(__file__).resolve().parents[1]
 
-def sample(folder):
+
+def inventory(folder):
     audit = health.Audit(folder)
     for i, (name, desc) in enumerate([
         ("sheets", "核对汇总表与明细数据"),
@@ -30,20 +34,258 @@ def sample(folder):
     data = audit.summarize()
     for row in data["rows"]:
         row["path"] = "demo/" + row["name"] + "/SKILL.md"
+    return data
+
+
+def sample(folder):
+    data = inventory(folder)
     dashboard.build(folder, data)
     return (folder / "index.html").read_text("utf8")
 
 
 class WebTests(unittest.TestCase):
+    def page(self, html, width=390):
+        page = self.browser.new_page(
+            viewport={"width": width, "height": 850}, offline=True, reduced_motion="reduce",
+        )
+        self.addCleanup(page.close)
+        page.set_default_timeout(4000)
+        errors = []
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.on("request", lambda req: errors.append(req.url) if not req.url.startswith("blob:") else None)
+        page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+        self.addCleanup(self.assertEqual, errors, [])
+        page.set_content(html)
+        return page
+
+    def fits(self, page):
+        self.assertTrue(page.evaluate(
+            "document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"
+        ), f"Overflow at {page.viewport_size}")
+
+    def report(self, transform):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            data = inventory(folder)
+            transform(data)
+            dashboard.build(folder, data)
+            return (folder / "index.html").read_text("utf8")
+
+    def test_copy_failure_keyboard_and_forms(self):
+        page = self.page(self.html, 320)
+        page.evaluate("""() => {
+            Object.defineProperty(navigator, 'clipboard', {value: {
+                writeText: () => Promise.reject(new Error('denied'))
+            }})
+            document.execCommand = () => false
+        }""")
+        self.fits(page)
+        page.locator("#grade-badge").click()
+        self.assertTrue(page.locator("#diagnostics").is_visible())
+        self.assertTrue(page.locator("#radar svg").is_visible())
+        page.locator("#grade-badge").click()
+        page.keyboard.press("/")
+        self.assertEqual(page.evaluate("document.activeElement.id"), "query")
+        page.locator("#query").fill("not-a-skill")
+        self.assertTrue(page.locator("#list .empty-state").is_visible())
+        page.locator("#reset").click()
+        self.assertEqual(page.locator("#list .skill-row").count(), 4)
+        page.locator("#more-filters summary").click()
+        page.locator("#usage").select_option("read")
+        self.assertEqual(page.locator("#list .skill-row").count(), 2)
+        page.locator("#list .skill-row summary").first.click()
+        page.locator("#list .detail button").first.click()
+        self.assertIn("--skill ", page.locator("#manual textarea").input_value())
+        self.fits(page)
+        page.keyboard.press("Escape")
+        self.assertFalse(page.locator("#manual").is_visible())
+        self.assertTrue(page.locator("#list .detail button:focus").count())
+        self.assertEqual(page.locator("#bench-dims button").count(), 9)
+        page.locator("[data-dim=domains-all]").click()
+        self.assertIn("230 次", page.locator("#suggestion").inner_text())
+        page.locator("#copy-bench").click()
+        self.assertIn("115 题", page.locator("#manual textarea").input_value())
+        page.keyboard.press("Escape")
+        page.locator("[data-dim=domains-all]").click()
+        self.assertIn("帮我选", page.locator("#suggestion").inner_text())
+        self.fits(page)
+
+    def test_diagnostics_fit_inside_the_mobile_card(self):
+        page = self.page(self.html, 320)
+        page.locator("#grade-badge").click()
+        for width in (320, 390, 720, 768, 1024, 1280):
+            page.set_viewport_size({"width": width, "height": 900})
+            self.assertTrue(page.locator("#diagnostics").is_visible())
+            cards = page.locator("#diagnostics button")
+            self.assertEqual(cards.count(), 4)
+            self.assertTrue(cards.evaluate_all(
+                "(buttons) => buttons.every(b => b.scrollWidth <= b.clientWidth + 1 && b.clientHeight < 76)"
+            ), f"Clipped diagnostic label at {width}px")
+            self.fits(page)
+        page.locator("#diagnostics button").first.click()
+        self.assertTrue(page.locator("#panel-all").is_visible())
+
+    def test_large_inventory_and_unsafe_input_stays_text(self):
+        def many(data):
+            item = data["rows"][0]
+            data["rows"] = [
+                dict(item, name="demo-" + str(i), description="</script><img src=x>")
+                for i in range(101)
+            ]
+            data["summary"].update(entries=101, grouped={"个人": 101})
+        page = self.page(self.report(many), 670)
+        page.locator("#tab-all").click()
+        self.assertEqual(page.locator("#list details").count(), 40)
+        page.locator("#pager button").first.click()
+        self.assertEqual(page.locator("#list details").count(), 80)
+        page.locator("#pager button").last.click()
+        page.locator("#list .skill-row").nth(100).wait_for()
+        self.assertEqual(page.locator("img").count(), 0)
+        page.locator("#query").fill("demo-100")
+        self.assertEqual(page.locator("#list .skill-row").count(), 1)
+        self.assertIn("<img src=x>", page.locator("#list").inner_text())
+        self.fits(page)
+
+    def test_empty_inventory_and_hidden_descriptions(self):
+        empty = self.page(self.report(lambda data: data.update(rows=[])), 320)
+        self.assertIn("未发现", empty.locator("#verdict").inner_text())
+        self.assertFalse(empty.locator("#grade-badge").is_visible())
+        self.assertEqual(empty.locator("#bench-dims button:enabled").count(), 0)
+        self.fits(empty)
+
+        def hidden(data):
+            data["rows"][0]["visibility"] = "被截断"
+            data["summary"]["truncated"] = 1
+        page = self.page(self.report(hidden), 320)
+        self.assertEqual(page.locator("#grade-letter").inner_text(), "D")
+        page.locator("#batch-clean button").first.click()
+        self.assertEqual(page.locator("#list .skill-row").count(), 1)
+        self.assertEqual(page.locator("#usage").input_value(), "truncated")
+        self.fits(page)
+
+    @unittest.skipUnless((BASE / "research/domains.html").is_file(), "full checkout only")
+    def test_library_browser(self):
+        for filename in ("index.html", "domains.html"):
+            page = self.page((BASE / "research" / filename).read_text("utf8"), 320)
+            self.assertEqual(page.locator("#topics button").count(), 68)
+            page.locator("#q").fill("MAT-07")
+            self.assertEqual(page.locator("#topics button").count(), 1)
+            self.assertIn("MAT-07", page.locator("#eyebrow").inner_text())
+            if page.locator("#more").is_visible():
+                self.assertEqual(page.locator("article").count(), 12)
+                page.locator("#more").click()
+                self.assertGreater(page.locator("article").count(), 12)
+            page.locator("article summary").first.click()
+            page.locator("article pre").first.wait_for()
+            self.fits(page)
+            page.locator("#q").fill("no-results-709")
+            page.locator("#reset").click()
+            self.assertEqual(page.locator("#topics button").count(), 68)
+            page.locator("#domain").select_option(label="自然科学")
+            self.assertIn("SCI-01", page.locator("#eyebrow").inner_text())
+            self.assertLess(page.locator("#topics button").count(), 68)
+            self.fits(page)
+
+    @unittest.skipUnless((BASE / "research/domains.html").is_file(), "full checkout only")
+    def test_import_validation_weights_and_csv(self):
+        page = self.page((BASE / "research/domains.html").read_text("utf8"))
+        with (BASE / "research/integrated.csv").open(encoding="utf-8-sig", newline="") as f:
+            tasks = [r["运行编号"] for r in csv.DictReader(f) if r["编号"] == "SCI-01"]
+        page.locator("#import summary").click()
+        files = page.locator("#files")
+
+        def upload(name, scores):
+            rows = []
+            for task, score in zip(tasks, scores, strict=False):
+                arm = dict(model="=unsafe", continuous=score)
+                rows.append(dict(task=task, off=arm, on=arm))
+            rows.append(dict(task="unscored"))
+            return dict(name=name, mimeType="application/json", buffer=json.dumps(dict(rows=rows)).encode())
+
+        first = upload("first.json", [50, 100])
+        second = upload("second.json", [0])
+        files.set_input_files([first, dict(first, name="copy.json"), second])
+        page.locator("#save:enabled").wait_for()
+        self.assertIn("跳过 2 条", page.locator("#msg").inner_text())
+        self.assertEqual(page.locator("#result tr").count(), 137)
+        self.assertEqual(page.locator("#result td").nth(7).inner_text(), "62.50")
+        self.fits(page)
+        with page.expect_download() as received:
+            page.locator("#save").click()
+        with received.value.path().open(encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows), 136)
+        self.assertEqual(rows[0]["模型"], "'=unsafe")
+        self.assertEqual(rows[0]["分数"], "62.50")
+        self.assertEqual(rows[1]["分数"], "")
+        files.set_input_files(upload("bad.json", [-1]))
+        page.locator("#msg").filter(has_text="连续分").wait_for()
+        self.assertTrue(page.locator("#save").is_disabled())
+        self.assertEqual(page.locator("#result tr").count(), 0)
+        files.set_input_files(dict(first, name="broken.json", buffer=b"{"))
+        page.locator("#msg").filter(has_text="格式有误").wait_for()
+        self.assertTrue(page.locator("#save").is_disabled())
+
+    @unittest.skipUnless((BASE / "research/domains.html").is_file(), "full checkout only")
+    def test_late_file_read_cannot_overwrite_newer_import(self):
+        page = self.page((BASE / "research/domains.html").read_text("utf8"))
+        page.locator("#import summary").click()
+        page.evaluate("""async () => {
+            let resolve
+            const pending = new Promise(done => { resolve = done })
+            const change = document.getElementById('files').onchange
+            const old = change({target:{files:[{text:() => pending}]}})
+            await change({target:{files:[{text:async () => '{"rows":[]}'}]}})
+            resolve('broken')
+            await old
+        }""")
+        self.assertIn("0 组结果", page.locator("#msg").inner_text())
+        self.assertTrue(page.locator("#save").is_disabled())
+
+    def test_filter_interrupts_expansion_without_stale_rows(self):
+        def many(data):
+            item = data["rows"][0]
+            data["rows"] = [dict(item, name=f"demo-{i}") for i in range(1200)]
+            data["summary"].update(entries=1200, grouped={"个人": 1200})
+        page = self.page(self.report(many))
+        page.locator("#tab-all").click()
+        page.evaluate("""async () => {
+            document.querySelector('#pager button:last-of-type').click()
+            const query = document.getElementById('query')
+            query.value = 'demo-1174'
+            query.dispatchEvent(new Event('input'))
+            await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+        }""")
+        self.assertEqual(page.locator("#list details").count(), 1)
+        self.assertIn("demo-1174", page.locator("#list").inner_text())
+        self.assertFalse(page.locator("#pager button").count())
+
+    def test_mobile_task_filters_keep_metric_rows_together(self):
+        from results_page import tasks_table
+        tasks = []
+        for i, score in enumerate((90, 55, 70)):
+            part = dict(continuous=70, reads="", passed=1, tests=1, metrics={"test": 30})
+            tasks.append(dict(task="item-" + str(i), off=part, on=dict(part, continuous=score, reads="demo" if i == 1 else "")))
+        assets = BASE / "assets"
+        style = "".join((assets / name).read_text("utf8") for name in ("theme.css", "results.css"))
+        script = (assets / "results.js").read_text("utf8")
+        rows = tasks_table(tasks, {}, {}, False)
+        page = self.page(f"""<style>{style}</style><input id="task-q"><div id="task-filters">
+            <button data-f="up">up</button><button data-f="read">read</button></div>
+            <div id="task-count"></div><div id="no-tasks"><button id="clear">清除筛选</button></div>
+            <div id="tasks"><table><tbody>{rows}</tbody></table></div><script>{script}</script>""")
+        for mode, key in (("up", "item-0"), ("read", "item-1")):
+            page.locator(f"[data-f={mode}]").click()
+            self.assertEqual(page.locator(".task-row:visible").count(), 1)
+            self.assertEqual(page.locator("tr.metric:visible").get_attribute("data-parent"), key)
+        page.locator("#task-q").fill("unknown")
+        self.assertEqual(page.locator("tr:visible").count(), 0)
+        page.locator("#clear").click()
+        self.assertEqual(page.locator("tr:visible").count(), 6)
+
     def test_offline_report(self):
         for width in (390, 1260):
-            page = self.browser.new_page(viewport={"width": width, "height": 850})
-            self.addCleanup(page.close)
-            errors, requests = [], []
-            page.on("pageerror", lambda exc: errors.append(str(exc)))
-            page.on("request", lambda req: requests.append(req.url))
-            page.route("**/*", lambda route: route.abort())
-            page.set_content(self.html)
+            page = self.page(self.html, width)
             self.assertIn("帮我选", page.locator("#suggestion").inner_text())
             # Default active tab is 优先处理
             self.assertEqual(page.locator("#tab-priority").get_attribute("aria-selected"), "true")
@@ -68,8 +310,6 @@ class WebTests(unittest.TestCase):
             )
             self.assertTrue(no_overflow, f"Horizontal overflow at {width}px")
             self.assertEqual(page.locator("dialog, form, #choices, #settings").count(), 0)
-            self.assertEqual(errors, [])
-            self.assertEqual(requests, [])
 
 
 def main():

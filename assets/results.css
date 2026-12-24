@@ -1,0 +1,111 @@
+.header-tools {gap:10px}
+.header-tools .btn {border-radius:24px}
+.compare {overflow:hidden}
+.pair-hero {display:grid;grid-template-columns:1fr 1fr;gap:40px;padding:36px 46px 32px;align-items:center;background:linear-gradient(112deg,#ffdc60,#ffe885)}
+.run-label {display:inline-flex;border-radius:20px;padding:5px 13px;background:#ffffff87;font-size:14px;font-weight:600}
+.pair-hero h1 {font-size:19px;margin:19px 0 5px}
+.delta {font:730 76px/1.1 var(--digits);letter-spacing:-.055em;background:none}
+.delta span {font:600 22px var(--face);letter-spacing:0}
+.outcomes {gap:20px;margin-top:18px;font-size:14px}
+.outcomes span {display:flex;gap:6px;align-items:center}
+.outcomes i {height:8px;width:8px;background:#7c7970;border-radius:50%}
+.outcomes span:first-child i {background:var(--positive)}
+.outcomes span:last-child i {background:var(--negative)}
+.scores {padding:24px 28px;background:#fff9;border-radius:17px}
+.scores small,.meta-line {color:#554f39}
+.bar {display:grid;grid-template-columns:auto minmax(0,1fr) 79px;align-items:center;gap:12px;margin-top:14px;font-size:14px}
+.bar>b {font:680 25px/1.2 var(--digits);letter-spacing:-.03em;text-align:right}
+.track {height:13px;background:#21253612;border-radius:12px}
+.track>i {height:100%;display:block;border-radius:12px;background:#8490a2}
+.bar.on .track>i {background:var(--ink)}
+.meta-line {margin-top:21px;border-top:1px solid #21253620;padding-top:15px;font-size:14px}
+.totals {display:grid;grid-template-columns:repeat(3,1fr);padding:26px 0}
+.totals>div {padding:0 40px}
+.totals>div+div {border-left:1px solid var(--line)}
+.totals b {font:660 28px/1.35 var(--digits);display:block;margin:4px 0;letter-spacing:-.03em}
+.totals em {font:500 16px var(--face);color:var(--muted)}
+.totals p {font-size:14px;color:var(--muted)}
+.note-line {font-size:13.5px;margin:10px 6px}
+.block {margin-top:32px}
+.block>h2,.section-title {margin:0 5px 16px}
+.block>.sheet,.topics .tbl-wrap {overflow:hidden}
+.toolbar {padding:20px 24px}
+table {width:100%;border-spacing:0;border-collapse:collapse;text-align:left}
+th,td {font-size:14px;text-align:right;padding:16px 22px;border-top:1px solid var(--line)}
+thead th {border:0;background:#f0f2f6;font-weight:570;color:#536073;font-size:13px;padding-block:12px}
+th:first-child,td:first-child {text-align:left}
+.tasks td:first-child,.tasks th:first-child {width:34%}
+.tasks td:last-child,.tasks th:last-child {width:24%;text-align:left}
+.tasks th small {margin-left:6px;font-size:12px;font-weight:400}
+.tname {font-size:15px;font-weight:620}
+.tasks a {font-size:13px;display:inline-block;margin-top:4px}
+.tasks tbody tr:not(.metric):hover td {background:#fafbfc}
+.tasks tr:has(:target) td {background:#fff8d8}
+.passed,.rsub {display:block;font-size:12px;color:var(--muted);margin-top:4px}
+.dpill {display:inline-block;font-weight:650;font-size:15px;padding:4px 10px;border-radius:9px}
+.dpill.plain {background:var(--subtle);color:var(--muted)}
+.rbadge {display:inline-block;font-size:13px;background:none}
+.rbadge.plain {color:var(--muted)}
+.metric td {padding-block:9px;font-size:13px;color:var(--muted);background:#fafbfd}
+.empty-state button {margin-top:14px}
+.metrics td:not(:first-child),.metrics th:not(:first-child) {width:25%}
+.more-metrics {border-top:1px solid var(--line)}
+.more-metrics summary {padding:18px 22px}
+.more-metrics[open] {padding-bottom:18px}
+.more-metrics p {margin:16px 22px 0}
+#exports {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:26px 0 8px}
+@media(max-width:930px) {
+  .pair-hero {padding:30px;gap:20px}
+  .totals>div {padding:0 26px}
+  .delta {font-size:66px}
+  th,td {padding-inline:14px}
+  .scores {padding:18px}
+}
+@media(max-width:720px) {
+  .header-tools {gap:4px}
+  .header-tools a.link {padding:5px;font-size:12px}
+  .topbar .brand-sub {display:none}
+  .pair-hero {grid-template-columns:1fr;padding:22px 20px;gap:18px}
+  .run-label {font-size:12px}
+  .pair-hero h1 {font-size:17px;margin-top:14px}
+  .delta {font-size:56px}
+  .outcomes {gap:12px;font-size:13px;margin-top:10px}
+  .scores {padding:16px;font-size:14px}
+  .bar {margin-top:9px;grid-template-columns:auto minmax(0,1fr) 62px;gap:8px}
+  .bar>b {font-size:20px}
+  .track {height:10px}
+  .meta-line {margin-top:13px;padding-top:10px;font-size:13px}
+  .totals {display:block;padding:5px 20px}
+  .totals>div {display:grid;grid-template-columns:1fr auto;gap:2px 6px;align-items:center;padding:12px 0}
+  .totals>div+div {border-left:0;border-top:1px solid var(--line)}
+  .totals b {font-size:19px;grid-column:2;grid-row:1/3;margin:0}
+  .totals p,.totals small,.note-line {font-size:13px}
+  .totals em {font-size:13px}
+  .block {margin-top:24px}
+  .toolbar {padding:16px}
+  th,td {padding:12px 9px;font-size:13px}
+  .tasks table,.tasks tbody {display:block}
+  .tasks thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .tasks tr {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;padding:16px;border-top:1px solid var(--line)}
+  .tasks td {border:none;padding:0;text-align:left}
+  .tasks td:first-child,.tasks td:last-child {grid-column:1/-1;width:100%}
+  .tasks td:first-child {display:flex;flex-direction:column;align-items:flex-start}
+  .tasks br {display:none}
+  .tasks td:nth-child(2)::before,.tasks td:nth-child(3)::before {display:block;font-size:12px;color:var(--muted)}
+  .tasks td:nth-child(2)::before {content:"关闭"}
+  .tasks td:nth-child(3)::before {content:"开启"}
+  .tasks td:nth-child(4) {align-self:center;text-align:right}
+  .tasks tr.metric {grid-template-columns:1.4fr 1fr 1fr;background:#fafbfd;padding-block:10px}
+  .tasks tr.metric td:first-child {grid-column:1}
+  .tasks tr.metric td:nth-child(n+4) {display:none}
+  .metrics th,.metrics td {font-size:12.5px;padding:12px}
+  .more-metrics summary {padding-inline:12px}
+  .more-metrics p {margin-inline:14px;font-size:13px}
+  #exports {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+}
+@media(max-width:373px){
+  .header-tools .btn {padding:8px}
+  .header-tools .icon {display:none}
+  .topbar {gap:5px}
+  .outcomes {gap:8px;font-size:12px}
+}

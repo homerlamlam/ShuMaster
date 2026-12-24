@@ -3,12 +3,26 @@
 import hashlib
 import os
 import subprocess
+import shutil
 import sys
 from pathlib import Path
 
 
 def is_windows() -> bool:
     return os.name == "nt"
+
+
+def client_path(name):
+    """Resolve CLI presence without loading or launching a model client."""
+    path = shutil.which(name)
+    if name != "agy" or path:
+        return path
+    if is_windows():
+        local = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
+        candidate = local / "agy/bin/agy.exe"
+    else:
+        candidate = Path.home() / ".local/bin/agy"
+    return str(candidate) if candidate.is_file() else None
 
 
 def venv_bin_dir(venv_root: Path) -> Path:

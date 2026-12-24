@@ -10,6 +10,8 @@ from pathlib import Path
 import advanced as a
 import official as o
 import platform_utils
+from local_io import exclusive, read_json
+from report_values import verified_cases
 
 GRADED_BOOKS = {
     "weighted-gdp-calc": "gdp.xlsx",
@@ -17,17 +19,16 @@ GRADED_BOOKS = {
 }
 
 
-def grade(root, arm, k):
+def grade_lock(root, arm, k, timeout=0):
     lock = root / "verify" / arm / "locks" / k
-    lock.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        lock.mkdir()
-    except FileExistsError:
-        return
-    try:
+    if lock.is_dir():  # older runners use a directory as the lock
+        raise RuntimeError(f"Existing grading lock for {arm} {k}")
+    return exclusive(lock.with_name(k + ".lock"), timeout=timeout)
+
+
+def grade(root, arm, k):
+    with grade_lock(root, arm, k, timeout=900):
         _grade(root, arm, k)
-    finally:
-        lock.rmdir()
 
 
 def has_graph(path):
@@ -42,17 +43,27 @@ def _grade(root, arm, k):
     out = root / "verify" / arm
     src = root / "source" / k / "verifier"
     dest = out / "checks" / k
-    if (dest / "score.json").exists():
-        return
     work = out / "work" / k
     import domain_bridge
     import local_trials
+
+    if dest.exists():
+        try:
+            cached = read_json(dest / "score.json")
+            verified_cases(dest, cached)
+        except (FileNotFoundError, ValueError):
+            # Do not mix an incomplete grade with the next evaluation.
+            dest.rename(dest.with_name(k + ".partial-" + str(time.time_ns())))
+        else:
+            verifier = src.parent / "verifier.json" if k in domain_bridge.TASKS else src / "test_outputs.py"
+            if o.digest(verifier) != cached["verifier"]:
+                raise ValueError("Changed verifier: " + k)
+            return
     if k in domain_bridge.TASKS:
         return domain_bridge.grade(root, arm, k, dest, work)
+    if work.exists():
+        work.rename(work.with_name(k + ".partial-" + str(time.time_ns())))
     if k in local_trials.TASKS:
-        # Preserve interrupted attempts without mixing their files with a retry.
-        if work.exists():
-            work.rename(work.with_name(k + ".partial-" + str(time.time_ns())))
         work.mkdir(parents=True)
         source = root / arm / k
         files = local_trials.deliverables(source, k)
@@ -65,7 +76,7 @@ def _grade(root, arm, k):
         dest.mkdir(parents=True, exist_ok=True)
         local_trials.verify(k, work, dest, o.digest(src / "test_outputs.py"))
         return
-    shutil.copytree(root / arm / k, work, dirs_exist_ok=True, ignore=shutil.ignore_patterns('.gemini','.git','.agents'))
+    shutil.copytree(root / arm / k, work, ignore=shutil.ignore_patterns('.gemini','.git','.agents'))
     base = Path(__file__).resolve().parents[1]
     if k in GRADED_BOOKS:
         x = GRADED_BOOKS[k]

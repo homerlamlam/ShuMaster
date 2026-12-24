@@ -37,7 +37,8 @@ def main():
                 and name != "source/llm-prefix-cache-replay/environment/trace.jsonl")
         ):
             raise SystemExit(f"Review unexpected release file: {name}")
-        sums[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        with path.open("rb") as source:
+            sums[name] = hashlib.file_digest(source, "sha256").hexdigest()
     if not {"doctor.py", "run30.py", "README.md", "frozen.json"} <= sums.keys():
         raise SystemExit("Incomplete checkout")
     data = json.dumps(sums, ensure_ascii=False, sort_keys=True, indent=2)

@@ -1,9 +1,14 @@
 """Audit only the rollout created by the current Codex CLI trial."""
 
-import hashlib
 import json
+import os
 import re
 from pathlib import Path
+
+if __package__:
+    from .local_io import file_hash, read_json
+else:
+    from local_io import file_hash, read_json
 
 
 class PluginFallback(ValueError):
@@ -11,37 +16,70 @@ class PluginFallback(ValueError):
 
 
 def frozen_paths(root):
-    entries = json.loads((root / "catalog.json").read_bytes())
+    entries = read_json(root / "catalog.json")
     paths = {Path(x["path"]) for x in entries}
     if len(paths) != len(entries) or any(
-        hashlib.sha256(Path(x["path"]).read_bytes()).hexdigest() != x["sha256"]
+        file_hash(Path(x["path"])) != x["sha256"]
         for x in entries
     ):
         raise ValueError("Skill inventory mismatch: frozen files changed")
     return paths
 
 
-def inspect_session(root, arm, events):
-    thread = events[0]["thread_id"]
-    if not re.fullmatch(r"[a-f0-9-]{36}", thread):
+def _context(path):
+    """Validate the entire JSONL, retaining only catalog text and explicit injections."""
+    developer = []
+    injected = []
+    saw_user = False
+    with path.open(encoding="utf-8-sig") as stream:
+        for line in stream:
+            event = json.loads(line)
+            if event["type"] != "response_item":
+                continue
+            item = event["payload"]
+            if item.get("type") != "message":
+                continue
+            role = item.get("role")
+            if role not in ("developer", "user"):
+                continue
+            for part in item.get("content", []):
+                if not isinstance(part, dict):
+                    continue
+                text = part.get("text", "")
+                if not isinstance(text, str):
+                    raise ValueError("Invalid message text")
+                if role == "developer":
+                    developer.append(text)
+                else:
+                    saw_user = True
+                    if text.startswith("<skill>"):
+                        injected.extend(re.findall(r"<name>([^<]+)</name>", text))
+    context = "\n".join(developer)
+    if not context or not saw_user:
+        raise ValueError("Incomplete trace")
+    return context, injected
+
+
+def session_path(thread):
+    if not isinstance(thread, str) or not re.fullmatch(r"[a-f0-9-]{36}", thread):
         raise ValueError("Invalid session ID")
-    paths = list((Path.home() / ".codex/sessions").glob("*/*/*/*" + thread + ".jsonl"))
+    base = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    paths = list((base / "sessions").glob("*/*/*/*" + thread + ".jsonl"))
     if len(paths) != 1:
         raise ValueError("Missing or ambiguous session")
-    messages = [json.loads(l) for l in paths[0].read_text("utf8").splitlines()]
-    texts = [
-        (e["payload"].get("role"), c.get("text", ""))
-        for e in messages
-        if e["type"] == "response_item" and e["payload"].get("type") == "message"
-        for c in e["payload"].get("content", [])
-        if isinstance(c, dict)
-    ]
-    context = "\n".join(s for role, s in texts if role == "developer")
-    if not context or not any(role == "user" for role, _ in texts):
-        raise ValueError("Incomplete trace")
+    return paths[0]
+
+
+def inspect_session(root, arm, events):
+    if not events or not isinstance(events[0].get("thread_id"), str):
+        raise ValueError("Missing session ID")
+    thread = events[0]["thread_id"]
+    context, injected = _context(session_path(thread))
     roots = dict(re.findall(r"\x60(r\d+)\x60 = \x60([^\x60]+)\x60", context))
     catalog = []
     for alias, part in re.findall(r"\(file: (r\d+)/(.+?/SKILL.md)\)", context):
+        if alias not in roots:
+            raise ValueError("Skill inventory mismatch: unresolved root")
         catalog.append(Path(roots[alias]) / part)
     expected = frozen_paths(root) if arm != "off" else set()
     actual = set(catalog)
@@ -60,12 +98,6 @@ def inspect_session(root, arm, events):
             f"Skill inventory mismatch {len(actual)} vs {len(expected)}: "
             f"missing {len(expected - actual)}, unexpected {len(extra)}"
         )
-    injected = [
-        n
-        for role, s in texts
-        if role == "user" and s.startswith("<skill>")
-        for n in re.findall(r"<name>([^<]+)</name>", s)
-    ]
     reads = read_paths(events)
     if arm == "off" and (injected or reads):
         raise ValueError("Unexpected Skill access in control")

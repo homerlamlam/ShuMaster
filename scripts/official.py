@@ -1,6 +1,5 @@
 """Windows task prompt and local evaluation of the bundled SkillsBench verifiers."""
 
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,23 +7,14 @@ import shutil
 import subprocess as sp
 import time
 
+if __package__:
+    from .local_io import file_hash as digest, read_json as load, write_json as save
+else:
+    from local_io import file_hash as digest, read_json as load, write_json as save
+
 BANK = Path(__file__).resolve().parents[1] / "cards"
 _PORT_LABEL = "Windows native port." if os.name == "nt" else "Local native port."
 MOD = f"{_PORT_LABEL} Both /app and /root in the task refer to your current working directory; use relative paths. Work only here, except reading installed skill instructions. Do not access tests, external solutions, network services, other workspaces or credentials. Do not call other agents. Save actual deliverables in this directory. Use the provided Python environment at "
-
-
-def load(p):
-    return json.loads(p.read_text("utf-8-sig"))
-
-
-def save(p, x):
-    f = p.with_suffix(".tmp")
-    f.write_text(json.dumps(x, ensure_ascii=False, indent=1), encoding="utf8")
-    f.replace(p)
-
-
-def digest(p):
-    return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
 def verify(out, name, *, source, python):
@@ -95,7 +85,8 @@ def verify(out, name, *, source, python):
         raise RuntimeError(
             name + ": " + (r.stdout + r.stderr).decode("utf8", "replace")[-440:]
         )
-    cases = list(ET.parse(log).iter("testcase"))
+    results = ET.parse(log)
+    cases = list(results.iter("testcase"))
     passed = sum(
         not any(c.find(x) is not None for x in ("failure", "error", "skipped"))
         for c in cases
@@ -105,7 +96,7 @@ def verify(out, name, *, source, python):
             k in node.get("message", "")
             for k in ("ModuleNotFoundError", "ImportError", "PySCIPOpt is required")
         )
-        for node in ET.parse(log).iter("error")
+        for node in results.iter("error")
     ):
         raise RuntimeError("Missing verifier dependency " + name)
     if not cases or all(c.find("skipped") is not None for c in cases):
@@ -125,7 +116,7 @@ def verify(out, name, *, source, python):
     }
     if field:
         # The single pytest case verifies delivery. Quality is measured independently.
-        properties = ET.parse(log).findall(".//property[@name='field']")
+        properties = results.findall(".//property[@name='field']")
         if len(properties) != 1 or len(cases) != 1 or cases[0].find("error") is not None:
             raise RuntimeError("Missing field measurements: " + name)
         measurement = json.loads(properties[0].attrib["value"])

@@ -2,7 +2,6 @@
 import collections
 import csv
 import json
-from pathlib import Path
 
 from blind_domains import candidates
 from audit_domains import BASE, LOG, inventory, bridge
@@ -49,9 +48,9 @@ def generate():
     for f in ("trial36", "media8", "trial18", "energy", "science", "operations", "finance"):
         spec = read(BASE / "forms" / (f + ".json"))
         if "reasons" in spec:
-            reasons.update(zip(spec["chosen"], spec["reasons"]))
-            abilities.update(zip(spec["chosen"], spec["abilities"]))
-        labels.update(zip(spec["chosen"], spec["labels"]))
+            reasons.update(zip(spec["chosen"], spec["reasons"], strict=True))
+            abilities.update(zip(spec["chosen"], spec["abilities"], strict=True))
+        labels.update(zip(spec["chosen"], spec["labels"], strict=True))
     sources = set()
     for key, r in old.items():
         topic = r["编号"]
@@ -99,7 +98,7 @@ def generate():
         if not entire:
             continue
         quick = [r for t in tags for r in grouped[t][:3]]
-        def paper(key, title, tasks):
+        def paper(key, title, tasks, *, name=name, tags=tags):
             registry["forms"][key] = [r["id"] for r in tasks]
             spec = dict(profile=key, title=name+" · "+title,
                         description=f"覆盖 {len(set(r['topic'] for r in tasks))}/{len(tags)} 个专项，共 {len(tasks)*2} 次独立作答，需本地素材。",

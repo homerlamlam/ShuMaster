@@ -1,17 +1,17 @@
 """Assemble the local audit page for read-only inspection."""
 
-import papers
-import base64
 import csv
-import json
 import re
 from pathlib import Path
 
+if __package__:
+    from .local_io import atomic_path, read_json, record_chunks, write_json
+    from .public_forms import selector
+else:
+    from local_io import atomic_path, read_json, record_chunks, write_json
+    from public_forms import selector
+
 BASE = Path(__file__).resolve().parent.parent
-
-
-def load(f):
-    return json.loads(f.read_text("utf-8-sig"))
 
 
 def describe(folder, audit):
@@ -22,7 +22,7 @@ def describe(folder, audit):
                 if x.get("文件") and x.get("用途"):
                     notes[x["文件"]] = x["用途"]
     if (folder / "briefs.json").exists():
-        notes.update(load(folder / "briefs.json"))
+        notes.update(read_json(folder / "briefs.json"))
     pending = {}
     for r in audit["rows"]:
         fallback = re.split(r"(?<=[。.！!])\s+", r.get("description", "").strip())[0]
@@ -42,12 +42,15 @@ def describe(folder, audit):
             pending[r["hash"]] = [r["name"], r.get("description", "")]
         r["intro"] = value[:82] + ("…" if len(value) > 82 else "")
 
-    (folder / "briefs-needed.json").write_text(
-        json.dumps(pending, ensure_ascii=False, indent=1), encoding="utf8"
-    )
+    write_json(folder / "briefs-needed.json", pending)
 
 
 def combined_previews():
+    if __package__:
+        from . import papers
+    else:
+        import papers
+
     labels = {}
     for key in papers.TOPICS:
         paper = papers.SPECIAL[key]
@@ -60,20 +63,57 @@ def combined_previews():
     }
 
 
+# Keep full evidence and reversible shell commands only in audit.json.
+ROW_FIELDS = (
+    "name", "declared_name", "group", "plugin", "clients", "path", "description",
+    "intro", "issues", "reads", "sessions", "recent", "signals", "last", "desktop",
+    "visibility", "suggestion", "action", "evidence", "copies", "namesakes",
+    "est_tokens", "shadow_peers",
+)
+
+
+def report_rows(rows):
+    for source in rows:
+        row = {k: source[k] for k in ROW_FIELDS if source.get(k)}
+        if row.get("declared_name") == row.get("name"):
+            row.pop("declared_name", None)
+        if row.get("description") == row.get("intro"):
+            row.pop("description", None)
+        if row.get("suggestion"):
+            row.pop("action", None)
+        for key in ("copies", "namesakes"):
+            if row.get(key) == 1:
+                row.pop(key)
+        if directory := (source.get("disable_guide") or {}).get("disable_path"):
+            row["disable_path"] = directory
+        yield row
+
+
+def report_data(audit):
+    data = {key: audit[key] for key in (
+        "date", "summary", "history", "visibility", "plugins", "clients",
+        "sanitized", "overlap_groups", "budget",
+    ) if key in audit}
+    data["rows"] = report_rows(audit["rows"])
+    data["unused_plugins"] = (audit.get("cleanup_plan") or {}).get("unused_plugins", [])
+    data["forms"] = list(selector())
+    return data
+
+
 def build(folder, audit, filename="index.html"):
-    describe(folder, audit)
-    data = (
-        json.dumps(audit, ensure_ascii=False)
-        .replace("<", "\\u003c")
-        .replace(">", "\\u003e")
-    )
-    template = (BASE / "assets/report.html").read_text("utf-8-sig")
+    if not audit.get("sanitized"):
+        describe(folder, audit)
     assets = BASE / "assets"
-    template = template.replace("__THEME__", (assets / "theme.css").read_text("utf8"))
-    bird = base64.b64encode((BASE / "just-fries.png").read_bytes()).decode("ascii")
-    template = template.replace("__BIRD__", bird)
-    template = template.replace("__ADVICE__", (assets / "runner.html").read_text("utf8"))
-    template = template.replace("</style>", (assets / "runner.css").read_text("utf8") + "</style>", 1)
-    template = template.replace("</script></html>", (assets / "runner.js").read_text("utf8") + "</script></html>")
-    html = template.replace("__DATA__", data)
-    (folder / filename).write_text(html, encoding="utf8")
+    template = (assets / "report.html").read_text("utf8")
+    for key, file in (
+        ("THEME", "theme.css"), ("STYLE", "report.css"), ("ICONS", "icons.html"),
+        ("COAST", "coast.html"), ("REPORT_JS", "report.js"),
+        ("INVENTORY_JS", "inventory.js"), ("RUNNER_JS", "runner.js"),
+    ):
+        template = template.replace(f"__{key}__", (assets / file).read_text("utf8"))
+    head, tail = template.split("__DATA__")
+    with atomic_path(folder / filename) as tmp, tmp.open("w", encoding="utf8", newline="\n") as f:
+        f.write(head)
+        for chunk in record_chunks(report_data(audit)):
+            f.write(chunk.replace("<", "\\u003c").replace(">", "\\u003e"))
+        f.write(tail)

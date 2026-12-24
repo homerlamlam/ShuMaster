@@ -12,17 +12,7 @@ def require(ok, msg):
 
 
 def which(name):
-    path = shutil.which(name)
-    if name == "agy" and not path:
-        if platform_utils.is_windows():
-            candidate = (
-                Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
-                / "agy/bin/agy.exe"
-            )
-        else:
-            candidate = Path.home() / ".local/bin/agy"
-        if candidate.is_file():
-            path = str(candidate)
+    path = platform_utils.client_path(name)
     require(path, f"Missing {name} on PATH. Install/sign in to that CLI only.")
     return [path]
 

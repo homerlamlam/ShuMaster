@@ -37,7 +37,6 @@ class StaticReportTests(unittest.TestCase):
         self.assertTrue(all_info["office8"]["requires_external_assets"])
 
     def test_benchmark_report_and_share_card(self):
-        import io
         from PIL import Image
         import papers, report30, share
 

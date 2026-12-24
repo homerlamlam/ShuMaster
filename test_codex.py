@@ -219,7 +219,7 @@ class CodexTests(unittest.TestCase):
                 ),
                 "utf8",
             )
-            with patch.object(Path, "home", return_value=self.root):
+            with patch.dict("os.environ", {"CODEX_HOME": str(self.root / ".codex")}):
                 return a.inspect_session(
                     self.root, arm, [{"type": "thread.started", "thread_id": thread}]
                 )

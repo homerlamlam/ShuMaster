@@ -2,15 +2,16 @@
 import json
 if __package__:
     from . import domain_bridge
+    from .public_forms import PUBLIC_DOMAINS
 else:
     import domain_bridge
+    from public_forms import PUBLIC_DOMAINS
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 STANDARD = {"screen": 3, "quick": 23, "pro": 30}
 VIDEO = {"video-screen": 3, "video-quick": 10, "video-pro": 20, "video-all": 35}
 TOPICS = ("video-all", "sheets", "office", "code", "finance", "science", "design", "energy", "operations")
-PUBLIC_DOMAINS = ("sci", "med", "sec", "ind", "fin", "off", "dev", "mat")
 FIELD_TASKS = json.loads((BASE / "method/field_tasks.json").read_bytes())
 TRIALS = {"trial7": 7, "trial18": 18}
 LOCAL = {"trial36": 36, "office8": 8, "dev8": 8, "media8": 8}

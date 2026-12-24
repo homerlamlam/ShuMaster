@@ -238,6 +238,41 @@ class ResumeTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Incompatible resume"):
             self.attempt(effort="high")
 
+    def test_incompatible_retry_does_not_move_unfinished_work(self):
+        partial = self.root / "on" / self.last / "draft.txt"
+        partial.write_text("partial", "utf8")
+        a.save(self.root / "config.json", dict(self.cfg, cli="different"))
+        with self.assertRaisesRegex(RuntimeError, "Incompatible resume"):
+            self.attempt(extra=["--retry-failed"])
+        self.assertEqual(partial.read_text("utf8"), "partial")
+        self.assertFalse((self.root / "rejected").exists())
+
+    def test_retry_preparation_failure_preserves_partial_work_and_trace(self):
+        work = self.root / "on" / self.last / "draft.txt"
+        work.write_text("draft", "utf8")
+        trace = self.root / "trace/on" / (self.last + ".jsonl")
+        trace.parent.mkdir(parents=True)
+        trace.write_bytes(b"partial")
+        with (patch.object(run30.pilot30, "prepare_work", side_effect=OSError("disk full")),
+              self.assertRaisesRegex(OSError, "disk full")):
+            self.attempt(extra=["--retry-failed"])
+        self.assertEqual(work.read_text("utf8"), "draft")
+        self.assertEqual(trace.read_bytes(), b"partial")
+        self.assertFalse((self.root / "rejected").exists())
+
+    def test_unpaired_grade_is_rejected_then_archived_on_explicit_retry(self):
+        grade = self.root / "verify/on/checks" / self.last / "score.json"
+        (self.root / "source" / self.last / "environment").mkdir(parents=True)
+        a.save(grade, {"previous": True})
+        with self.assertRaisesRegex(RuntimeError, self.last):
+            self.attempt()
+        self.assertTrue(grade.exists())
+        with self.assertRaises(ProbeBoundary):
+            self.attempt(extra=["--retry-failed"])
+        self.assertFalse(grade.exists())
+        [saved] = (self.root / "rejected").glob("retry-*/on/*/checks/score.json")
+        self.assertTrue(a.read(saved)["previous"])
+
     def test_retry_failed_isolates_partial_trial_and_reaches_probe_boundary(self):
         self.save_trial("on")
         src_env = self.root / "source" / self.last / "environment"

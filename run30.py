@@ -1,7 +1,9 @@
-"""ShuMaster native paired runner for Windows."""
+"""ShuMaster native paired runner."""
 
 import argparse, hashlib, json, os, re, shutil, subprocess as sp, sys, time, zipfile
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from doctor import sha_file as sha, verify
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 
 BASE = Path(__file__).resolve().parent
@@ -13,30 +15,13 @@ import skill_choice
 import local_trials
 import domain_bridge
 import native, pilot30, grade30, report30, papers, model_catalog, platform_utils
+from local_io import atomic_path, exclusive, write_text
 from native import require
-
-
-def sha(p):
-    return hashlib.sha256(p.read_bytes()).hexdigest()
+from skill_evidence import session_path
 
 
 def verify_files():
-    for path, digest in a.read(BASE / "manifest.json").items():
-        p = BASE / path
-        if not p.is_file():
-            if path.startswith(("source/", "research/")):
-                raise RuntimeError(
-                    "Missing benchmark assets (sparse checkout?): "
-                    + path
-                    + ". Run `git sparse-checkout disable` before running benchmarks."
-                )
-            raise RuntimeError("Missing release file: " + path)
-        if sha(p) != digest:
-            raise RuntimeError(
-                "Changed release file: "
-                + path
-                + " (if caused by Git CRLF conversion, set `git config core.autocrlf false` and re-clone or download a fresh release zip)."
-            )
+    verify(allow_sparse=False, base=BASE)
     papers.validate()
 
 
@@ -46,16 +31,13 @@ def ensure_shared_venv(name):
     py = platform_utils.venv_python(venv_dir)
     marker = venv_dir / ".synced"
     wanted = platform_utils.requirements_digest(req_file)
-    if py.is_file() and marker.is_file() and marker.read_text("utf8").strip() == wanted:
-        return venv_dir
-    venv_dir.parent.mkdir(parents=True, exist_ok=True)
-    if not py.exists():
-        sp.run(["uv", "venv", "--python", "3.12.14", str(venv_dir)], check=True)
-    sp.run(
-        ["uv", "pip", "sync", "--python", str(py), str(req_file)],
-        check=True,
-    )
-    marker.write_text(wanted, encoding="utf8")
+    with exclusive(venv_dir.with_suffix(".lock"), timeout=900):
+        if py.is_file() and marker.is_file() and marker.read_text("utf8").strip() == wanted:
+            return venv_dir
+        if not py.exists():
+            sp.run(["uv", "venv", "--python", "3.12.14", str(venv_dir)], check=True)
+        sp.run(["uv", "pip", "sync", "--python", str(py), str(req_file)], check=True)
+        write_text(marker, wanted)
     return venv_dir
 
 
@@ -79,14 +61,12 @@ def stage_task(root, k):
 
 
 def codex_context(ev):
-    (path,) = list(
-        (Path.home() / ".codex/sessions").glob("*/*/*/*" + ev["thread"] + ".jsonl")
-    )
-    contexts = {
-        (x["payload"]["model"], x["payload"].get("effort") or "default")
-        for x in map(json.loads, path.read_bytes().splitlines())
-        if x.get("type") == "turn_context"
-    }
+    with session_path(ev["thread"]).open(encoding="utf-8-sig") as stream:
+        contexts = {
+            (x["payload"]["model"], x["payload"].get("effort") or "default")
+            for x in map(json.loads, stream)
+            if x.get("type") == "turn_context"
+        }
     ((model, effort),) = contexts
     require(
         a.MODEL in ("default", model) and a.EFFORT in ("default", effort),
@@ -186,7 +166,7 @@ def check_trial_config(run, ev, cfg, arm, task, *, before_probes=False):
     )
 
 
-def check_resume(root, form):
+def check_resume(root, form, *, allow_partial=False):
     """Reject incomplete pairs before probes or other workers can spend quota."""
     def record(path):
         try:
@@ -219,6 +199,8 @@ def check_resume(root, form):
             prompts.add(digest)
             saved = root / "runs" / arm / name
             evidence = root / "evidence" / arm / name
+            if allow_partial and not _is_valid_saved_trial(root, cfg, arm, task, digest):
+                continue
             if saved.is_file():
                 run = record(saved)
                 require(
@@ -237,6 +219,8 @@ def check_resume(root, form):
             require(
                 (root / arm / task).is_dir() and not evidence.exists()
                 and not (root / "rejected" / arm / task).exists()
+                and not (root / "verify" / arm / "checks" / task).exists()
+                and not (root / "verify" / arm / "work" / task).exists()
                 and not any((trace / (task + ext)).exists() for ext in (".jsonl", ".stderr")),
                 f"Incomplete previous trial: {arm} {task}. Preserve it and use a new id.",
             )
@@ -270,7 +254,7 @@ def _is_valid_saved_trial(root, cfg, arm, task, prompt_hash):
         check_trial_config(run, ev, cfg, arm, task, before_probes=True)
         thread = ev.get("thread")
         return isinstance(thread, str) and bool(thread)
-    except (OSError, ValueError, RuntimeError):
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError):
         return False
 
 
@@ -284,7 +268,7 @@ def isolate_failed_trials(root, form):
         "SHU_USER_STOP",
     )
     cfg = a.read(root / "config.json")
-    retry_stamp = time.strftime("%Y%m%d-%H%M%S")
+    retry_stamp = time.strftime("%Y%m%d-%H%M%S") + "-" + str(time.time_ns())
     isolated = []
     for task in a.read(form)["chosen"]:
         name = task + ".json"
@@ -313,24 +297,43 @@ def isolate_failed_trials(root, form):
                 saved.exists()
                 or evidence.exists()
                 or rejected.exists()
+                or (root / "verify" / arm / "checks" / task).exists()
+                or (root / "verify" / arm / "work" / task).exists()
                 or any(t.exists() for t in traces)
                 or dirty
             )
             if not has_partial:
                 continue
             archive = root / "rejected" / ("retry-" + retry_stamp) / arm / task
-            archive.mkdir(parents=True, exist_ok=True)
-            for item, target_name in [
+            items = [
                 (saved, "run.json"),
                 (evidence, "evidence.json"),
                 (traces[0], "trace.jsonl"),
                 (traces[1], "trace.stderr"),
                 (rejected, "rejected"),
                 (work, "work"),
-            ]:
-                if item.exists():
-                    item.rename(archive / target_name)
-            pilot30.prepare_work(root, arm, task)
+                (root / "verify" / arm / "work" / task, "grading-work"),
+                (root / "verify" / arm / "checks" / task, "checks"),
+            ]
+            # Build and validate inputs first. A missing source or disk-full
+            # error must leave the previous work and trace exactly where they are.
+            with grade30.grade_lock(root, arm, task), TemporaryDirectory(dir=root) as tmp:
+                prepared = Path(tmp) / "prepared"
+                pilot30.prepare_work(root, arm, task, destination=prepared)
+                require(pilot30.input_snapshot(prepared, pre["inputs"]) == pre["inputs"],
+                        f"Changed input files: {arm} {task}")
+                archive.mkdir(parents=True)
+                moved = []
+                try:
+                    for item, target in items:
+                        if item.exists():
+                            item.rename(archive / target)
+                            moved.append((item, archive / target))
+                    prepared.rename(work)
+                except BaseException:
+                    for item, backup in reversed(moved):
+                        backup.rename(item)
+                    raise
             isolated.append((arm, task))
     return isolated
 
@@ -373,33 +376,33 @@ def execute(root, runner, cfg):
     seen = set()
     with ThreadPoolExecutor(2) as grader, ThreadPoolExecutor(cfg["workers"]) as pool:
         pending = {}
-        grading = []
+        grading = set()
         remaining = iter(jobs)
         try:
             while True:
-                for g in grading:
-                    if g.done():
-                        g.result()
-                while len(pending) < cfg["workers"]:
+                # Bound the grading backlog and observe failures even when every
+                # answer worker is still busy. Do not retain completed futures.
+                while len(pending) < cfg["workers"] and len(grading) < 2 * cfg["workers"]:
                     job = next(remaining, None)
                     if job is None:
                         break
                     pending[pool.submit(trial, root, runner, cfg, *job)] = job
-                if not pending:
+                if not pending and not grading:
                     break
-                done, _ = wait(pending, return_when=FIRST_COMPLETED)
-                for future in done:
+                done, _ = wait(grading.union(pending), return_when=FIRST_COMPLETED)
+                for future in done & grading:
+                    grading.remove(future)
+                    future.result()
+                for future in done.intersection(pending):
                     thread = future.result()
                     require(thread not in seen, "Repeated session")
                     seen.add(thread)
                     job = pending.pop(future)
                     print(f"{len(seen)} / {len(jobs)} {job[0]} {job[1]}\n", end="", flush=True)
-                    grading.append(grader.submit(grade30.grade, root, *job))
+                    grading.add(grader.submit(grade30.grade, root, *job))
             checkpoint(root, "grade")
-            for g in grading:
-                g.result()
         except BaseException:
-            for f in pending:
+            for f in grading.union(pending):
                 f.cancel()
             if seen:
                 print(
@@ -425,7 +428,7 @@ def export_report(root, cfg, python=None):
 
     with (BASE / "baseline/selection.csv").open(encoding="utf-8-sig") as f:
         source = {r["task"]: r for r in csv.DictReader(f)}
-    with (report / "selection.csv").open("w", encoding="utf-8-sig", newline="") as f:
+    with atomic_path(report / "selection.csv") as tmp, tmp.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(next(iter(source.values()))))
         w.writeheader()
         w.writerows(source.get(k, {"task": k, "selected": 1}) for k in a.read(root / "frozen.json")["chosen"])
@@ -444,7 +447,7 @@ def export_report(root, cfg, python=None):
         check=True,
     )
     result = root / (root.name + "-return.zip")
-    with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED) as z:
+    with atomic_path(result) as tmp, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
         for name in (
             "index.html",
             "results.json",
@@ -544,16 +547,26 @@ def main():
             if task in local_trials.TASKS:
                 pilot30.read_card(BASE / "cards" / (task + ".md"))
     root = BASE / "runs" / args.id
+    if args.mode in ("run", "resume", "probe"):
+        require(root.resolve() == root, "Invalid run directory")
+        with exclusive(root.parent / (".run-" + args.id + ".lock")):
+            return _run(args, root)
+    return _run(args, root)
+
+
+def _run(args, root):
     if args.mode == "resume":
-        if args.retry_failed:
-            isolated = isolate_failed_trials(root, papers.path(args.form))
-            if isolated:
-                print(
-                    "Isolated failed/partial trials for retry:",
-                    ", ".join(f"{arm}/{task}" for arm, task in isolated),
-                    flush=True,
-                )
-        check_resume(root, papers.path(args.form))
+        previous = a.read(root / "config.json")
+        expected = {
+            "provider": args.agent, "id": args.id, "profile": args.form,
+            "requested_model": args.model, "skill": args.skill, "workers": args.workers,
+            "bundle": sha(BASE / "manifest.json"),
+        }
+        if args.agent != "codex" or args.effort != "default":
+            expected["effort"] = args.effort
+        require(all(previous.get(k) == v for k, v in expected.items()), "Incompatible resume arguments")
+        checkpoint(root, "resume")
+        check_resume(root, papers.path(args.form), allow_partial=args.retry_failed)
     if args.mode in ("audit", "run", "resume"):
         import health
 
@@ -573,9 +586,8 @@ def main():
             print(
                 "Using recent local scan:", report.with_name("index.html"), flush=True
             )
-            folder = report.parent
         else:
-            folder = health.scan()
+            health.scan()
         if args.mode == "audit":
             return
     profile = args.form or "screen"
@@ -652,13 +664,19 @@ def main():
     if not resume:
         root.mkdir(parents=True)
     else:
-        old = a.read(root / "config.json")
+        old = previous
         # Codex resolves "default" to an actual effort during its probes.
         resolve_effort = agent == "codex" and args.effort == "default"
         require(
             all(old.get(k) == v for k, v in config.items() if k != "effort" or not resolve_effort),
             "Incompatible resume arguments",
         )
+        if args.retry_failed:
+            isolated = isolate_failed_trials(root, form)
+            if isolated:
+                print("Isolated failed/partial trials for retry:",
+                      ", ".join(f"{arm}/{task}" for arm, task in isolated), flush=True)
+            check_resume(root, form)
     if agent == "agy" and not resume:
         if args.mode == "probe":
             # Lightweight PATH check. A full run checks the actual pinned environment.

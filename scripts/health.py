@@ -1,13 +1,12 @@
 """Offline inventory and session-level evidence. No client launch, network or generated commands."""
 
-import copy
 import datetime as dt
-import json
 import os
 import re
 import shlex
 import uuid
 from collections import Counter, defaultdict
+from contextlib import suppress
 from pathlib import Path
 
 import dashboard
@@ -23,23 +22,19 @@ from health_clients import (
     read_only_open,
     result_ok,
     stamp,
+    visibility_defaults,
 )
+from local_io import read_json, write_json, write_records
 from local_profile import profile
+from overlap import find_overlap_groups
 
 BASE = Path(__file__).resolve().parents[1]
 STALE_DAYS = 90
 CJK_RE = re.compile(r"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]")
 USER_HOME_RE = re.compile(
-    r"(?i)(?:[A-Za-z]:[/\\]Users[/\\][^/\\:\"'`|\s<>]+|/Users/[^/:\"'`|\s<>]+|/home/[^/:\"'`|\s<>]+)"
+    r"(?i)(?:[A-Za-z]:[/\\]Users[/\\]|/Users/|/home/)"
+    r"[^/\\:|<>\x22\x27\x60\s]+(?:[ \t]+[^/\\:|<>\x22\x27\x60\s]+)*"
 )
-OVERLAP_STOPWORDS = frozenset({
-    "the", "and", "for", "with", "use", "when", "user", "skill", "skills",
-    "task", "tasks", "help", "from", "that", "this", "into", "your", "using",
-    "based", "tool", "tools", "file", "files", "work", "make", "create",
-    "build", "run", "check", "can", "will", "should", "must", "any", "all",
-    "more", "only", "also", "need", "needs", "want", "wants", "how", "what",
-    "about",
-})
 
 __all__ = [
     "AGY_SKILL_RE",
@@ -67,6 +62,7 @@ __all__ = [
     "row_visibility",
     "sanitize_audit",
     "scan",
+    "scan_report",
     "stamp",
     "suggest_row",
 ]
@@ -339,93 +335,6 @@ def build_budget(rows, plugin_summary, visibility_info):
     )
 
 
-def _overlap_tokens(row):
-    text = f"{row['name']} {row.get('description', '')}"
-    tokens = {
-        w
-        for w in re.findall(r"[a-z0-9]{3,}", text.casefold())
-        if w not in OVERLAP_STOPWORDS
-    }
-    for run in re.findall(r"[\u4e00-\u9fff]{2,}", text):
-        for i in range(len(run) - 1):
-            tokens.add(run[i : i + 2])
-    return tokens
-
-
-def find_overlap_groups(rows, threshold=0.45):
-    toks = [_overlap_tokens(r) for r in rows]
-    n = len(rows)
-    parent = list(range(n))
-
-    def find(x):
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    edge_sim = {}
-    edge_shared = {}
-    for i in range(n):
-        ti = toks[i]
-        if len(ti) < 3:
-            continue
-        for j in range(i + 1, n):
-            tj = toks[j]
-            if len(tj) < 3 or rows[i]["hash"] == rows[j]["hash"]:
-                continue
-            inter = ti & tj
-            if len(inter) < 2:
-                continue
-            sim = len(inter) / len(ti | tj)
-            if sim >= threshold:
-                ri, rj = find(i), find(j)
-                if ri != rj:
-                    parent[rj] = ri
-                key = (min(i, j), max(i, j))
-                edge_sim[key] = sim
-                edge_shared[key] = inter
-
-    comps = defaultdict(list)
-    for i in range(n):
-        comps[find(i)].append(i)
-
-    groups = []
-    for idxs in comps.values():
-        if len(idxs) < 2:
-            continue
-        idx_set = set(idxs)
-        max_sim = 0.0
-        shared = set()
-        for (i, j), sim in edge_sim.items():
-            if i in idx_set and j in idx_set:
-                if sim > max_sim:
-                    max_sim = sim
-                shared |= edge_shared[(i, j)]
-        members = [rows[i] for i in idxs]
-        used_count = sum(bool(m["reads"]) for m in members)
-        groups.append(
-            dict(
-                members=[
-                    dict(
-                        name=m["name"],
-                        group=m["group"],
-                        plugin=m["plugin"],
-                        reads=m["reads"],
-                        recent=m["recent"],
-                        est_tokens=m["est_tokens"],
-                    )
-                    for m in members
-                ],
-                max_similarity=round(max_sim, 2),
-                used_count=used_count,
-                unused_count=len(members) - used_count,
-                shared_terms=sorted(shared)[:5],
-            )
-        )
-    groups.sort(key=lambda g: (-len(g["members"]), -g["max_similarity"]))
-    return groups[:15]
-
-
 def disable_guide(row, plugin_summary):
     if row["suggestion"] == "可停用观察" and row["group"] == "个人":
         skill_dir = Path(row["path"]).parent
@@ -509,58 +418,32 @@ def build_cleanup_plan(rows, plugin_summary):
     )
 
 
-def _redact_text(value, home_variants):
-    if not isinstance(value, str) or not value:
-        return value
-    out = value
-    for prefix in home_variants:
-        if prefix:
-            out = re.sub(re.escape(prefix), "<USER_HOME>", out, flags=re.IGNORECASE)
-    return USER_HOME_RE.sub("<USER_HOME>", out)
-
-
 def sanitize_audit(audit, home=None):
-    """Return a deep-copied audit dict with user home directory paths redacted."""
-    target_home = Path(home) if home is not None else Path.home()
-    variants = sorted(
-        {
-            str(target_home),
-            target_home.as_posix(),
-            str(target_home).replace("/", "\\"),
-        },
-        key=len,
-        reverse=True,
-    )
-    cleaned = copy.deepcopy(audit)
-    cleaned["sanitized"] = True
-    for r in cleaned.get("rows", []):
-        if "path" in r:
-            r["path"] = _redact_text(r["path"], variants)
-        if r.get("disable_guide"):
-            for k in ("disable_path", "disable_hint", "restore_hint"):
-                if k in r["disable_guide"]:
-                    r["disable_guide"][k] = _redact_text(r["disable_guide"][k], variants)
-        for peer in r.get("shadow_peers") or ():
-            if "path" in peer:
-                peer["path"] = _redact_text(peer["path"], variants)
-    cp = cleaned.get("cleanup_plan") or {}
-    for mv in cp.get("personal_moves") or ():
-        for k in ("source", "destination", "disable_cmd_ps", "disable_cmd_sh", "restore_cmd_ps", "restore_cmd_sh"):
-            if k in mv:
-                mv[k] = _redact_text(mv[k], variants)
-    codex_vis = (cleaned.get("visibility") or {}).get("codex") or {}
-    if codex_vis.get("warning"):
-        codex_vis["warning"] = _redact_text(codex_vis["warning"], variants)
-    return cleaned
+    """Redact paths in all JSON fields, including descriptions and future metadata."""
+    target = Path(home) if home is not None else Path.home()
+    variants = {str(target), target.as_posix(), str(target).replace("/", "\\")}
+    names = "|".join(map(re.escape, sorted(variants, key=len, reverse=True)))
+    prefix = re.compile(rf"(?:{names})(?=$|[/\\])", re.I)
+
+    def clean(value):
+        if isinstance(value, str):
+            return USER_HOME_RE.sub("<USER_HOME>", prefix.sub("<USER_HOME>", value))
+        if isinstance(value, list):
+            return [clean(v) for v in value]
+        if isinstance(value, dict):
+            return {clean(k): clean(v) for k, v in value.items()}
+        return value
+
+    return dict(clean(audit), sanitized=True)
 
 
 def export_sanitized(scan_dir, home=None):
     """Write audit-safe.json and index-safe.html into an existing scan folder."""
     folder = Path(scan_dir)
-    raw = json.loads((folder / "audit.json").read_bytes())
+    raw = read_json(folder / "audit.json")
     safe = sanitize_audit(raw, home=home)
     safe_audit = folder / "audit-safe.json"
-    safe_audit.write_text(json.dumps(safe, ensure_ascii=False, indent=2), "utf8")
+    write_records(safe_audit, safe)
     dashboard.build(folder, safe, filename="index-safe.html")
     return dict(audit=safe_audit, report=folder / "index-safe.html")
 
@@ -680,8 +563,8 @@ def compare_scans(health_dir=None, old_id=None, new_id=None):
             )
         old_dir, new_dir = scans[-2], scans[-1]
 
-    old_audit = json.loads((old_dir / "audit.json").read_bytes())
-    new_audit = json.loads((new_dir / "audit.json").read_bytes())
+    old_audit = read_json(old_dir / "audit.json")
+    new_audit = read_json(new_dir / "audit.json")
     result = diff_audits(old_audit, new_audit)
     result.update(old_id=old_dir.name, new_id=new_dir.name)
     return result
@@ -707,17 +590,7 @@ class Audit(ClientScannerMixin):
         self.alias = {}
         self.desktop = (0, [])
         self.agy_desktop = ("", [])
-        self.codex_vis = dict(
-            timestamp="",
-            omit_descriptions=None,
-            budget_tokens=None,
-            used_tokens=None,
-            used_chars=None,
-            omitted_count=None,
-            warning="",
-            descriptions_present=None,
-            hidden_names=set(),
-        )
+        self.codex_vis = visibility_defaults()
         self.events = []
         self.calls = set()
         self.dates = []
@@ -733,52 +606,53 @@ class Audit(ClientScannerMixin):
         self.seen = set()
         self.sources_by_thread = set()
 
-    def add(self, f, kind, client, plugin=""):
-        if not f.is_file() or f.name.lower() != "skill.md":
+    def add(self, f, kind, client, plugin="", *, canonical=None, details=None):
+        if f.name.lower() != "skill.md":
             return
         try:
-            path = f.resolve()
+            path = canonical or f.resolve()
             key = norm(path)
             if key not in self.files:
-                if f.stat().st_size > 4 * 1024 * 1024:
-                    raise ValueError()
-                x = profile(f)
+                x = details if details is not None else profile(f)
                 x.update(group=kind, plugin=plugin, desktop=False)
                 self.files[key] = x
                 self.byname[x["name"].casefold()].add(key)
                 if plugin:
                     self.byname[(plugin + ":" + x["name"]).casefold()].add(key)
-            self.alias[norm(f)] = key
-            self.alias[key] = key
-            self.versions[logical(f)].add(key)
+            alias = key if f == path else norm(f)
+            self.alias[alias] = self.alias[key] = key
+            if "/plugins/cache/" in alias:
+                self.versions[logical(alias)].add(key)
             self.sources[key].add(client)
-        except (ValueError, OSError, RuntimeError):
+        except (ValueError, OSError, RuntimeError, OverflowError):
             self.errors += 1
 
     def summarize(self):
-        hits = defaultdict(set)
-        leads = defaultdict(set)
-        for i, (client, sid, date, target, kind) in enumerate(self.events):
-            keys = set()
-            if target in self.alias:
-                keys = {self.alias[target]}
-            elif "/" in target:
-                keys = self.versions.get(logical(target), set())
-                if keys:
+        hits = defaultdict(list)
+        leads = Counter()
+        for event in self.events:
+            _, _, _, target, kind = event
+            key = self.alias.get(target)
+            if key is None:
+                if "/" in target:
+                    keys = self.versions.get(logical(target))
                     kind = "旧版线索"
+                else:
+                    keys = self.byname.get(target.casefold())
+                if not keys or len(keys) != 1:
+                    continue
+                key = next(iter(keys))
+            if kind.endswith("线索"):
+                leads[key] += 1
             else:
-                keys = self.byname.get(target.casefold(), set())
-            if len(keys) != 1:
-                continue
-            key = next(iter(keys))
-            store = leads if kind.endswith("线索") else hits
-            store[key].add((client, sid, date, kind, i))
+                hits[key].append(event)
         byhash = Counter(r["hash"] for r in self.files.values())
         byname = Counter(r["name"].casefold() for r in self.files.values())
         today = dt.date.today().isoformat()
         recent = (dt.date.today() - dt.timedelta(days=29)).isoformat()
         earliest_codex = min(self.dates, default="")
-        all_client_dates = [d for ds in self.client_dates.values() for d in ds]
+        earliest = {client: min(ds) for client, ds in self.client_dates.items() if ds}
+        earliest["共享"] = min(earliest.values(), default=earliest_codex)
         has_codex_snapshot = bool(self.desktop[1])
         has_agy_snapshot = bool(self.agy_desktop[1])
         agy_visible_keys = set()
@@ -787,13 +661,11 @@ class Audit(ClientScannerMixin):
             if nk in self.alias:
                 agy_visible_keys.add(self.alias[nk])
         for k, r in self.files.items():
-            events = hits[k]
+            events = hits.get(k, ())
             clients = sorted(self.sources[k])
-            if "共享" in clients:
-                row_earliest = min(all_client_dates, default=earliest_codex)
-            else:
-                cd = [d for c in clients for d in self.client_dates.get(c, ())]
-                row_earliest = min(cd, default=earliest_codex)
+            row_earliest = min(
+                (earliest[c] for c in clients if c in earliest), default=earliest_codex
+            )
             r.update(
                 clients=clients,
                 agy_visible=(k in agy_visible_keys),
@@ -802,8 +674,8 @@ class Audit(ClientScannerMixin):
                 reads=len(events),
                 last=max((v[2] for v in events), default=""),
                 recent=len({(v[0], v[1]) for v in events if recent <= v[2] <= today}),
-                signals=len(leads[k]),
-                evidence=dict(Counter(v[0] + " · " + v[3] for v in events)),
+                signals=leads[k],
+                evidence=dict(Counter(v[0] + " · " + v[4] for v in events)),
                 copies=byhash[r["hash"]],
                 namesakes=byname[r["name"].casefold()],
             )
@@ -921,7 +793,7 @@ class Audit(ClientScannerMixin):
                 budget_tokens=self.codex_vis["budget_tokens"],
                 used_tokens=self.codex_vis["used_tokens"],
                 used_chars=self.codex_vis["used_chars"],
-                estimated_full_tokens=estimate_catalog_tokens(rows),
+                estimated_full_tokens=sum(r["est_tokens"] for r in rows if "Codex" in r["clients"] or "共享" in r["clients"]),
                 omitted_count=self.codex_vis["omitted_count"],
                 warning=self.codex_vis["warning"],
                 descriptions_present=self.codex_vis["descriptions_present"],
@@ -990,20 +862,32 @@ class Audit(ClientScannerMixin):
 
 
 def scan(dest=None, briefs=None, workspace=None):
+    return scan_report(dest, briefs, workspace)[0]
+
+
+def scan_report(dest=None, briefs=None, workspace=None):
     dest = dest or BASE / "health" / (
         dt.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:5]
     )
     dest.mkdir(parents=True, exist_ok=False)
-    audit = Audit(workspace=workspace).run()
-    if briefs:
-        keep = {
-            r["hash"]: briefs[r["hash"]] for r in audit["rows"] if r["hash"] in briefs
-        }
-        (dest / "briefs.json").write_text(json.dumps(keep, ensure_ascii=False), "utf8")
-    dashboard.build(dest, audit)
-    (dest / "audit.json").write_text(
-        json.dumps(audit, ensure_ascii=False, indent=2), "utf8"
-    )
+    try:
+        audit = Audit(workspace=workspace).run()
+        if briefs:
+            keep = {
+                r["hash"]: briefs[r["hash"]] for r in audit["rows"] if r["hash"] in briefs
+            }
+            write_json(dest / "briefs.json", keep)
+        dashboard.build(dest, audit)
+        # audit.json is the completion marker used by diff, export and resume.
+        write_records(dest / "audit.json", audit)
+    except BaseException:
+        # The directory was reserved above. Never remove unrecognized files.
+        for name in ("index.html", "briefs.json", "briefs-needed.json"):
+            with suppress(OSError):
+                (dest / name).unlink()
+        with suppress(OSError):
+            dest.rmdir()
+        raise
     s = audit["summary"]
     print(
         f"Local skills: {s['entries']} entries, {s['unique_names']} names. Codex snapshot matched {s['desktop']}."
@@ -1012,4 +896,4 @@ def scan(dest=None, briefs=None, workspace=None):
         f"Recorded activity: {s['used']} (30 days: {s['recent']}). Leads only: {s['leads']}. No evidence: {s['no_trace']}."
     )
     print("Offline report:", dest / "index.html", flush=True)
-    return dest
+    return dest, audit
