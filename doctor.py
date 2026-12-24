@@ -125,13 +125,20 @@ def verify(allow_sparse=True, *, base=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", nargs="?", default="scan",
-                        choices=("scan", "models", "papers", "history", "status", "stop", "diff", "export-safe"))
+                        choices=("scan", "models", "papers", "history", "status", "stop", "diff", "export-safe", "env", "optimize", "disable", "restore"))
     parser.add_argument("--id")
     parser.add_argument("--old")
     parser.add_argument("--new")
+    parser.add_argument("--scan")
     parser.add_argument("--workspace")
     parser.add_argument("--agent", choices=AGENTS)
     parser.add_argument("--all", action="store_true")
+    parser.add_argument("--no-cache", action="store_true")
+    parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--duplicates", action="store_true")
+    parser.add_argument("--last", action="store_true")
+    parser.add_argument("--path", action="append", default=[])
+    parser.add_argument("--name", action="append", default=[])
     parser.add_argument("--no-open", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     verify()
@@ -139,6 +146,24 @@ def main(argv=None):
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
     import web_report
+
+    def _resolve_scan_dir(scan_id=None):
+        health_dir = BASE / "health"
+        if scan_id:
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", scan_id):
+                parser.error("Invalid scan ID")
+            target = health_dir / scan_id
+            if not target.is_dir() or target.resolve().parent != health_dir.resolve() or not (target / "audit.json").is_file():
+                parser.error("Unknown scan ID")
+            return target
+        scans = sorted(
+            (p for p in health_dir.iterdir() if p.is_dir() and (p / "audit.json").is_file()),
+            key=lambda p: p.name,
+        ) if health_dir.is_dir() else []
+        if not scans:
+            parser.error("No completed health scans found")
+        return scans[-1]
+
     if args.action == "scan":
         import health
         workspace = None
@@ -147,8 +172,47 @@ def main(argv=None):
             if not ws.is_dir():
                 parser.error("Workspace directory does not exist: " + args.workspace)
             workspace = ws.resolve()
-        folder, audit = health.scan_report(workspace=workspace)
+        folder, audit = health.scan_report(workspace=workspace, use_cache=not args.no_cache)
         result = web_report.summary(folder, audit)
+    elif args.action == "env":
+        result = web_report.environment(BASE)
+    elif args.action == "optimize":
+        import health, optimize
+        from local_io import read_json
+        health_dir = BASE / "health"
+        has_scan = bool(args.scan or (args.id and args.action == "optimize"))
+        if has_scan:
+            target = _resolve_scan_dir(args.scan or args.id)
+            audit = read_json(target / "audit.json")
+            scan_id = target.name
+        else:
+            audit = health.Audit(use_cache=not args.no_cache).run()
+            scan_id = None
+        plan = audit.get("optimization") or optimize.build_optimization_plan(audit)
+        result = dict(scan_id=scan_id, **plan)
+    elif args.action == "disable":
+        import health, optimize
+        from local_io import read_json
+        if not (args.duplicates or args.path or args.name):
+            parser.error("Specify --duplicates, --name, or --path")
+        if args.scan or args.id:
+            target = _resolve_scan_dir(args.scan or args.id)
+            audit = read_json(target / "audit.json")
+        else:
+            audit = health.Audit(use_cache=not args.no_cache).run()
+        plan = optimize.plan_disable(
+            audit, paths=args.path, names=args.name, duplicates=args.duplicates
+        )
+        result = optimize.apply_disable(plan, BASE / "health") if args.apply else plan
+    elif args.action == "restore":
+        import optimize
+        plan = optimize.plan_restore(
+            BASE / "health",
+            op_id=args.id,
+            last=args.last,
+            restore_all=args.all,
+        )
+        result = optimize.apply_restore(plan, BASE / "health") if args.apply else plan
     elif args.action == "models":
         if not args.agent:
             parser.error("Specify the current agent with --agent")
@@ -159,21 +223,7 @@ def main(argv=None):
         result = web_report.diff(old_id=args.old, new_id=args.new)
     elif args.action == "export-safe":
         import health
-        health_dir = BASE / "health"
-        if args.id:
-            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", args.id):
-                parser.error("Invalid scan ID")
-            target = health_dir / args.id
-            if not target.is_dir() or target.resolve().parent != health_dir.resolve() or not (target / "audit.json").is_file():
-                parser.error("Unknown scan ID")
-        else:
-            scans = sorted(
-                (p for p in health_dir.iterdir() if p.is_dir() and (p / "audit.json").is_file()),
-                key=lambda p: p.name,
-            ) if health_dir.is_dir() else []
-            if not scans:
-                parser.error("No completed health scans found")
-            target = scans[-1]
+        target = _resolve_scan_dir(args.id)
         out = health.export_sanitized(target)
         result = dict(
             id=target.name,

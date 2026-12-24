@@ -11,6 +11,42 @@ def detect():
     return [name for name in AGENTS if client_path(name)]
 
 
+def environment(base):
+    import platform
+    import shutil
+    import sys
+    from pathlib import Path
+    import platform_utils
+
+    root = Path(base)
+    clients = {}
+    for name in AGENTS:
+        p = platform_utils.client_path(name)
+        clients[name] = dict(installed=bool(p), path=p)
+    tools = {t: bool(shutil.which(t)) for t in ("uv", "git", "ffmpeg", "ffprobe")}
+    repo_mode = "full" if (root / "source").is_dir() else "sparse"
+    missing_text = [t for t in ("uv",) if not tools[t]]
+    if clients["codex"]["installed"] and not tools["git"]:
+        missing_text.append("git")
+    missing_media = list(missing_text) + [t for t in ("ffmpeg", "ffprobe") if not tools[t]]
+    return dict(
+        os=f"{platform.system()} {platform.release()}",
+        python=platform.python_version(),
+        python_executable=sys.executable,
+        repo_mode=repo_mode,
+        benchmark_clients=clients,
+        detected_skill_agents=platform_utils.detect_ecosystem(),
+        tools=tools,
+        readiness=dict(
+            static_scan=True,
+            text_benchmarks=(repo_mode == "full" and any(v["installed"] for v in clients.values()) and not missing_text),
+            media_benchmarks=(repo_mode == "full" and any(v["installed"] for v in clients.values()) and not missing_media),
+            missing_for_text=missing_text,
+            missing_for_media=missing_media,
+        ),
+    )
+
+
 def explain(line):
     text = line.lower()
     for term, msg in [
@@ -39,7 +75,13 @@ def summary(folder, audit=None):
         from local_io import read_json
 
         audit = read_json(folder / "audit.json")
+    import platform_utils
     cp = audit.get("cleanup_plan") or {}
+    opt = audit.get("optimization") or {}
+    opt_actions = [
+        {k: a[k] for k in ("priority", "kind", "title", "impact", "count", "savable_tokens") if k in a}
+        for a in (opt.get("actions") or [])[:3]
+    ]
     return dict(
         summary=audit["summary"],
         headline=audit.get("headline", []),
@@ -51,13 +93,20 @@ def summary(folder, audit=None):
             personal_moves=len(cp.get("personal_moves") or []),
             unused_plugins=len(cp.get("unused_plugins") or []),
         ),
+        optimization_summary=dict(
+            value_summary=opt.get("value_summary", ""),
+            token_savings=opt.get("token_savings", {}),
+            top_actions=opt_actions,
+        ),
         scan_errors=audit["history"]["errors"],
         installed_clients=detect(),
+        detected_skill_agents=platform_utils.detect_ecosystem(),
         report=str(folder / "index.html"),
         benchmark_started=False,
         next_steps=[
+            "【回复末尾必带】用 1-2 句概括优化收益（optimization_summary.value_summary），并告知用户可先用 doctor.py optimize 查看方案，确认后可用 doctor.py disable --apply 可逆停用重复/闲置个人 Skill（随时可 restore 还原）",
             "【回复末尾必带】自然告知用户：如需验证实际干活效果，可继续进行开关 Skill 的详细配对跑分（开跑前会先说明卷型、题数与预计用量并确认）",
-            "【回复末尾必带】自然告知用户：也可以针对某一个具体 Skill 进行针对性跑分（使用 --skill <名称> 指定，可结合本次体检结果举例）",
+            "【回复末尾必带】自然告知用户：也可以针对某一个具体 Skill 进行针对性跑分（使用 --skill <名称> 指定，先核对 bench_match 适配度避免白花额度）",
             "如需外发体检报告，可运行 doctor.py export-safe 导出脱敏版 index-safe.html；调整 Skill 后可用 doctor.py diff 对比变化",
         ],
     )
@@ -132,20 +181,22 @@ def papers_info(include_experimental=False):
             scope = "实验性卷型（需仓库外私有题库素材，公开仓库仅支持核心卷；尚未验证真实模型区分度）"
         else:
             scope = "实验性卷型（尚未验证真实模型区分度）"
-        est = papers.ESTIMATES.get(key)
+        est = papers.estimate(key)
         result[key] = dict(
             title=standard.get(key) or papers.SPECIAL[key].get("title", key),
             category=category,
             experimental=key in papers.EXPERIMENTAL,
             requires_external_assets=key in papers.DOMAINS or key in papers.LOCAL,
+            needs_media=papers.needs_media(key),
             questions=n,
             answers=2 * n,
             probes=2,
             scope=scope,
             scoring="仅按本卷逐题等权计分（连续分 0–100），不跨卷混排",
-            est_minutes=est["minutes"] if est else None,
-            est_tokens_median=est["tokens_median"] if est else None,
-            est_source=est["source"] if est else None,
+            est_minutes=est["minutes"],
+            est_tokens_median=est["tokens_median"],
+            est_source=est["source"],
+            est_is_scaled=est["estimated"],
         )
     return result
 

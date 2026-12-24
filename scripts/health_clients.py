@@ -4,12 +4,15 @@ import datetime as dt
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 if __package__:
     from .local_profile import folder_profiles
+    from .scan_cache import ScanCache, file_key
 else:
     from local_profile import folder_profiles
+    from scan_cache import ScanCache, file_key
 
 CODEX_BUDGET_RE = re.compile(
     r"(?i)Exceeded skills context budget\.?"
@@ -17,16 +20,28 @@ CODEX_BUDGET_RE = re.compile(
     r"(?:.*?(\d+)\s+additional skills were not included)?"
 )
 AGY_SKILL_RE = re.compile(r"(?m)^- [^\s(\n]+\s+\(([^)\n]+?[\\/]SKILL\.md)\):")
+_CODEX_RESPONSE_RE = re.compile(
+    rb"skill\.md|<skill>|Available skills|Host skills update", re.I
+)
+_SKILL_PATH_EXTRACT_RE = re.compile(
+    r"""(?i)(?:[a-z]:/|/|~/)[^'"\x00-\x1f\r\n;<>|]{1,380}?/skill\.md"""
+)
 
 WORKSPACE_SKILL_DIRS = (
     (".agents/skills", "共享"),
     (".codex/skills", "Codex"),
     (".claude/skills", "Claude Code"),
     (".cursor/skills", "Cursor"),
+    (".windsurf/skills", "Windsurf"),
     (".gemini/skills", "Gemini CLI"),
+    (".github/skills", "GitHub Copilot"),
+    (".qwen/skills", "Qwen Code"),
+    (".kimi/skills", "Kimi CLI"),
     (".cline/skills", "Cline"),
     (".roo/skills", "Roo Code"),
     (".opencode/skills", "OpenCode"),
+    (".trae/skills", "Trae"),
+    (".kiro/skills", "Kiro"),
 )
 
 
@@ -304,10 +319,16 @@ class CodexSession:
     def parse(self, stream, stats):
         for line in stream:
             if b'"response_item"' in line:
-                if not (b"SKILL.md" in line or b"<skill>" in line
-                        or b'function_call"' in line or b'custom_tool_call"' in line
-                        or b"Available skills" in line or b"Host skills update" in line
-                        or (self.pending and b'call_output"' in line)):
+                if not (
+                    b"SKILL.md" in line
+                    or b"skill.md" in line
+                    or b"Skill.md" in line
+                    or b"<skill>" in line
+                    or b"Available skills" in line
+                    or b"Host skills update" in line
+                    or (self.pending and b'call_output"' in line)
+                    or ((b".md" in line or b".MD" in line) and _CODEX_RESPONSE_RE.search(line))
+                ):
                     continue
             elif b'"world_state"' not in line and b"Exceeded skills context budget" not in line:
                 continue
@@ -317,45 +338,304 @@ class CodexSession:
                 stats["errors"] += 1
 
 
+class _CodexCollector:
+    """Thread-safe sink for isolated single-file Codex parsing."""
+
+    def __init__(self, home):
+        self.home = home
+        self.events = []
+        self.calls = set()
+
+
+def _serialize_vis(vis):
+    return {
+        **vis,
+        "hidden_names": sorted(vis.get("hidden_names") or ()),
+    }
+
+
+def _deserialize_vis(vis):
+    return {
+        **visibility_defaults(),
+        **vis,
+        "hidden_names": set(vis.get("hidden_names") or ()),
+    }
+
+
+def _parse_codex_file(path, home):
+    try:
+        with path.open("rb", buffering=128 * 1024) as stream:
+            first = stream.readline()
+            meta = json.loads(first).get("payload", {})
+            if bench(meta.get("cwd", "")):
+                return {"ok": True, "excluded": True}
+            thread = meta.get("id") or path.stem
+            sid = str(meta.get("session_id") or thread)
+            day = stamp(meta.get("timestamp"))
+            sink = _CodexCollector(home)
+            local_stats = {"errors": 0}
+            session = CodexSession(sink, meta, sid)
+            session.parse(stream, local_stats)
+            return {
+                "ok": True,
+                "excluded": False,
+                "thread": str(thread),
+                "sid": sid,
+                "day": day,
+                "events": [list(e) for e in sink.events],
+                "calls": [list(c) for c in sink.calls],
+                "has_signal": session.has_signal,
+                "visibility": _serialize_vis(session.visibility),
+                "paths": [str(p) for p in session.paths],
+                "errors": local_stats["errors"],
+            }
+    except (*LOG_ERRORS, OSError):
+        return {"ok": False}
+
+
+def _parse_agy_db_file(path):
+    import sqlite3
+
+    try:
+        conv_mtime = dt.datetime.fromtimestamp(path.stat().st_mtime).isoformat()
+        conv_date = conv_mtime[:10]
+        # Read-only snapshot of local 1.5.x tool payloads. The schema is not a public API.
+        db = sqlite3.connect(
+            path.absolute().as_uri() + "?mode=ro&immutable=1", uri=True
+        )
+        try:
+            excluded = False
+            candidate_paths = set()
+            for tp, status, raw in db.execute(
+                "select step_type,status,step_payload from steps where step_type in (14,132)"
+            ):
+                if not isinstance(raw, bytes):
+                    continue
+                if re.search(
+                    rb"(?i)(?:[/\\]+runs[/\\]+[\w-]+[/\\]+(?:on|off)[/\\]+|[/\\]+\.cli-native[/\\]+|[/\\]+(?:on|off)[/\\]+probe-[\da-f]{8,})",
+                    raw,
+                ):
+                    excluded = True
+                    break
+                if (
+                    tp == 132
+                    and status == 3
+                    and b"read_file" in raw
+                    and b"skill.md" in raw.lower()
+                ):
+                    text = raw.decode("utf8", "ignore").replace("\\", "/")
+                    for match in _SKILL_PATH_EXTRACT_RE.findall(text):
+                        candidate_paths.add(norm(match))
+            if excluded:
+                return {"ok": True, "excluded": True}
+            agy_paths = []
+            has_gm = bool(
+                db.execute(
+                    "select 1 from sqlite_master where type='table' and name='gen_metadata'"
+                ).fetchone()
+            )
+            if has_gm:
+                for (raw,) in db.execute(
+                    "select data from gen_metadata order by idx desc limit 5"
+                ):
+                    if isinstance(raw, bytes) and b"<skills>" in raw:
+                        txt = raw.decode("utf8", "ignore")
+                        start_idx = txt.find("<skills>")
+                        end_idx = txt.find("</skills>", start_idx)
+                        block = txt[
+                            start_idx : end_idx if end_idx > start_idx else len(txt)
+                        ]
+                        agy_paths = list(AGY_SKILL_RE.findall(block))
+                        if agy_paths:
+                            break
+            return {
+                "ok": True,
+                "excluded": False,
+                "conv_id": path.stem,
+                "conv_mtime": conv_mtime,
+                "conv_date": conv_date,
+                "candidate_paths": sorted(candidate_paths),
+                "agy_paths": agy_paths,
+            }
+        finally:
+            db.close()
+    except (sqlite3.Error, OSError, ValueError, OverflowError):
+        return {"ok": False}
+
+
+def _strip_json_str(val):
+    if not isinstance(val, str):
+        return ""
+    s = val.strip()
+    if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+        try:
+            decoded = json.loads(s)
+            if isinstance(decoded, str):
+                return decoded
+        except ValueError:
+            return s[1:-1]
+    return s
+
+
+def _parse_agy_transcript(path):
+    try:
+        conv_id = path.parents[2].name
+        conv_mtime = dt.datetime.fromtimestamp(path.stat().st_mtime).isoformat()
+        conv_date = conv_mtime[:10]
+        reads = set()
+        agy_paths = []
+        errors = 0
+        with path.open("rb", buffering=64 * 1024) as stream:
+            for line in stream:
+                if not line.strip():
+                    continue
+                if (
+                    b"skill.md" not in line.lower()
+                    and b"<skills>" not in line
+                ):
+                    continue
+                try:
+                    event = json.loads(line)
+                except LOG_ERRORS:
+                    errors += 1
+                    continue
+                if not isinstance(event, dict):
+                    continue
+                etype = event.get("type")
+                if etype == "USER_INPUT":
+                    content = str(event.get("content") or "")
+                    if bench(content):
+                        return {"ok": True, "excluded": True}
+                if etype == "PLANNER_RESPONSE":
+                    for tc in event.get("tool_calls") or ():
+                        if not isinstance(tc, dict):
+                            continue
+                        if tc.get("name") not in ("read_file", "view_file"):
+                            continue
+                        args = tc.get("args") or {}
+                        if not isinstance(args, dict):
+                            continue
+                        target = _strip_json_str(
+                            args.get("Path")
+                            or args.get("AbsolutePath")
+                            or args.get("file_path")
+                            or args.get("path")
+                        )
+                        if target and norm(target).endswith("/skill.md"):
+                            reads.add(norm(target))
+                content = event.get("content")
+                if not agy_paths and isinstance(content, str) and "<skills>" in content:
+                    start_idx = content.find("<skills>")
+                    end_idx = content.find("</skills>", start_idx)
+                    block = content[
+                        start_idx : end_idx if end_idx > start_idx else len(content)
+                    ]
+                    agy_paths = list(AGY_SKILL_RE.findall(block))
+        return {
+            "ok": True,
+            "excluded": False,
+            "conv_id": conv_id,
+            "conv_mtime": conv_mtime,
+            "conv_date": conv_date,
+            "reads": sorted(reads),
+            "agy_paths": agy_paths,
+            "errors": errors,
+        }
+    except (OSError, ValueError, OverflowError):
+        return {"ok": False}
+
+
 class ClientScannerMixin:
+    def _get_cache(self):
+        cache = getattr(self, "_cache", None)
+        if cache is None:
+            cache = ScanCache(enabled=False)
+            self._cache = cache
+        return cache
+
+    def _seen_cache_keys(self):
+        keys = getattr(self, "_cache_seen", None)
+        if keys is None:
+            keys = set()
+            self._cache_seen = keys
+        return keys
+
     def codex(self):
         stats = self.stats["Codex"]
+        cache = self._get_cache()
+        seen_keys = self._seen_cache_keys()
         latest = None
+        all_paths = []
         for folder in ("sessions", "archived_sessions"):
-            for path in (self.cod / folder).rglob("*.jsonl"):
-                try:
-                    with path.open("rb", buffering=128 * 1024) as stream:
-                        meta = json.loads(stream.readline()).get("payload", {})
-                        if bench(meta.get("cwd", "")):
-                            stats["excluded"] += 1
-                            continue
-                        thread = meta.get("id") or path.stem
-                        if thread in self.seen:
-                            stats["duplicates"] = stats.get("duplicates", 0) + 1
-                            continue
-                        self.seen.add(thread)
-                        sid = str(meta.get("session_id") or thread)
-                        self.sources_by_thread.add(sid)
-                        stats["scanned"] += 1
-                        day = stamp(meta.get("timestamp"))
-                        if day:
-                            self.dates.append(day)
-                            self.client_dates["Codex"].append(day)
-                        session = CodexSession(self, meta, sid)
-                        session.parse(stream, stats)
-                except (*LOG_ERRORS, OSError):
-                    stats["errors"] += 1
-                    continue
-                if not session.has_signal:
-                    continue
-                # A newer warning without a catalog cannot describe an older thread.
-                vis = session.visibility
-                rank = bool(session.paths), vis["timestamp"], str(thread)
-                if latest is None or rank > latest:
-                    latest = rank
-                    self.codex_vis = vis
-                    if session.paths:
-                        self.desktop = vis["timestamp"], session.paths
+            root_dir = self.cod / folder
+            if root_dir.is_dir():
+                all_paths.extend(root_dir.rglob("*.jsonl"))
+        all_paths.sort(key=lambda p: str(p))
+
+        records = {}
+        to_parse = []
+        for path in all_paths:
+            try:
+                st = path.stat()
+            except OSError:
+                stats["errors"] += 1
+                continue
+            seen_keys.add(file_key(path))
+            cached = cache.get(path, st)
+            if cached is not None:
+                records[path] = cached
+            else:
+                to_parse.append((path, st))
+
+        if len(to_parse) > 32:
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                parsed = list(
+                    pool.map(lambda item: _parse_codex_file(item[0], self.home), to_parse)
+                )
+        else:
+            parsed = [_parse_codex_file(p, self.home) for p, _ in to_parse]
+
+        for (path, st), rec in zip(to_parse, parsed):
+            records[path] = rec
+            if rec.get("ok"):
+                cache.put(path, st, rec)
+
+        for path in all_paths:
+            rec = records.get(path)
+            if not rec or not rec.get("ok"):
+                stats["errors"] += 1
+                continue
+            if rec.get("excluded"):
+                stats["excluded"] += 1
+                continue
+            thread = rec["thread"]
+            if thread in self.seen:
+                stats["duplicates"] = stats.get("duplicates", 0) + 1
+                continue
+            self.seen.add(thread)
+            sid = rec["sid"]
+            self.sources_by_thread.add(sid)
+            stats["scanned"] += 1
+            stats["errors"] += rec.get("errors", 0)
+            day = rec.get("day", "")
+            if day:
+                self.dates.append(day)
+                self.client_dates["Codex"].append(day)
+            for call in rec.get("calls") or ():
+                self.calls.add(tuple(call))
+            for event in rec.get("events") or ():
+                self.events.append(tuple(event))
+            if not rec.get("has_signal"):
+                continue
+            # A newer warning without a catalog cannot describe an older thread.
+            vis = _deserialize_vis(rec["visibility"])
+            paths_list = [Path(p) for p in rec.get("paths") or ()]
+            rank = bool(paths_list), vis["timestamp"], str(thread)
+            if latest is None or rank > latest:
+                latest = rank
+                self.codex_vis = vis
+                if paths_list:
+                    self.desktop = vis["timestamp"], paths_list
 
     def _add_folder(self, base, kind, client, plugin=""):
         try:
@@ -370,12 +650,20 @@ class ClientScannerMixin:
 
     def discover(self, workspace=None):
         ws = Path(workspace).resolve() if workspace is not None else self.workspace
+        xdg = getattr(self, "xdg", self.home / ".config")
         for base, client in [
             (self.home / ".agents/skills", "共享"),
-            (self.home / ".config/opencode/skills", "OpenCode"),
+            (xdg / "opencode/skills", "OpenCode"),
             (self.home / ".qwen/skills", "Qwen Code"),
             (self.home / ".kimi/skills", "Kimi CLI"),
             (self.home / ".cursor/skills", "Cursor"),
+            (self.home / ".codeium/windsurf/skills", "Windsurf"),
+            (self.home / ".windsurf/skills", "Windsurf"),
+            (self.home / ".copilot/skills", "GitHub Copilot"),
+            (self.home / ".trae/skills", "Trae"),
+            (self.home / ".kiro/skills", "Kiro"),
+            (xdg / "amp/skills", "Amp"),
+            (xdg / "goose/skills", "Goose"),
             (self.home / ".cline/skills", "Cline"),
             (self.home / ".roo/skills", "Roo Code"),
             (self.cod / "skills", "Codex"),
@@ -392,6 +680,8 @@ class ClientScannerMixin:
         for base, client in [
             (self.cod / "skills/.system", "Codex"),
             (self.agy / "builtin/skills", "Antigravity"),
+            (self.gem / "antigravity/builtin/skills", "Antigravity"),
+            (self.home / ".cursor/skills-cursor", "Cursor"),
         ]:
             self._add_folder(base, "系统", client)
         cache = self.cod / "plugins/cache"
@@ -505,93 +795,129 @@ class ClientScannerMixin:
         return True
 
     def other(self):
+        cache = self._get_cache()
+        seen_keys = self._seen_cache_keys()
         # Structured tool events only. Neither user text nor a catalogue is usage.
         for client, folder, pattern, parse in [
             ("Claude Code", self.claude_dir / "projects", "**/*.jsonl", self._claude),
             ("Gemini CLI", self.gem / "tmp", "*/chats/session-*.json", self._gemini),
         ]:
             stats = self.stats[client]
+            if not folder.is_dir():
+                continue
             for path in folder.glob(pattern):
                 if bench(path):
                     stats["excluded"] += 1
                     continue
                 try:
+                    st = path.stat()
+                except OSError:
+                    stats["errors"] += 1
+                    continue
+                seen_keys.add(file_key(path))
+                cached = cache.get(path, st)
+                if cached is not None:
+                    if cached.get("excluded"):
+                        stats["excluded"] += 1
+                    else:
+                        stats["scanned"] += 1
+                        stats["errors"] += cached.get("errors", 0)
+                        if cached.get("first"):
+                            self.client_dates[client].append(cached["first"])
+                        for ev in cached.get("events") or ():
+                            self.events.append(tuple(ev))
+                    continue
+                ev_start = len(self.events)
+                dt_start = len(self.client_dates[client])
+                err_start = stats["errors"]
+                try:
                     with path.open("rb") as stream:
                         included = parse(stream, path, stats)
                     stats["scanned" if included else "excluded"] += 1
+                    new_events = [list(e) for e in self.events[ev_start:]]
+                    new_dates = self.client_dates[client][dt_start:]
+                    cache.put(path, st, {
+                        "excluded": not included,
+                        "events": new_events,
+                        "first": new_dates[0] if new_dates else "",
+                        "errors": stats["errors"] - err_start,
+                    })
                 except (*LOG_ERRORS, OSError, OverflowError):
                     stats["errors"] += 1
-        stats = self.stats["Antigravity"]
-        for f in (self.agy / "conversations").glob("*.db"):
-            import sqlite3
 
-            try:
-                conv_mtime = dt.datetime.fromtimestamp(f.stat().st_mtime).isoformat()
-                conv_date = conv_mtime[:10]
-                # Read-only snapshot of local 1.5.x tool payloads. The schema is not a public API.
-                db = sqlite3.connect(
-                    f.absolute().as_uri() + "?mode=ro&immutable=1", uri=True
-                )
+        stats = self.stats["Antigravity"]
+        db_dir = self.agy / "conversations"
+        if db_dir.is_dir():
+            for f in db_dir.glob("*.db"):
                 try:
-                    excluded = False
-                    signals = set()
-                    for tp, status, raw in db.execute(
-                        "select step_type,status,step_payload from steps where step_type in (14,132)"
-                    ):
-                        if not isinstance(raw, bytes):
-                            continue
-                        if re.search(
-                            rb"(?i)(?:[/\\]+runs[/\\]+[\w-]+[/\\]+(?:on|off)[/\\]+|[/\\]+\.cli-native[/\\]+|[/\\]+(?:on|off)[/\\]+probe-[\da-f]{8,})",
-                            raw,
-                        ):
-                            excluded = True
-                            break
-                        if (
-                            tp == 132
-                            and status == 3
-                            and b"read_file" in raw
-                            and b"skill.md" in raw.lower()
-                        ):
-                            text = norm(raw.decode("utf8", "ignore"))
-                            for key in self.alias:
-                                if key in text:
-                                    signals.add(key)
-                    if excluded:
-                        stats["excluded"] += 1
-                        continue
-                    stats["scanned"] += 1
-                    self.client_dates["Antigravity"].append(conv_date)
-                    for key in signals:
-                        self.events.append(
-                            ("Antigravity", f.stem, conv_date, key, "读取线索")
-                        )
-                    has_gm = bool(
-                        db.execute(
-                            "select 1 from sqlite_master where type='table' and name='gen_metadata'"
-                        ).fetchone()
+                    st = f.stat()
+                except OSError:
+                    stats["errors"] += 1
+                    continue
+                seen_keys.add(file_key(f))
+                rec = cache.get(f, st)
+                if rec is None:
+                    rec = _parse_agy_db_file(f)
+                    if rec.get("ok"):
+                        cache.put(f, st, rec)
+                if not rec or not rec.get("ok"):
+                    stats["errors"] += 1
+                    continue
+                if rec.get("excluded"):
+                    stats["excluded"] += 1
+                    continue
+                stats["scanned"] += 1
+                self.client_dates["Antigravity"].append(rec["conv_date"])
+                signals = set()
+                for cand in rec.get("candidate_paths") or ():
+                    if cand in self.alias:
+                        signals.add(cand)
+                for key in signals:
+                    self.events.append(
+                        ("Antigravity", rec["conv_id"], rec["conv_date"], key, "读取线索")
                     )
-                    if has_gm:
-                        for (raw,) in db.execute(
-                            "select data from gen_metadata order by idx desc limit 5"
-                        ):
-                            if isinstance(raw, bytes) and b"<skills>" in raw:
-                                txt = raw.decode("utf8", "ignore")
-                                start_idx = txt.find("<skills>")
-                                end_idx = txt.find("</skills>", start_idx)
-                                block = txt[
-                                    start_idx : end_idx if end_idx > start_idx else len(txt)
-                                ]
-                                agy_paths = [Path(m) for m in AGY_SKILL_RE.findall(block)]
-                                if agy_paths and (
-                                    not self.agy_desktop[0]
-                                    or conv_mtime >= self.agy_desktop[0]
-                                ):
-                                    self.agy_desktop = (conv_mtime, agy_paths)
-                                break
-                finally:
-                    db.close()
-            except (sqlite3.Error, OSError, ValueError, OverflowError):
-                stats["errors"] += 1
+                agy_paths = [Path(m) for m in rec.get("agy_paths") or ()]
+                if agy_paths and (
+                    not self.agy_desktop[0] or rec["conv_mtime"] >= self.agy_desktop[0]
+                ):
+                    self.agy_desktop = (rec["conv_mtime"], agy_paths)
+
+        # Antigravity Desktop App transcripts (structured read_file calls + <skills> list).
+        brain_dir = self.gem / "antigravity/brain"
+        if brain_dir.is_dir():
+            for tf in brain_dir.glob("*/.system_generated/logs/transcript.jsonl"):
+                try:
+                    st = tf.stat()
+                except OSError:
+                    stats["errors"] += 1
+                    continue
+                seen_keys.add(file_key(tf))
+                rec = cache.get(tf, st)
+                if rec is None:
+                    rec = _parse_agy_transcript(tf)
+                    if rec.get("ok"):
+                        cache.put(tf, st, rec)
+                if not rec or not rec.get("ok"):
+                    stats["errors"] += 1
+                    continue
+                if rec.get("excluded"):
+                    stats["excluded"] += 1
+                    continue
+                stats["scanned"] += 1
+                stats["errors"] += rec.get("errors", 0)
+                self.client_dates["Antigravity"].append(rec["conv_date"])
+                for target in rec.get("reads") or ():
+                    self.events.append(
+                        ("Antigravity", rec["conv_id"], rec["conv_date"], target, "读取成功")
+                    )
+                agy_paths = [Path(m) for m in rec.get("agy_paths") or ()]
+                if agy_paths and (
+                    not self.agy_desktop[0] or rec["conv_mtime"] >= self.agy_desktop[0]
+                ):
+                    self.agy_desktop = (rec["conv_mtime"], agy_paths)
+
+        cache.prune(seen_keys)
+        cache.save()
 
     def tool(self, client, sid, date, name, args):
         if not isinstance(args, dict):

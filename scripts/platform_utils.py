@@ -12,17 +12,78 @@ def is_windows() -> bool:
     return os.name == "nt"
 
 
-def client_path(name):
-    """Resolve CLI presence without loading or launching a model client."""
-    path = shutil.which(name)
-    if name != "agy" or path:
-        return path
+def user_cache_dir() -> Path:
     if is_windows():
-        local = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
-        candidate = local / "agy/bin/agy.exe"
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "ShuMaster"
+    if sys.platform == "darwin":
+        return Path.home() / "Library/Caches/ShuMaster"
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "ShuMaster"
+
+
+def client_path(name):
+    """Resolve CLI presence across PATH and common installer directories without launching."""
+    path = shutil.which(name)
+    if path:
+        return path
+    home = Path.home()
+    candidates = []
+    if is_windows():
+        local = Path(os.environ.get("LOCALAPPDATA", home / "AppData/Local"))
+        appdata = Path(os.environ.get("APPDATA", home / "AppData/Roaming"))
+        if name == "agy":
+            candidates.append(local / "agy/bin/agy.exe")
+        candidates.extend([
+            appdata / "npm" / f"{name}.cmd",
+            appdata / "npm" / f"{name}.exe",
+            home / ".local/bin" / f"{name}.exe",
+            home / ".cargo/bin" / f"{name}.exe",
+        ])
     else:
-        candidate = Path.home() / ".local/bin/agy"
-    return str(candidate) if candidate.is_file() else None
+        candidates.extend([
+            home / ".local/bin" / name,
+            Path("/opt/homebrew/bin") / name,
+            Path("/usr/local/bin") / name,
+            home / ".npm-global/bin" / name,
+            home / ".bun/bin" / name,
+        ])
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+def detect_ecosystem(home=None) -> list[str]:
+    """Detect installed AI agent environments that may host local Skills."""
+    root = Path(home) if home is not None else Path.home()
+    xdg = Path(os.environ.get("XDG_CONFIG_HOME") or root / ".config") if home is None else root / ".config"
+    cod = Path(os.environ.get("CODEX_HOME") or root / ".codex") if home is None else root / ".codex"
+    claude = Path(os.environ.get("CLAUDE_CONFIG_DIR") or root / ".claude") if home is None else root / ".claude"
+    gem = Path(os.environ.get("GEMINI_CLI_HOME") or root / ".gemini") if home is None else root / ".gemini"
+    checks = [
+        ("Codex", (cod,)),
+        ("Claude Code", (claude,)),
+        ("Gemini CLI", (gem / "skills", gem / "tmp")),
+        ("Antigravity", (gem / "antigravity", gem / "antigravity-cli", gem / "config/skills")),
+        ("Cursor", (root / ".cursor",)),
+        ("Windsurf", (root / ".codeium/windsurf", root / ".windsurf")),
+        ("OpenCode", (xdg / "opencode",)),
+        ("Qwen Code", (root / ".qwen",)),
+        ("Kimi CLI", (root / ".kimi",)),
+        ("Cline", (root / ".cline",)),
+        ("Roo Code", (root / ".roo",)),
+        ("GitHub Copilot", (root / ".copilot",)),
+        ("Trae", (root / ".trae",)),
+        ("Kiro", (root / ".kiro",)),
+        ("Amp", (xdg / "amp",)),
+        ("Goose", (xdg / "goose",)),
+    ]
+    found = [label for label, paths in checks if any(p.exists() for p in paths)]
+    if home is None:
+        cli_map = {"codex": "Codex", "claude": "Claude Code", "gemini": "Gemini CLI", "agy": "Antigravity"}
+        for cli, label in cli_map.items():
+            if label not in found and client_path(cli):
+                found.append(label)
+    return found
 
 
 def venv_bin_dir(venv_root: Path) -> Path:

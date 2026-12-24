@@ -11,6 +11,62 @@ MAX_BYTES = 4 * 1024 * 1024
 REF_RE = re.compile(
     r"(?<![:/\w.-])((?:scripts|references|assets)/[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8})(?![\w./-])"
 )
+FENCE_RE = re.compile(r"(?ms)^[ \t]*(?:```|~~~).*?^[ \t]*(?:```|~~~)[ \t]*$")
+TREE_LINE_RE = re.compile(r"(?m)^[ \t]*[├└│─]+[ \t]*.*$")
+TABLE_EXAMPLE_RE = re.compile(
+    r"(?i)(?:such as|for example|e\.g\.|example|例如|比如|示例|如)\s*[`\"'“「]?\s*$"
+)
+PLACEHOLDER_RE = re.compile(
+    r"(?i)^(?:scripts|references|assets)/(?:tool\.(?:sh|js|py)|x\.mp4|foo\.[^/]+|bar\.[^/]+|example\.[^/]+|sample\.[^/]+|demo\.[^/]+|my-[^/]+)$"
+)
+CJK_CHAR_RE = re.compile(r"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]")
+TRIGGER_CUE_RE = re.compile(
+    r"(?i)\b(?:when|use when|use for|trigger|whenever|if the user)\b|提到|用于|适用|场景|何时|用来|帮你|帮助|在用户"
+)
+
+
+def _est_text_tokens(text: str) -> int:
+    cjk = len(CJK_CHAR_RE.findall(text))
+    non_cjk = len(text) - cjk
+    return max(0, int(round(cjk * 1.5 + non_cjk / 4.0)))
+
+
+def _strip_doc_examples(desc: str) -> str:
+    cleaned = FENCE_RE.sub("", desc)
+    return TREE_LINE_RE.sub("", cleaned)
+
+
+def _is_example_ref(text: str, match: re.Match, ref: str) -> bool:
+    if PLACEHOLDER_RE.match(ref):
+        return True
+    prefix = text[max(0, match.start() - 36) : match.start()]
+    # Ignore inline code examples preceded by example cues like "such as `assets/logo.svg`".
+    if prefix.endswith("`") and TABLE_EXAMPLE_RE.search(prefix[:-1]):
+        return True
+    if TABLE_EXAMPLE_RE.search(prefix):
+        return True
+    # Ignore prose mentions of placeholder-style bash/node invocations in markdown docs.
+    if re.search(r"(?i)\b(?:bash|sh|node|python3?)\s+$", prefix):
+        return True
+    line_start = text.rfind("\n", 0, match.start()) + 1
+    line_end = text.find("\n", match.end())
+    line_prefix = text[line_start : match.start()]
+    line = text[line_start : len(text) if line_end == -1 else line_end]
+    # Ignore doc examples, downloaded output paths, and generated-artifact specifications.
+    if re.search(
+        r"(?i)(?:\bexamples?\b|such as|e\.g\.|for example|example\.com|generated directory contains|"
+        r"(?:^|\s)(?:-o|--output|-OutFile)\s+[\"\']?$)",
+        line_prefix,
+    ):
+        return True
+    if re.search(r"(?i)example\.com|<name>", line):
+        return True
+    if re.search(r"(?i)(?:may justify|may need a|when the user chooses)", line):
+        return True
+    # Ignore table/path documentation lines mentioning optional files.
+    if line.lstrip().startswith("|") and re.search(r"(?i)optional|such as|e\.g\.|例如|可选", line):
+        return True
+    return False
 
 
 def profile(f, cli=(), *, info=None):
@@ -25,6 +81,7 @@ def profile(f, cli=(), *, info=None):
         raise ValueError("Skill changed during scan")
     desc = content.decode("utf-8-sig", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
     issues = []
+    quality_tips = []
     fm = re.match(r"\A---[ \t]*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|\Z)", desc)
     declared_name = ""
     if not fm:
@@ -44,21 +101,56 @@ def profile(f, cli=(), *, info=None):
             issues.append("缺少 description 字段")
         elif len(detail) > 300:
             issues.append(f"简介偏长（{len(detail)} 字），易占用目录预算")
-    links = sorted(set(re.findall(r"\.\./([\w-]+)/SKILL\.md", desc)))
+
+    scan_text = _strip_doc_examples(desc)
+    links = sorted(set(re.findall(r"\.\./([\w-]+)/SKILL\.md", scan_text)))
     broken = []
     for target in links:
         if not (f.parent.parent / target / "SKILL.md").is_file():
             broken.append(f"引用文件不存在：../{target}/SKILL.md")
-    for ref in sorted(set(REF_RE.findall(desc))):
-        if ".." in ref:
+    seen_refs = set()
+    for match in REF_RE.finditer(scan_text):
+        ref = match.group(1)
+        if ".." in ref or ref in seen_refs or _is_example_ref(scan_text, match, ref):
             continue
+        seen_refs.add(ref)
         if not (f.parent / ref).exists():
             broken.append(f"引用文件不存在：{ref}")
+    broken.sort()
     if len(broken) > 5:
         issues.extend(broken[:5])
         issues.append("其余缺失引用已省略")
     else:
         issues.extend(broken)
+
+    lines = len(desc.splitlines())
+    body_tokens = _est_text_tokens(desc)
+    desc_tokens = _est_text_tokens(detail)
+    target_tokens = _est_text_tokens(detail[:160]) if len(detail) > 220 else desc_tokens
+    savable_tokens = max(0, desc_tokens - target_tokens) if len(detail) > 220 else 0
+    has_trigger_cue = bool(TRIGGER_CUE_RE.search(detail))
+
+    if len(detail) > 300:
+        quality_tips.append(
+            f"说明偏长（{len(detail)} 字），建议精简至 160 字以内，可省约 {savable_tokens} Tokens 目录占用"
+        )
+    elif 0 < len(detail) < 20:
+        quality_tips.append(
+            f"说明过短（{len(detail)} 字），缺少触发场景描述，模型不易自动选中"
+        )
+    if detail and not has_trigger_cue and len(detail) < 120:
+        quality_tips.append(
+            "说明缺少明确触发场景词（如「用于…/何时使用」），补充后可提高自动命中率"
+        )
+    if declared_name and declared_name.casefold() != f.parent.name.casefold():
+        quality_tips.append(
+            f"声明名 {declared_name} 与目录名 {f.parent.name} 不一致，显式调用时易混淆"
+        )
+    if lines > 500 or body_tokens > 4500:
+        quality_tips.append(
+            f"正文较长（{lines} 行，约 {body_tokens} Tokens），触发时占用大量上下文，建议将详细参考拆分至 references/"
+        )
+
     return dict(
         name=f.parent.name,
         declared_name=declared_name,
@@ -68,9 +160,13 @@ def profile(f, cli=(), *, info=None):
         links=links,
         hash=hashlib.sha256(content).hexdigest(),
         issues=issues,
-        lines=len(desc.splitlines()),
+        lines=lines,
         mtime=dt.date.fromtimestamp(info.st_mtime).isoformat(),
         desc_chars=len(detail),
+        body_tokens=body_tokens,
+        has_trigger_cue=has_trigger_cue,
+        quality_tips=quality_tips,
+        savable_tokens=savable_tokens,
     )
 
 def _redirected(info):

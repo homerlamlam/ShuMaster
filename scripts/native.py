@@ -108,7 +108,7 @@ def arguments(agent, model, effort, arm):
             "--permission-mode",
             "acceptEdits",
             "--allowedTools",
-            "Read,Edit,Write,Glob,Grep,Bash(python *)"
+            "Read,Edit,Write,Glob,Grep,Bash(python *),Bash(python3 *)"
             + (",Skill" if arm == "on" else ""),
             "--disallowedTools",
             "Agent,WebFetch,WebSearch",

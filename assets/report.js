@@ -2,7 +2,9 @@
 const $ = id => document.getElementById(id)
 const data = JSON.parse($('audit-data').textContent)
 $('audit-data').remove()
-const {rows, summary: stats, history = {}, plugins = {}, budget = {}, overlap_groups: overlaps = []} = data
+const {rows, summary: stats, history = {}, plugins = {}, budget = {}, overlap_groups: overlaps = [], optimization = {}} = data
+const optActions = optimization.actions || []
+const optSavings = optimization.token_savings || {}
 const codex = data.visibility?.codex || {}
 const byGroup = stats.grouped || {}
 const total = rows.length
@@ -141,6 +143,7 @@ function headline() {
     title.append(' 个 Skill')
     const sources = ['个人','项目','插件','系统'].filter(k => k !== '项目' || byGroup[k])
     for (const key of sources) add($('summary'), 'span', key + ' ' + count(byGroup[key] || 0))
+    if (optSavings.total > 0) add($('summary'), 'span', '预计可省 ' + count(optSavings.total) + ' Tokens', 'opt-pill')
   }
   const actions = $('batch-clean')
   if (limited) {

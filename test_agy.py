@@ -149,6 +149,60 @@ class TestAgy(unittest.TestCase):
                 if folder.exists():
                     folder.rmdir()
 
+    def test_on_arm_allows_skill_reads_and_off_arm_denies(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            skill_dir = root / ".agents/skills"
+            skill_dir.mkdir(parents=True)
+            builtin_dir = root / ".gemini/antigravity/builtin/skills"
+            builtin_dir.mkdir(parents=True)
+            real_target = root / "external_skill"
+            real_target.mkdir()
+            (real_target / "SKILL.md").write_text("---\nname: ext\ndescription: x\n---\n", "utf8")
+            with patch("pathlib.Path.home", return_value=root):
+                rules = ag.allow_skill_reads()
+                self.assertIn(f"read_file({skill_dir.as_posix()})", rules)
+                self.assertIn(f"read_file({builtin_dir.as_posix()})", rules)
+                self.assertFalse(any("external_skill" in r for r in rules))
+
+                # Capture settings passed to subprocess.run for both ON and OFF arms
+                captured = {}
+
+                def fake_run(cmd, **kwargs):
+                    idx = cmd.index("--settings")
+                    captured["settings"] = json.loads(cmd[idx + 1])
+                    raise RuntimeError("stop-before-exec")
+
+                runner = ag.Antigravity.__new__(ag.Antigravity)
+                runner.root = root / "run"
+                runner.agent = "agy"
+                runner.model = "gemini-4-neon-medium"
+                runner.effort = "default"
+                runner.exe = ["agy"]
+                runner.env = {}
+                runner.blocked = ["demo"]
+                runner.local = {"demo"}
+                runner.catalog = {"on": ["demo"], "off": []}
+
+                with patch("antigravity.sp.run", side_effect=fake_run):
+                    wd_on = runner.root / "on/t1"
+                    wd_on.mkdir(parents=True)
+                    with self.assertRaisesRegex(RuntimeError, "stop-before-exec"):
+                        runner.call("on", wd_on, "hi", 10, runner.root / "trace/on/t1.jsonl")
+                    on_allow = captured["settings"]["permissions"]["allow"]
+                    self.assertIn("command(python solve.py)", on_allow)
+                    self.assertIn(f"read_file({skill_dir.as_posix()})", on_allow)
+                    self.assertNotIn("deny", captured["settings"]["permissions"])
+
+                    wd_off = runner.root / "off/t1"
+                    wd_off.mkdir(parents=True)
+                    with self.assertRaisesRegex(RuntimeError, "stop-before-exec"):
+                        runner.call("off", wd_off, "hi", 10, runner.root / "trace/off/t1.jsonl")
+                    off_perms = captured["settings"]["permissions"]
+                    self.assertEqual(off_perms["allow"], ["command(python solve.py)"])
+                    self.assertIn(f"read_file({skill_dir.as_posix()})", off_perms["deny"])
+
 
 if __name__ == "__main__":
     unittest.main()

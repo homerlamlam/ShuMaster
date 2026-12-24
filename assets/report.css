@@ -238,3 +238,9 @@ footer {padding:8px 6px 0}
 @media screen and (max-width:720px) {
   .skill-row:nth-child(n+9):not([open]) {contain-intrinsic-block-size:auto 110px}
 }
+.opt-summary {padding:14px 16px;margin-bottom:10px;border-radius:12px;background:#fffaf0;border:1px solid #f0dfa8}
+.opt-lead {margin:8px 0 0;font-size:13.5px;color:#533b00;line-height:1.5}
+.opt-chips {margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.opt-pill {color:#086a50;background:#e2f6ee;padding:2px 8px;border-radius:999px;font-weight:600}
+.detail-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.dim-chip.quick-chip {border-color:#d4b13d;background:#fffaf0}

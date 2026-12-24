@@ -52,6 +52,19 @@ SPECIAL = {k: read(k) for k in PROFILES if k not in STANDARD}
 COUNTS = {**STANDARD, **{k: len(v["chosen"]) for k, v in SPECIAL.items()}}
 
 
+def estimate(profile):
+    """Return empirical estimate when available, otherwise a transparent scaled reference."""
+    if profile in ESTIMATES:
+        return {**ESTIMATES[profile], "estimated": False}
+    n = COUNTS[profile]
+    return {
+        "minutes": max(5, round(n * 3.1)),
+        "tokens_median": round(n * 360_000 / 10_000) * 10_000,
+        "source": "按历史单题中位数等比推算（含缓存，串行参考；实际随模型、并发与题型波动，不含安装、探针与判分）",
+        "estimated": True,
+    }
+
+
 def needs_media(profile):
     """Return True only when the selected form requires ffmpeg/ffprobe."""
     if profile not in PROFILES:

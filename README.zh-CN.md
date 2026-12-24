@@ -30,10 +30,12 @@ https://github.com/homerlamlam/ShuMaster 帮我做个 Skill 体检。
 
 | 能力 | 消耗额度 | 平台支持 | 说明 |
 |---|---:|---|---|
-| **静态体检**（`doctor.py`） | 0 | Windows / macOS / Linux | 盘点个人、项目（`--workspace`）、插件、内置 Skill；统计近 30 天记录、上下文预算占用（支持中文估算）、截断/隐藏简介、重复与断链、功能重叠组，并生成可撤销停用建议 |
+| **静态体检**（`doctor.py`） | 0 | Windows / macOS / Linux | 盘点 16 种 Agent 生态的个人、项目（`--workspace`）、插件、内置 Skill；统计近 30 天记录（含 Antigravity CLI 与桌面端）、上下文预算占用、零误报质检、功能重叠组与增量缓存加速 |
+| **优化与可逆停用**（`doctor.py optimize / disable / restore`） | 0 | Windows / macOS / Linux | 量化可释放 Token 并按优先级给出优化方案；`disable`/`restore` 默认只演练，确认后加 `--apply` 可逆移出/一键还原，绝不删除文件 |
+| **环境自检**（`doctor.py env`） | 0 | Windows / macOS / Linux | 一键检查系统、Python、已装 Agent、依赖工具与跑分就绪状态 |
 | **体检对比**（`doctor.py diff`） | 0 | Windows / macOS / Linux | 调整 Skill 或两周后对比两次体检：增删项、Token 占用变化、简介是否恢复、观察项是否被用到 |
 | **脱敏分享**（`doctor.py export-safe`） | 0 | Windows / macOS / Linux | 一键将报告中的本机用户路径替换为 `<USER_HOME>`，生成可放心外发的 `index-safe.html` |
-| **配对跑分**（`run30.py`） | 按模型用量 | 原生 CLI（Codex / Claude Code / Gemini CLI / Antigravity） | 同一模型对每题作答两遍（开/关 Skill），比较客观交付物、耗时和 Token；支持按卷型检查依赖、共享 `.envs/` 缓存与 `--retry-failed` 单题隔离续跑 |
+| **配对跑分**（`run30.py`） | 按模型用量 | 原生 CLI（Codex / Claude Code / Gemini CLI / Antigravity） | 同一模型对每题作答两遍（开/关 Skill），比较客观交付物、耗时和 Token；全卷提供参考估算、单 Skill 适配度提示、共享 `.envs/` 缓存与 `--retry-failed` 单题隔离续跑 |
 
 <p align="center">
   <img src="./assets/readme/zh-CN/section-start.svg" width="100%" alt="02 三步开始 · 发一句话给本机 AI（1–2 MB 轻克隆 · 0 额度）">

@@ -30,10 +30,12 @@ https://github.com/homerlamlam/ShuMaster Please run a static Skill audit on my m
 
 | Capability | Token Cost | Platforms | What It Does |
 |---|---:|---|---|
-| **Static Audit** (`doctor.py`) | 0 | Windows / macOS / Linux | Inventories personal, project (`--workspace`), plugin, and built-in Skills; tracks 30-day usage traces, CJK-aware context budget share, truncated/hidden descriptions, duplicates, broken links, and overlap groups, with reversible disable suggestions |
+| **Static Audit** (`doctor.py`) | 0 | Windows / macOS / Linux | Inventories personal, project (`--workspace`), plugin, and built-in Skills across 16 agent ecosystems; tracks 30-day usage traces (incl. Antigravity CLI & Desktop), CJK-aware budget, low-false-positive linting, overlaps, and incremental cache |
+| **Optimize & Undo** (`doctor.py optimize / disable / restore`) | 0 | Windows / macOS / Linux | Prioritizes actions with quantified token savings; `disable`/`restore` default to dry-run and move folders reversibly only with `--apply` (never deletes) |
+| **Environment Check** (`doctor.py env`) | 0 | Windows / macOS / Linux | Checks OS, Python, detected agents, tools, and benchmark readiness |
 | **Audit Diff** (`doctor.py diff`) | 0 | Windows / macOS / Linux | Compares two scans after cleanup or two weeks later: added/removed Skills, token delta, recovered descriptions, and whether watched items were used |
 | **Redacted Share** (`doctor.py export-safe`) | 0 | Windows / macOS / Linux | Replaces local user home paths with `<USER_HOME>` and outputs a shareable `index-safe.html` |
-| **Paired Benchmark** (`run30.py`) | Model usage | Native CLIs (Codex / Claude Code / Gemini CLI / Antigravity) | Runs the same model twice per task (Skills ON vs OFF) and compares objective deliverables, runtime, and tokens; checks per-suite dependencies, shares `.envs/` cache, and supports `--retry-failed` single-task isolated resume |
+| **Paired Benchmark** (`run30.py`) | Model usage | Native CLIs (Codex / Claude Code / Gemini CLI / Antigravity) | Runs the same model twice per task (Skills ON vs OFF) and compares objective deliverables, runtime, and tokens; includes scaled estimates for all core forms, Skill fitness matching, shared `.envs/` cache, and `--retry-failed` single-task isolated resume |
 
 <p align="center">
   <img src="./assets/readme/section-start.svg" width="100%" alt="02 Three Steps to Start (One Prompt · 0 Credits)">

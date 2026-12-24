@@ -106,7 +106,10 @@ function skillDetail(node,r) {
   const tip = row('建议',advice(r))
   if (r.disable_path) add(tip,'code',r.disable_path)
   if (r.est_tokens && r.clients?.some(c => c === 'Codex' || c === '共享')) {
-    row('占用','约 ' + count(r.est_tokens) + ' Tokens')
+    const sizeText = '目录约 ' + count(r.est_tokens) + ' Tokens' + (r.body_tokens ? ' · 正文约 ' + count(r.body_tokens) + ' Tokens（' + count(r.lines || 0) + ' 行）' : '')
+    row('占用', sizeText)
+  } else if (r.body_tokens) {
+    row('体积', '正文约 ' + count(r.body_tokens) + ' Tokens（' + count(r.lines || 0) + ' 行）')
   }
   const evidence = Object.entries(r.evidence || {}).map(([key,n]) => key + ' × ' + n)
   const records = [(r.clients || []).join(' / ')]
@@ -121,14 +124,35 @@ function skillDetail(node,r) {
       add(issues,'p','同名' + (peer.hash_same ? '且内容相同' : '但内容不同') + ' · ' + peer.clients.join('/') + ' · ' + peer.path)
     }
   }
+  if (r.quality_tips?.length) {
+    const tips = row('优化建议')
+    for (const tip of r.quality_tips) add(tips, 'p', tip)
+  }
+  if (r.bench_match) {
+    const bm = r.bench_match
+    const cell = row('跑分适配')
+    const fitTone = bm.fit === '高' ? 'good' : bm.fit === '中' ? 'warn' : ''
+    add(cell, 'span', bm.fit + '适配', 'pill ' + fitTone)
+    if (bm.forms?.length) add(cell, 'span', ' 推荐：' + bm.forms.join(' / '), 'muted')
+    if (bm.note) add(cell, 'p', bm.note, 'muted')
+  }
   if (r.description && r.description !== r.intro) row('原文', r.description)
   const path = row('路径', [r.group, r.plugin].filter(Boolean).join(' · '))
   add(path,'code',r.path)
-  copyButton(body, () => {
+  const btnRow = add(body, 'div', '', 'detail-actions')
+  copyButton(btnRow, () => {
     const name = r.declared_name || r.name
     const key = r.plugin && r.namesakes > 1 ? r.plugin + ':' + name : name
-    return '我想针对 Skill「' + name + '」做薯大师定向跑分（--skill ' + key + '）。请先核对同名项，推荐合适的卷型，告诉我题数、配置和预计用量，确认后再开跑。'
+    const bm = r.bench_match || {}
+    const hint = bm.forms?.length ? '优先推荐卷型：' + bm.forms.join('、') + '。' : '请先判断是否适合用本机离线客观题跑分。'
+    return '我想针对 Skill「' + name + '」做薯大师定向跑分（--skill ' + key + '）。' + hint + '请先核对同名项与适配度，告诉我题数、配置和预计用量，确认后再开跑。'
   }, '复制问 AI 测这个')
+  if (r.group === '个人' || r.group === '项目') {
+    copyButton(btnRow, () => {
+      const hints = (r.quality_tips || []).concat(r.issues || []).slice(0, 4).join('；')
+      return '请帮我优化本机 Skill「' + r.name + '」（' + r.path + '）。' + (hints ? '体检发现：' + hints + '。' : '') + '目标：精简 YAML description 到 160 字内并保留清晰触发词；正文过长时建议拆分至 references/。改前请先给我看 diff，确认后再修改。'
+    }, '复制问 AI 优化这个')
+  }
 }
 
 function skillRow(parent, r) {
@@ -251,6 +275,28 @@ function overlapGroup(parent, group) {
 
 function priority() {
   const host = $('panel-priority')
+  if (optActions.length) {
+    const card = add(host, 'div', '', 'opt-summary')
+    const head = add(card, 'div', '', 'between')
+    add(head, 'b', '一键优化方案')
+    copyButton(head, () => {
+      const lines = ['请按优先级帮我执行以下本机 Skill 优化方案（任何文件改动或停用前都必须先给我看清单/diff，等我确认后再执行）：']
+      for (const act of optActions) lines.push(act.priority + ' · ' + act.title + '（' + act.impact + '）')
+      lines.push('提示：个人/重复 Skill 可先运行 python -B -X utf8 doctor.py disable ... 演练，确认后加 --apply 可逆移出，随时可 doctor.py restore --apply 还原。')
+      return lines.join('\n')
+    }, '复制全套优化方案', 'btn primary sm')
+    if (optimization.value_summary) add(card, 'p', optimization.value_summary, 'opt-lead')
+    const chips = add(card, 'div', '', 'row opt-chips')
+    const parts = [
+      ['未用插件', optSavings.from_unused_plugins],
+      ['重复副本', optSavings.from_duplicates],
+      ['长期未用', optSavings.from_stale_skills],
+      ['超长说明', optSavings.from_long_descriptions],
+    ]
+    for (const [label, val] of parts) {
+      if (val > 0) add(chips, 'span', label + ' -' + count(val) + ' Tokens', 'pill good')
+    }
+  }
   if (limited) section('visibility','目录超限',hidden ? hidden + ' 项' : '', '先恢复模型可见性','eye','bad',box => {
     add(box,'p','仅显示名称 ' + (stats.no_desc || 0) + ' 项，截断 ' + (stats.truncated || 0) + ' 项。先核对目录容量，再判断是否保留。')
     if (hidden) button(box,'查看受影响项',() => openList('truncated'))
@@ -273,7 +319,20 @@ function priority() {
       actionable.map((g,i) => (i + 1) + '. ' + g.members.map(r => r.name).join('、')).join('\n'), '复制全部待核对组')
     for (const group of overlaps) overlapGroup(box,group)
   })
-  if (longRows.length) section('longdesc','说明偏长',longRows.length,'精简说明可减少目录占用','lines','plain',box => paged(box,longRows,skillRow))
+  if (longRows.length) section('longdesc','说明偏长',longRows.length,'精简说明可减少目录占用','lines','plain',box => {
+    const editable = longRows.filter(r => r.group === '个人' || r.group === '项目')
+    if (editable.length) {
+      copyButton(box, () => '请帮我把以下 Skill 的 YAML description 精简到 160 字以内，保留核心用途与触发场景词，改前先逐条给我看 diff，确认后再保存：\n' +
+        editable.slice(0, 15).map(r => '- ' + r.name + '：' + r.path).join('\n'), '复制让 AI 批量精简说明')
+    }
+    paged(box,longRows,skillRow)
+  })
+  const bloatedRows = rows.filter(r => (r.group === '个人' || r.group === '项目') && ((r.body_tokens || 0) > 4500 || (r.lines || 0) > 500))
+  if (bloatedRows.length) section('bloated','正文偏长',bloatedRows.length,'拆到 references/ 可降低触发占用','file','plain',box => {
+    copyButton(box, () => '请评估以下正文偏长的 Skill，建议将详细参考拆到 references/ 目录并在 SKILL.md 保留索引，先给方案确认后再修改：\n' +
+      bloatedRows.slice(0, 12).map(r => '- ' + r.name + '（约 ' + count(r.body_tokens || 0) + ' Tokens）：' + r.path).join('\n'), '复制让 AI 拆分正文')
+    paged(box, bloatedRows, skillRow)
+  })
   if (estimated && (capacity != null || limited)) {
     const excess = capacity == null ? 0 : estimated - capacity
     section('budget','目录容量',excess > 0 ? '预估超出 ' + count(excess) : '', '按名称与说明估算','budget',excess > 0 ? 'warn' : 'plain',box => {

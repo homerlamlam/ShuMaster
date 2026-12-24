@@ -68,7 +68,8 @@ ROW_FIELDS = (
     "name", "declared_name", "group", "plugin", "clients", "path", "description",
     "intro", "issues", "reads", "sessions", "recent", "signals", "last", "desktop",
     "visibility", "suggestion", "action", "evidence", "copies", "namesakes",
-    "est_tokens", "shadow_peers",
+    "est_tokens", "shadow_peers", "body_tokens", "lines", "savable_tokens",
+    "quality_tips", "bench_match",
 )
 
 
@@ -92,7 +93,7 @@ def report_rows(rows):
 def report_data(audit):
     data = {key: audit[key] for key in (
         "date", "summary", "history", "visibility", "plugins", "clients",
-        "sanitized", "overlap_groups", "budget",
+        "sanitized", "overlap_groups", "budget", "optimization",
     ) if key in audit}
     data["rows"] = report_rows(audit["rows"])
     data["unused_plugins"] = (audit.get("cleanup_plan") or {}).get("unused_plugins", [])

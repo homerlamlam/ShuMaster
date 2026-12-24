@@ -11,22 +11,37 @@ function benchPrompt() {
     '请先核对客户端、模型、推理强度、题数、两组作答及探针、预计用量和本机执行风险，确认后再开跑。'
 }
 
+function fmtTokens(n) {
+  if (!n) return ''
+  return n >= 10000 ? '约 ' + Math.round(n / 10000) + ' 万 Tokens' : '约 ' + count(n) + ' Tokens'
+}
+
 function selectForm(form) {
   selected = selected === form ? null : form
   for (const b of $('bench-dims').children) {
     b.setAttribute('aria-pressed', String(b.dataset.dim === selected?.id))
   }
-  $('suggestion').textContent = !total
-    ? '回原对话让 AI 帮我选卷或检查 Skill 安装范围。'
-    : selected
-      ? selected.label + '（' + selected.id + '） · ' + selected.count + ' 题，开关两组共 ' + (2 * selected.count) + ' 次作答，另加 2 次探针。'
-      : '任选一个领域，或回原对话说「帮我选卷」。先报用量，确认后再跑。'
+  if (!total) {
+    $('suggestion').textContent = '回原对话让 AI 帮我选卷或检查 Skill 安装范围。'
+  } else if (selected) {
+    const bits = [
+      selected.label + '（' + selected.id + '）',
+      selected.count + ' 题 · 开关共 ' + (2 * selected.count) + ' 次作答 + 2 次探针',
+    ]
+    if (selected.est_minutes) {
+      bits.push('串行参考约 ' + selected.est_minutes + ' 分钟' + (selected.est_tokens_median ? ' / ' + fmtTokens(selected.est_tokens_median) : ''))
+    }
+    bits.push(selected.needs_media ? '需 FFmpeg' : '无需 FFmpeg')
+    $('suggestion').textContent = bits.join(' · ')
+  } else {
+    $('suggestion').textContent = '任选一个场景或领域，或回原对话说「帮我选卷」。先报用量，确认后再跑。'
+  }
   $('copy-bench').title = selected ? '复制 ' + selected.id + ' 跑分请求' : '复制问 AI 跑分'
 }
 for (const form of forms) {
-  const b = button($('bench-dims'),form.label,() => selectForm(form),'dim-chip')
+  const b = button($('bench-dims'),form.label,() => selectForm(form),'dim-chip' + (form.group === 'quick' ? ' quick-chip' : ''))
   b.dataset.dim = form.id
-  b.title = form.id + ' · ' + form.count + ' 题'
+  b.title = form.id + ' · ' + form.count + ' 题' + (form.est_minutes ? ' · ~' + form.est_minutes + ' 分钟' : '')
   b.disabled = !total
 }
 selectForm(null)

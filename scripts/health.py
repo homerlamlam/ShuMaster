@@ -26,7 +26,10 @@ from health_clients import (
 )
 from local_io import read_json, write_json, write_records
 from local_profile import profile
+import optimize
 from overlap import find_overlap_groups
+from scan_cache import ScanCache
+import skill_match
 
 BASE = Path(__file__).resolve().parents[1]
 STALE_DAYS = 90
@@ -571,9 +574,14 @@ def compare_scans(health_dir=None, old_id=None, new_id=None):
 
 
 class Audit(ClientScannerMixin):
-    def __init__(self, home=None, workspace=None):
+    def __init__(self, home=None, workspace=None, use_cache=None):
         self.home = Path(home or Path.home())
         self.workspace = Path(workspace).resolve() if workspace else None
+        self.xdg = (
+            Path(os.getenv("XDG_CONFIG_HOME") or self.home / ".config")
+            if home is None
+            else self.home / ".config"
+        )
         self.cod = (
             Path(os.getenv("CODEX_HOME") or self.home / ".codex")
             if home is None
@@ -584,8 +592,14 @@ class Audit(ClientScannerMixin):
             if home is None
             else self.home / ".claude"
         )
-        self.gem = self.home / ".gemini"
+        self.gem = (
+            Path(os.getenv("GEMINI_CLI_HOME") or self.home / ".gemini")
+            if home is None
+            else self.home / ".gemini"
+        )
         self.agy = self.gem / "antigravity-cli"
+        self._cache = ScanCache(enabled=(home is None) if use_cache is None else bool(use_cache))
+        self._cache_seen = set()
         self.files = {}
         self.alias = {}
         self.desktop = (0, [])
@@ -605,6 +619,7 @@ class Audit(ClientScannerMixin):
         self.sources = defaultdict(set)
         self.seen = set()
         self.sources_by_thread = set()
+        self._system_dedup = {}
 
     def add(self, f, kind, client, plugin="", *, canonical=None, details=None):
         if f.name.lower() != "skill.md":
@@ -614,6 +629,15 @@ class Audit(ClientScannerMixin):
             key = norm(path)
             if key not in self.files:
                 x = details if details is not None else profile(f)
+                if kind == "系统":
+                    dedup_key = (client, x["name"].casefold(), x["hash"])
+                    existing = self._system_dedup.get(dedup_key)
+                    if existing is not None:
+                        alias = key if f == path else norm(f)
+                        self.alias[alias] = self.alias[key] = existing
+                        self.sources[existing].add(client)
+                        return
+                    self._system_dedup[dedup_key] = key
                 x.update(group=kind, plugin=plugin, desktop=False)
                 self.files[key] = x
                 self.byname[x["name"].casefold()].add(key)
@@ -785,6 +809,7 @@ class Audit(ClientScannerMixin):
             guide = disable_guide(r, plugin_summary)
             if guide:
                 r["disable_guide"] = guide
+            r["bench_match"] = skill_match.match_skill(r)
         visibility_info = dict(
             codex=dict(
                 has_snapshot=has_codex_snapshot,
@@ -831,7 +856,7 @@ class Audit(ClientScannerMixin):
             overlap_groups=len(overlap_groups),
         )
         headline = build_headline(rows, total, visibility_info, plugin_summary)
-        return dict(
+        audit = dict(
             date=today,
             rows=rows,
             summary=total,
@@ -853,6 +878,8 @@ class Audit(ClientScannerMixin):
             ),
             source="local",
         )
+        audit["optimization"] = optimize.build_optimization_plan(audit)
+        return audit
 
     def run(self):
         self.codex()
@@ -861,17 +888,17 @@ class Audit(ClientScannerMixin):
         return self.summarize()
 
 
-def scan(dest=None, briefs=None, workspace=None):
-    return scan_report(dest, briefs, workspace)[0]
+def scan(dest=None, briefs=None, workspace=None, use_cache=None):
+    return scan_report(dest, briefs, workspace, use_cache=use_cache)[0]
 
 
-def scan_report(dest=None, briefs=None, workspace=None):
+def scan_report(dest=None, briefs=None, workspace=None, use_cache=None):
     dest = dest or BASE / "health" / (
         dt.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:5]
     )
     dest.mkdir(parents=True, exist_ok=False)
     try:
-        audit = Audit(workspace=workspace).run()
+        audit = Audit(workspace=workspace, use_cache=use_cache).run()
         if briefs:
             keep = {
                 r["hash"]: briefs[r["hash"]] for r in audit["rows"] if r["hash"] in briefs

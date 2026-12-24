@@ -86,21 +86,39 @@ def claude_models():
     """Read only model IDs from an explicitly configured compatible client."""
     names = ["ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL",
              "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL"]
+    raw_cfg = {}
     config = {}
     path = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
     if path.is_file():
         try:
-            config = json.loads(path.read_text("utf-8-sig")).get("env", {})
+            loaded = json.loads(path.read_text("utf-8-sig"))
+            if isinstance(loaded, dict):
+                raw_cfg = loaded
+                config = loaded.get("env", {})
         except (OSError, ValueError, AttributeError):
+            raw_cfg = {}
             config = {}
     if not isinstance(config, dict):
         config = {}
     if not os.environ.get("ANTHROPIC_BASE_URL", config.get("ANTHROPIC_BASE_URL")):
         return presets()["claude"]
     ids = [os.environ.get(k, config.get(k)) for k in names]
-    rows = [(m, m, "") for m in ids if isinstance(m, str) and MODEL_ID.fullmatch(m)
-            and not m.lower().startswith(("sk-", "api-", "token-"))]
-    return choices("claude", rows) if rows else {}
+    if isinstance(raw_cfg.get("model"), str):
+        ids.append(raw_cfg["model"])
+    seen = set()
+    rows = []
+    for m in ids:
+        if (
+            isinstance(m, str)
+            and m not in seen
+            and MODEL_ID.fullmatch(m)
+            and not m.lower().startswith(("sk-", "api-", "token-"))
+        ):
+            seen.add(m)
+            rows.append((m, m, ""))
+    if rows:
+        return choices("claude", rows)
+    return {"default": dict(label="客户端默认模型", options={"default": ["default", "default"]})}
 
 
 def parse(agent, raw):

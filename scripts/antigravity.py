@@ -8,10 +8,18 @@ import platform_utils
 BUILTINS = {
     "agy-customizations",
     "antigravity-guide",
+    "automation",
     "conversations",
+    "generative_ui",
+    "mcp-app-development",
+    "migrate-agent-settings",
+    "migrate-workflows",
+    "plugin",
     "run-workflow",
     "swarm_monitor",
     "swarm_pane",
+    "theme",
+    "ui-plugin-navigation",
 }
 METHOD = "agy probe self-report + workspace masks + tool audit (no init.skills)"
 COMMAND = "python solve.py"
@@ -52,9 +60,34 @@ def directories():
             ".agents/skills",
             ".gemini/config/skills",
             ".gemini/antigravity-cli/skills",
+            ".gemini/antigravity-cli/builtin/skills",
+            ".gemini/antigravity/skills",
+            ".gemini/antigravity/builtin/skills",
             ".gemini/skills",
         )
     ]
+
+
+def allow_skill_reads():
+    """Return read_file(...) allow rules strictly scoped to local Skill directories."""
+    allowed = set()
+    for base in directories():
+        if not base.exists():
+            continue
+        allowed.add(base.as_posix())
+        try:
+            for entry in base.iterdir():
+                if entry.is_symlink() or (
+                    os.name == "nt" and entry.exists() and entry.resolve() != entry.absolute()
+                ):
+                    try:
+                        real = entry.resolve(strict=True)
+                        allowed.add(real.as_posix())
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return [f"read_file({p})" for p in sorted(allowed)]
 
 
 def local_names():
@@ -247,12 +280,22 @@ class Antigravity(Native):
     def call(self, arm, wd, prompt, limit, log, probe=False):
         blocked = self.blocked if arm == "off" else []
         masks(wd, blocked, True)
-        settings = {"permissions": {"allow": [f"command({COMMAND})"]}}
-        if arm == "off":
-            settings["permissions"]["deny"] = [
-                "read_file(" + p.as_posix() + ")"
-                for p in directories() + [wd / ".agents/skills"]
-            ]
+        if arm == "on":
+            settings = {
+                "permissions": {
+                    "allow": [f"command({COMMAND})", *allow_skill_reads()],
+                }
+            }
+        else:
+            settings = {
+                "permissions": {
+                    "allow": [f"command({COMMAND})"],
+                    "deny": [
+                        "read_file(" + p.as_posix() + ")"
+                        for p in directories() + [wd / ".agents/skills"]
+                    ],
+                }
+            }
         cmd = [
             *self.exe,
             "--mode",
