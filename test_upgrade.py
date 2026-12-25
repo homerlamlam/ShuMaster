@@ -290,6 +290,172 @@ class UpgradeTests(unittest.TestCase):
             fallback = model_catalog.claude_models()
             self.assertEqual(set(fallback), {"default"})
 
+    def test_codex_extension_discovery_and_runner_resolution(self):
+        import advanced
+        import bench
+
+        exe_name = "codex.exe" if platform_utils.is_windows() else "codex"
+        older = save(
+            self.root / f".vscode/extensions/openai.chatgpt-26.1001.1/bin/arch/{exe_name}",
+            "binary",
+        )
+        newer = save(
+            self.root / f".vscode/extensions/openai.chatgpt-26.1021.22027/bin/arch/{exe_name}",
+            "binary",
+        )
+        os.utime(older, (1_700_000_000, 1_700_000_000))
+        os.utime(newer, (1_700_000_100, 1_700_000_100))
+
+        with (
+            patch("platform_utils.shutil.which", return_value=None),
+            patch.dict(os.environ, {"LOCALAPPDATA": str(self.root / "Local"), "APPDATA": str(self.root / "Roaming")}, clear=False),
+        ):
+            found = platform_utils.client_path("codex", home=self.root)
+            self.assertEqual(found, str(newer))
+
+        with (
+            patch("platform_utils.shutil.which", return_value=None),
+            patch("shutil.which", return_value=None),
+            patch("pathlib.Path.home", return_value=self.root),
+            patch.dict(os.environ, {"LOCALAPPDATA": str(self.root / "Local"), "APPDATA": str(self.root / "Roaming")}, clear=True),
+        ):
+            self.assertEqual(advanced.command(["--test"])[0], str(newer))
+            self.assertEqual(bench.codex_exe(), str(newer))
+            self.assertEqual(native.select("auto"), "codex")
+
+    def test_agy_plugin_skills_discovered_and_disabled_skipped(self):
+        ws = self.root / "repo"
+        # Marketplace plugin with numeric dir ID and human-readable plugin.json name
+        save(
+            self.root / ".gemini/config/plugins/-1870732469/plugin.json",
+            json.dumps({"name": "gdrive-plugin"}),
+        )
+        save(
+            self.root / ".gemini/config/plugins/-1870732469/skills/drive-search/SKILL.md",
+            "---\nname: drive-search\ndescription: Search Google Drive files.\n---\n",
+        )
+        # Disabled plugin (shipped disabled in plugin.json) must be skipped
+        save(
+            self.root / ".gemini/config/plugins/shipped-off/plugin.json",
+            json.dumps({"name": "shipped-off", "disabled": True}),
+        )
+        save(
+            self.root / ".gemini/config/plugins/shipped-off/skills/hidden-skill/SKILL.md",
+            "---\nname: hidden-skill\ndescription: Should not load.\n---\n",
+        )
+        # Built-in plugin skill
+        save(
+            self.root / ".gemini/antigravity/builtin/plugins/core-pack/plugin.json",
+            json.dumps({"name": "core-pack"}),
+        )
+        save(
+            self.root / ".gemini/antigravity/builtin/plugins/core-pack/skills/core-helper/SKILL.md",
+            "---\nname: core-helper\ndescription: Builtin plugin helper.\n---\n",
+        )
+        # Workspace plugin skill
+        save(
+            ws / ".agents/plugins/team-kit/plugin.json",
+            json.dumps({"name": "team-kit"}),
+        )
+        save(
+            ws / ".agents/plugins/team-kit/skills/team-lint/SKILL.md",
+            "---\nname: team-lint\ndescription: Team lint workflow.\n---\n",
+        )
+
+        res = health.Audit(self.root, workspace=ws).run()
+        by_name = {r["name"]: r for r in res["rows"]}
+        self.assertIn("drive-search", by_name)
+        self.assertEqual(by_name["drive-search"]["group"], "插件")
+        self.assertEqual(by_name["drive-search"]["plugin"], "gdrive-plugin")
+        self.assertIn("Antigravity", by_name["drive-search"]["clients"])
+        self.assertNotIn("hidden-skill", by_name)
+        self.assertIn("core-helper", by_name)
+        self.assertEqual(by_name["core-helper"]["group"], "系统")
+        self.assertIn("team-lint", by_name)
+        self.assertEqual(by_name["team-lint"]["group"], "项目")
+
+    def test_papers_disclose_network_dependency(self):
+        for net_form in ("pro", "all", "finance", "fin", "domains-all"):
+            self.assertTrue(papers.needs_network(net_form), net_form)
+        for offline_form in ("screen", "quick", "code", "dev", "sec", "sci", "ind", "mat", "med", "off", "sheets", "office"):
+            self.assertFalse(papers.needs_network(offline_form), offline_form)
+        info = web_report.papers_info()
+        self.assertTrue(info["fin"]["needs_network"])
+        self.assertTrue(info["domains-all"]["needs_network"])
+        self.assertIn("联网", info["fin"]["scope"])
+        self.assertIn("联网", info["domains-all"]["scope"])
+        self.assertFalse(info["dev"]["needs_network"])
+
+    def test_results_page_surfaces_zero_read_short_form_and_ceiling_warnings(self):
+        import results_page
+
+        def make_rows(n, *, read_first=False, off_score=70.0, on_score=70.0, skill=""):
+            rows = []
+            for i in range(n):
+                rec = "karpathy-guidelines" if (read_first and i == 0) else ""
+                status = (
+                    ("有读取或激活记录" if rec else "未检测到指定项读取")
+                    if skill
+                    else "自主选择"
+                )
+                rows.append(
+                    dict(
+                        task=f"t{i}",
+                        off=dict(
+                            model="gemini-4-neon-medium", effort="default", prompt_hash="h",
+                            seconds=10.0, total=100, input_tokens=100, cached_input_tokens=0,
+                            output_tokens=0, uncached_plus_output=100, passed=1, tests=1,
+                            score=off_score, continuous=off_score, reads="", injected="",
+                            skill_count=0, assignment_status="关闭", skill_records="",
+                        ),
+                        on=dict(
+                            model="gemini-4-neon-medium", effort="default", prompt_hash="h",
+                            seconds=12.0, total=110, input_tokens=110, cached_input_tokens=0,
+                            output_tokens=0, uncached_plus_output=110, passed=1, tests=1,
+                            score=on_score, continuous=on_score, reads=rec, injected="",
+                            skill_count=10, assignment_status=status, skill_records=rec,
+                        ),
+                    )
+                )
+            return rows
+
+        def make_summary(n, *, reads=0, off_score=70.0, on_score=70.0):
+            return dict(
+                off=dict(seconds=10.0 * n, commands=n, total=100 * n, input_tokens=100 * n, cached_input_tokens=0, output_tokens=0, uncached_plus_output=100 * n, passed=n, tests=n, score=off_score, continuous=off_score, median_seconds=10.0, reads=0, full=n if off_score == 100 else 0),
+                on=dict(seconds=12.0 * n, commands=n, total=110 * n, input_tokens=110 * n, cached_input_tokens=0, output_tokens=0, uncached_plus_output=110 * n, passed=n, tests=n, score=on_score, continuous=on_score, median_seconds=12.0, reads=reads, full=n if on_score == 100 else 0),
+                score=dict(delta=on_score - off_score, win=0, tie=n, loss=0, sign_p=1.0),
+                continuous=dict(delta=on_score - off_score, win=0, tie=n, loss=0, sign_p=1.0),
+                wall=20.0,
+                with_grading=22.0,
+            )
+
+        out = self.root / "rep1"
+        out.mkdir()
+        results_page.render(
+            out,
+            make_rows(3, read_first=False, off_score=96.0, on_score=96.0),
+            make_summary(3, reads=0, off_score=96.0, on_score=96.0),
+            dict(provider="agy", workers=2, profile="screen", skill=""),
+        )
+        html_short_zero = (out / "index.html").read_text("utf8")
+        self.assertIn("零触发提示", html_short_zero)
+        self.assertIn("--skill", html_short_zero)
+        self.assertIn("短卷波动提示", html_short_zero)
+        self.assertIn("高分天花板提示", html_short_zero)
+
+        out2 = self.root / "rep2"
+        out2.mkdir()
+        results_page.render(
+            out2,
+            make_rows(7, read_first=True, off_score=70.0, on_score=80.0, skill="karpathy-guidelines"),
+            make_summary(7, reads=1, off_score=70.0, on_score=80.0),
+            dict(provider="agy", workers=2, profile="dev", skill="karpathy-guidelines"),
+        )
+        html_normal = (out2 / "index.html").read_text("utf8")
+        self.assertNotIn("零触发提示", html_normal)
+        self.assertNotIn("短卷波动提示", html_normal)
+        self.assertNotIn("高分天花板提示", html_normal)
+
 
 if __name__ == "__main__":
     unittest.main()

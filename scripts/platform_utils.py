@@ -20,35 +20,75 @@ def user_cache_dir() -> Path:
     return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "ShuMaster"
 
 
-def client_path(name):
+def client_path(name, home=None):
     """Resolve CLI presence across PATH and common installer directories without launching."""
     path = shutil.which(name)
     if path:
         return path
-    home = Path.home()
+    if home is not None:
+        root = Path(home)
+    else:
+        try:
+            root = Path.home()
+        except RuntimeError:
+            return None
     candidates = []
     if is_windows():
-        local = Path(os.environ.get("LOCALAPPDATA", home / "AppData/Local"))
-        appdata = Path(os.environ.get("APPDATA", home / "AppData/Roaming"))
+        local = (
+            Path(os.environ.get("LOCALAPPDATA", root / "AppData/Local"))
+            if home is None
+            else root / "AppData/Local"
+        )
+        appdata = (
+            Path(os.environ.get("APPDATA", root / "AppData/Roaming"))
+            if home is None
+            else root / "AppData/Roaming"
+        )
         if name == "agy":
             candidates.append(local / "agy/bin/agy.exe")
+        if name == "codex":
+            candidates.extend([
+                local / "Programs/codex/codex.exe",
+                local / "Microsoft/WinGet/Links/codex.exe",
+            ])
         candidates.extend([
             appdata / "npm" / f"{name}.cmd",
             appdata / "npm" / f"{name}.exe",
-            home / ".local/bin" / f"{name}.exe",
-            home / ".cargo/bin" / f"{name}.exe",
+            root / ".local/bin" / f"{name}.exe",
+            root / ".cargo/bin" / f"{name}.exe",
         ])
     else:
+        candidates.append(root / ".local/bin" / name)
+        if home is None:
+            candidates.extend([
+                Path("/opt/homebrew/bin") / name,
+                Path("/usr/local/bin") / name,
+            ])
         candidates.extend([
-            home / ".local/bin" / name,
-            Path("/opt/homebrew/bin") / name,
-            Path("/usr/local/bin") / name,
-            home / ".npm-global/bin" / name,
-            home / ".bun/bin" / name,
+            root / ".npm-global/bin" / name,
+            root / ".bun/bin" / name,
+            root / ".cargo/bin" / name,
         ])
     for candidate in candidates:
         if candidate.is_file():
             return str(candidate)
+    if name == "codex":
+        exe_name = "codex.exe" if is_windows() else "codex"
+        ext_matches = []
+        for ext_dir in (
+            ".vscode/extensions",
+            ".vscode-insiders/extensions",
+            ".cursor/extensions",
+            ".windsurf/extensions",
+        ):
+            base = root / ext_dir
+            if base.is_dir():
+                ext_matches.extend(
+                    p for p in base.glob(f"openai.chatgpt-*/bin/*/{exe_name}") if p.is_file()
+                )
+        if ext_matches:
+            newest = max(ext_matches, key=lambda p: (p.stat().st_mtime, str(p)))
+            return str(newest)
     return None
 
 

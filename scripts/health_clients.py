@@ -648,6 +648,49 @@ class ClientScannerMixin:
         except (OSError, RuntimeError):
             self.errors += 1
 
+    def _add_agy_plugins(self, base, kind):
+        if not base.is_dir():
+            return
+        try:
+            root = base.resolve()
+            entries = sorted(base.iterdir(), key=lambda p: p.name)
+        except OSError:
+            self.errors += 1
+            return
+        for plugin_dir in entries:
+            try:
+                if not plugin_dir.is_dir() or ".." in plugin_dir.parts:
+                    continue
+                if not plugin_dir.resolve().is_relative_to(root):
+                    continue
+                skills_dir = plugin_dir / "skills"
+                if not skills_dir.is_dir():
+                    continue
+                meta = {}
+                for rel in (
+                    "plugin.json",
+                    ".antigravity-plugin/plugin.json",
+                    ".gemini-plugin/plugin.json",
+                    ".claude-plugin/plugin.json",
+                ):
+                    manifest = plugin_dir / rel
+                    if manifest.is_file():
+                        loaded = json.loads(manifest.read_bytes())
+                        if isinstance(loaded, dict):
+                            meta = loaded
+                        break
+                if meta.get("disabled") is True:
+                    continue
+                raw_name = meta.get("name")
+                label = (
+                    ""
+                    if kind == "系统"
+                    else (raw_name.strip() if isinstance(raw_name, str) and raw_name.strip() else plugin_dir.name)
+                )
+                self._add_folder(skills_dir, kind, "Antigravity", label)
+            except (OSError, ValueError, TypeError):
+                self.errors += 1
+
     def discover(self, workspace=None):
         ws = Path(workspace).resolve() if workspace is not None else self.workspace
         xdg = getattr(self, "xdg", self.home / ".config")
@@ -677,6 +720,8 @@ class ClientScannerMixin:
         if ws is not None and ws.is_dir():
             for rel, client in WORKSPACE_SKILL_DIRS:
                 self._add_folder(ws / rel, "项目", client)
+            for rel in (".agents/plugins", "_agents/plugins"):
+                self._add_agy_plugins(ws / rel, "项目")
         for base, client in [
             (self.cod / "skills/.system", "Codex"),
             (self.agy / "builtin/skills", "Antigravity"),
@@ -684,6 +729,17 @@ class ClientScannerMixin:
             (self.home / ".cursor/skills-cursor", "Cursor"),
         ]:
             self._add_folder(base, "系统", client)
+        for base in (
+            self.agy / "builtin/plugins",
+            self.gem / "antigravity/builtin/plugins",
+        ):
+            self._add_agy_plugins(base, "系统")
+        for base in (
+            self.gem / "config/plugins",
+            self.agy / "plugins",
+            self.gem / "antigravity/plugins",
+        ):
+            self._add_agy_plugins(base, "插件")
         cache = self.cod / "plugins/cache"
         prefix = norm(cache) + "/"
         for f in self.desktop[1]:

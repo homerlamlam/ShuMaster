@@ -1,7 +1,7 @@
 """Native Claude Code & Gemini CLI runners. Authentication belongs to the CLI."""
 
 from pathlib import Path
-import os, sys, re, json, time, shutil, subprocess as sp, hashlib
+import os, sys, re, json, time, subprocess as sp, hashlib
 import advanced as a
 import platform_utils
 
@@ -28,10 +28,10 @@ def select(agent):
             ("gemini", "GEMINI_CLI"),
             ("codex", "CODEX_THREAD_ID"),
         ]
-        if os.environ.get(k) and shutil.which(n)
+        if os.environ.get(k) and platform_utils.client_path(n)
     ]
     if not hits:
-        hits = [n for n in ("claude", "gemini", "codex", "agy") if shutil.which(n)]
+        hits = [n for n in ("claude", "gemini", "codex", "agy") if platform_utils.client_path(n)]
     require(len(hits) == 1, "Please specify --agent agy, codex, claude or gemini")
     return hits[0]
 

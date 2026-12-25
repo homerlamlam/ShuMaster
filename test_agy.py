@@ -157,13 +157,19 @@ class TestAgy(unittest.TestCase):
             skill_dir.mkdir(parents=True)
             builtin_dir = root / ".gemini/antigravity/builtin/skills"
             builtin_dir.mkdir(parents=True)
+            plugin_skill_dir = root / ".gemini/config/plugins/my-plugin/skills"
+            (plugin_skill_dir / "plug-skill").mkdir(parents=True)
+            (plugin_skill_dir / "plug-skill/SKILL.md").write_text("---\nname: plug-skill\ndescription: x\n---\n", "utf8")
             real_target = root / "external_skill"
             real_target.mkdir()
             (real_target / "SKILL.md").write_text("---\nname: ext\ndescription: x\n---\n", "utf8")
             with patch("pathlib.Path.home", return_value=root):
                 rules = ag.allow_skill_reads()
                 self.assertIn(f"read_file({skill_dir.as_posix()})", rules)
+                self.assertIn(f"read_file({skill_dir.as_posix()}/*)", rules)
                 self.assertIn(f"read_file({builtin_dir.as_posix()})", rules)
+                self.assertIn(f"read_file({plugin_skill_dir.as_posix()})", rules)
+                self.assertIn("plug-skill", ag.local_names())
                 self.assertFalse(any("external_skill" in r for r in rules))
 
                 # Capture settings passed to subprocess.run for both ON and OFF arms

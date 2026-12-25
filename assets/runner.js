@@ -32,6 +32,7 @@ function selectForm(form) {
       bits.push('串行参考约 ' + selected.est_minutes + ' 分钟' + (selected.est_tokens_median ? ' / ' + fmtTokens(selected.est_tokens_median) : ''))
     }
     bits.push(selected.needs_media ? '需 FFmpeg' : '无需 FFmpeg')
+    if (selected.needs_network) bits.push('含 2 题联网')
     $('suggestion').textContent = bits.join(' · ')
   } else {
     $('suggestion').textContent = '任选一个场景或领域，或回原对话说「帮我选卷」。先报用量，确认后再跑。'

@@ -2,21 +2,26 @@
 
 import json
 import re
-import shutil
 import subprocess as sp
 import threading
 import time
 from pathlib import Path
+
+import platform_utils
 
 
 class InventoryPending(ValueError):
     """Plugin discovery failed to settle within one app-server session."""
 
 
+def codex_exe():
+    return platform_utils.client_path("codex")
+
+
 def list_skills(cwd, flags):
     """Read metadata only. No thread or model turn is started."""
     with sp.Popen(
-        [shutil.which("codex"), "app-server", *flags],
+        [codex_exe(), "app-server", *flags],
         cwd=cwd,
         stdin=sp.PIPE,
         stdout=sp.PIPE,

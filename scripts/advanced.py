@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import subprocess as sp
 import time
 from collections import Counter
@@ -78,7 +77,7 @@ EFFORT = "medium"
 
 def command(flags):
     return [
-        shutil.which("codex"),
+        platform_utils.client_path("codex"),
         "exec",
         "--skip-git-repo-check",
         "--sandbox",

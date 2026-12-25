@@ -160,15 +160,37 @@ def render(out, rows, m, config, links=None):
     if config.get("regraded"):
         explain = "离线复判 · 沿用原作答、用量和耗时，未重新调用模型。" + explain
 
-    network = ""
+    notes = []
     clean = m.get("continuous_offline") or m.get("continuous_28")
     if clean:
         excluded = sum(row["task"] in NETWORK_TASKS for row in rows)
-        network = (
+        notes.append(
             f'<p class="note-line">排除 {excluded} 道依赖联网取数的供需题后，'
             f"余下 {len(rows) - excluded} 题的连续分为"
             f"关闭组 {clean['off']:.2f} 分，开启组 {clean['on']:.2f} 分。</p>"
         )
+    if recorded == 0:
+        if skill:
+            notes.append(
+                f'<p class="note-line">零触发提示：开启组全程未检测到指定 Skill（{escape(skill)}）的读取或激活记录，'
+                "当前分差仅反映同模型随机波动，请核对该 Skill 在当前客户端是否可见或换用更匹配的卷型。</p>"
+            )
+        else:
+            notes.append(
+                f'<p class="note-line">零触发提示：开启组全程未读取或激活任何 Skill（0 / {len(rows)} 题），'
+                "当前分差仅反映同模型随机波动，不能证明已装 Skill 无效；如需验证特定 Skill 效用，请追加 --skill 指定名称定向复测。</p>"
+            )
+    if len(rows) <= 5:
+        notes.append(
+            f'<p class="note-line">短卷波动提示：本卷仅 {len(rows)} 题且每组单次采样，'
+            "模型自身随机波动可能较大，请结合逐题交付物与读取记录复核，勿仅凭单次总分差决定删留。</p>"
+        )
+    if m["off"]["continuous"] >= 95.0:
+        notes.append(
+            f'<p class="note-line">高分天花板提示：关闭组连续分已达 {m["off"]["continuous"]:.2f} 分，'
+            "剩余提分空间有限，较难测出正向增益。</p>"
+        )
+    network = "".join(notes)
 
     if is_rich:
         method_html = (

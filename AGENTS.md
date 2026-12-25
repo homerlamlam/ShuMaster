@@ -42,7 +42,7 @@
    - 优先使用当前对话所属客户端。仅在用户希望跑分或查询模型时执行 `python -B -X utf8 doctor.py models --agent <codex|claude|gemini|agy>`。
    - 严格使用返回的 `options[强度]` 二元组 `[model_id, effort]` 传给 `--model` 和 `--effort`（例如 `agy` 已把强度编入模型 ID 如 `gemini-4-neon-medium`，此时 `--effort` 必须传 `default`）。保留供应商前缀，不可假设预置清单代表登录权限；无法确定当前模型时在对话中澄清。
 4. **按卷型检查依赖**：执行 `python -B -X utf8 run30.py check --agent <客户端> --model <具体ID> --effort <强度> --form <卷名>`。
-   - 不含音视频题的卷型（如 `screen`、`sheets`、`office`、`code`、`finance`、`science`、`design`、`energy`、`operations` 以及公开领域卷 `sci`、`sec`、`ind`、`fin`、`off`、`dev`、`mat`）只需 `uv`（Codex 另需 `git`）；含音视频题的卷型（`quick`、`pro`、`med`、`domains-all`、视频四档、`all`）另需 `ffmpeg` 和 `ffprobe`。
+   - 不含音视频题的卷型（如 `screen`、`sheets`、`office`、`code`、`finance`、`science`、`design`、`energy`、`operations` 以及公开领域卷 `sci`、`sec`、`ind`、`fin`、`off`、`dev`、`mat`）只需 `uv`（Codex 另需 `git`）；含音视频题的卷型（`quick`、`pro`、`med`、`domains-all`、视频四档、`all`）另需 `ffmpeg` 和 `ffprobe`。注意 `pro`、`all`、`finance`、`fin`、`domains-all` 含 2 道联网取数的供需题（`needs_network: true`，报告会自动单列剔除这两题后的纯离线对照分）；若处于无网/严格离线环境，优先推荐 `screen`、`quick`、`code`、`dev`、`sheets`、`office`、`sci`、`sec`、`ind`、`mat`、`med`。
    - 首次正式跑分时，`uv` 会自动联网下载 Python 3.12.14 与 `env.txt` 中的隔离依赖包（约数百 MB），完成后缓存至 `.envs/` 目录供后续复跑共享。
 5. **确认前必须交代清楚**：在原对话里明确列出：
    - 客户端、具体模型、推理强度、卷型、题数、两组正式作答次数、额外双探针及可能重试；

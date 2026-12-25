@@ -182,12 +182,16 @@ def papers_info(include_experimental=False):
         else:
             scope = "实验性卷型（尚未验证真实模型区分度）"
         est = papers.estimate(key)
+        has_net = papers.needs_network(key)
+        if has_net and "联网" not in scope:
+            scope += "（含 2 道联网供需题，报告另附纯离线对照分）"
         result[key] = dict(
             title=standard.get(key) or papers.SPECIAL[key].get("title", key),
             category=category,
             experimental=key in papers.EXPERIMENTAL,
             requires_external_assets=key in papers.DOMAINS or key in papers.LOCAL,
             needs_media=papers.needs_media(key),
+            needs_network=has_net,
             questions=n,
             answers=2 * n,
             probes=2,

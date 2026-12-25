@@ -23,6 +23,7 @@ def _entry(key, label, count, group):
         est_tokens_median=est["tokens_median"],
         est_is_scaled=est["estimated"],
         needs_media=papers.needs_media(key),
+        needs_network=papers.needs_network(key),
     )
 
 

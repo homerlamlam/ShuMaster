@@ -85,6 +85,16 @@ def needs_media(profile):
     )
 
 
+NETWORK_TASKS = frozenset(("shock-analysis-demand", "shock-analysis-supply"))
+
+
+def needs_network(profile):
+    """Return True when the selected form contains tasks that fetch live external data."""
+    if profile not in PROFILES:
+        raise ValueError("Unknown form")
+    return bool(NETWORK_TASKS.intersection(read(profile)["chosen"]))
+
+
 def validate():
     # Verify all cross-paper relationships against the same fresh selections.
     forms = {key: read(key) for key in PROFILES}

@@ -54,8 +54,9 @@ def safe(name):
 
 
 def directories():
-    return [
-        Path.home() / p
+    home = Path.home()
+    roots = [
+        home / p
         for p in (
             ".agents/skills",
             ".gemini/config/skills",
@@ -66,28 +67,66 @@ def directories():
             ".gemini/skills",
         )
     ]
+    for rel in (
+        ".gemini/config/plugins",
+        ".gemini/antigravity-cli/plugins",
+        ".gemini/antigravity/plugins",
+        ".gemini/antigravity-cli/builtin/plugins",
+        ".gemini/antigravity/builtin/plugins",
+    ):
+        plugin_root = home / rel
+        if not plugin_root.is_dir():
+            continue
+        try:
+            for entry in sorted(plugin_root.iterdir(), key=lambda p: p.name):
+                skills_dir = entry / "skills"
+                if entry.is_dir() and skills_dir.is_dir():
+                    roots.append(skills_dir)
+        except OSError:
+            continue
+    return roots
+
+
+def _read_rules(paths):
+    rules = set()
+    for p in paths:
+        posix = p.as_posix().rstrip("/")
+        rules.add(f"read_file({posix})")
+        rules.add(f"read_file({posix}/*)")
+        native_str = str(p).rstrip("\\/")
+        if "\\" in native_str:
+            rules.add(f"read_file({native_str})")
+            rules.add(f"read_file({native_str}\\*)")
+    return sorted(rules)
 
 
 def allow_skill_reads():
     """Return read_file(...) allow rules strictly scoped to local Skill directories."""
-    allowed = set()
+    allowed = []
+    seen = set()
+
+    def _add(p: Path):
+        key = str(p)
+        if key not in seen:
+            seen.add(key)
+            allowed.append(p)
+
     for base in directories():
         if not base.exists():
             continue
-        allowed.add(base.as_posix())
+        _add(base)
         try:
             for entry in base.iterdir():
                 if entry.is_symlink() or (
                     os.name == "nt" and entry.exists() and entry.resolve() != entry.absolute()
                 ):
                     try:
-                        real = entry.resolve(strict=True)
-                        allowed.add(real.as_posix())
+                        _add(entry.resolve(strict=True))
                     except OSError:
                         continue
         except OSError:
             continue
-    return [f"read_file({p})" for p in sorted(allowed)]
+    return _read_rules(allowed)
 
 
 def local_names():
@@ -290,10 +329,7 @@ class Antigravity(Native):
             settings = {
                 "permissions": {
                     "allow": [f"command({COMMAND})"],
-                    "deny": [
-                        "read_file(" + p.as_posix() + ")"
-                        for p in directories() + [wd / ".agents/skills"]
-                    ],
+                    "deny": _read_rules(directories() + [wd / ".agents/skills"]),
                 }
             }
         cmd = [
