@@ -254,6 +254,14 @@ class OfflineTests(unittest.TestCase):
             ],
         )
 
+    def test_safe_export_omits_scan_and_snapshot_paths(self):
+        audit = health.Audit(self.root, workspace=self.root / "client-work").run()
+        audit["visibility"]["codex"]["cwd"] = "D:/sensitive-client/path"
+        safe = health.sanitize_audit(audit, home=self.root)
+        self.assertNotIn("sensitive-client", json.dumps(safe))
+        self.assertNotIn("client-work", json.dumps(safe))
+        self.assertIn("cwd", audit["visibility"]["codex"])
+
     def test_failed_scan_does_not_publish_or_block_retry(self):
         audit = health.Audit(self.root).run()
         dest = self.root / "new-audit"

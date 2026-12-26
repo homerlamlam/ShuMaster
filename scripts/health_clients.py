@@ -186,7 +186,7 @@ class ClientScannerMixin:
         else:
             parsed = [_parse_codex_file(p, self.home) for p, _ in to_parse]
 
-        for (path, st), rec in zip(to_parse, parsed):
+        for (path, st), rec in zip(to_parse, parsed, strict=True):
             records[path] = rec
             if rec.get("ok"):
                 cache.put(path, st, rec)

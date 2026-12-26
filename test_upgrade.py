@@ -48,6 +48,10 @@ class UpgradeTests(unittest.TestCase):
         c2 = scan_cache.ScanCache(enabled=True, path=cpath)
         self.assertEqual(c2.get(target, st), {"ok": True, "count": 3})
 
+        # Dates in cached events depend on the time zone in which they were parsed.
+        with patch("time.tzname", ("Different local zone", "Different daylight zone")):
+            self.assertIsNone(scan_cache.ScanCache(path=cpath).get(target, st))
+
         # Mutate size -> cache invalidates automatically
         save(target, "line1\nline2\n")
         st2 = target.stat()

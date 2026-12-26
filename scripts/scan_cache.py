@@ -1,6 +1,7 @@
 """Persistent incremental scan cache keyed by normalized path, size and mtime_ns."""
 
 import os
+import time
 from pathlib import Path
 
 if __package__:
@@ -10,7 +11,12 @@ else:
     import platform_utils
     from local_io import read_json, write_json
 
-CACHE_VERSION = 2
+CACHE_VERSION = 3
+
+
+def local_calendar():
+    """Cached event days use the local zone, including its daylight rules."""
+    return [os.getenv("TZ"), *time.tzname, time.timezone, time.altzone, time.daylight]
 
 
 def _active_wal(path):
@@ -30,6 +36,7 @@ class ScanCache:
 
     def __init__(self, enabled: bool = True, path: Path | None = None):
         self.enabled = bool(enabled)
+        self.calendar = local_calendar()
         self.path = Path(path) if path is not None else cache_path()
         self.entries: dict[str, dict] = {}
         self.dirty = False
@@ -39,6 +46,7 @@ class ScanCache:
                 if (
                     isinstance(raw, dict)
                     and raw.get("version") == CACHE_VERSION
+                    and raw.get("calendar") == self.calendar
                     and isinstance(raw.get("files"), dict)
                 ):
                     self.entries = raw["files"]
@@ -86,7 +94,9 @@ class ScanCache:
             return
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            write_json(self.path, {"version": CACHE_VERSION, "files": self.entries})
+            write_json(self.path, {
+                "version": CACHE_VERSION, "calendar": self.calendar, "files": self.entries,
+            })
             self.dirty = False
         except OSError:
             pass

@@ -1,6 +1,7 @@
 """Pure attribution and coverage rules. File discovery alone never proves activation."""
 
 import datetime as dt
+import hashlib
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -23,7 +24,10 @@ def origin(row, clients):
     if "/plugins/cache/" in path:
         parts = path.split("/plugins/cache/", 1)[1].split("/")
         return " · ".join([*clients, *parts[:3]])
-    return " · ".join([*clients, path.split("/skills/")[0]])
+    # Use a stable discriminator without exposing the installation path in labels.
+    base = path.rsplit("/skills/", 1)[0] if "/skills/" in path else path.rsplit("/", 2)[0]
+    suffix = hashlib.sha256(base.encode("utf8", "surrogatepass")).hexdigest()[:12]
+    return " · ".join([*clients, suffix])
 
 
 def label_plugins(rows):
@@ -105,7 +109,7 @@ def coverage(audit, today, unresolved, days):
             state = "missing"
         elif (dates and dates[0] <= cutoff.isoformat() and dates[-1] == today
               and all((dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days <= 7
-                      for a, b in zip(dates, dates[1:]) if b >= cutoff.isoformat())):
+                      for a, b in zip(dates, dates[1:], strict=False) if b >= cutoff.isoformat())):
             state = "observed_90d"
         else:
             state = "observed"

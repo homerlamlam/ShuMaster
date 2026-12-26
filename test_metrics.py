@@ -109,6 +109,7 @@ class MetricsTests(unittest.TestCase):
             x.add(self.skill(c),"插件",c,"same")
         a=x.summarize()
         self.assertEqual(len(a["plugins"]), 2)
+        self.assertFalse(any(self.home.name in name for name in a["plugins"]))
         self.assertEqual(a["budget"]["top_plugins"][0]["count"], 1)
 
     def test_unsupported_is_unknown(self):
@@ -119,7 +120,9 @@ class MetricsTests(unittest.TestCase):
 
     def test_activity_cutoff(self):
         self.skill(".codex/skills")
-        day=lambda n: (dt.date.today()-dt.timedelta(days=n)).isoformat()
+        def day(n):
+            return (dt.date.today() - dt.timedelta(days=n)).isoformat()
+
         self.audit.events=[("Codex",sid,day(n),"demo","读取成功")
                            for sid,n in (("a",0),("a",0),("b",29),("c",30),("d",-1))]
         r=self.audit.run()["rows"][0]

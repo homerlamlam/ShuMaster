@@ -30,7 +30,7 @@ from local_io import read_json, write_json, write_records
 from local_profile import est_text_tokens, profile
 import optimize
 from overlap import find_overlap_groups
-from scan_cache import ScanCache
+from scan_cache import ScanCache, local_calendar
 import skill_match
 
 BASE = Path(__file__).resolve().parents[1]
@@ -74,7 +74,7 @@ __all__ = [
 
 def row_est_tokens(row):
     name = row.get("declared_name") or row["name"]
-    prefix = (row.get("plugin") or "") + " " + name
+    prefix = (row.get("plugin_id") or row.get("plugin") or "") + " " + name
     size = row.get("description_tokens")
     if size is None:
         size = est_text_tokens(row.get("description", ""))
@@ -396,7 +396,11 @@ def sanitize_audit(audit, home=None):
             return {clean(k): clean(v) for k, v in value.items()}
         return value
 
-    return dict(clean(audit), sanitized=True)
+    safe = dict(clean(audit), sanitized=True)
+    # Scope and snapshot location are for local comparisons only.
+    safe.pop("scope", None)
+    safe.get("visibility", {}).get("codex", {}).pop("cwd", None)
+    return safe
 
 
 def export_sanitized(scan_dir, home=None):
@@ -430,7 +434,7 @@ def diff_audits(old_audit, new_audit):
     if old_scope != new_scope or old_audit.get("schema") != new_audit.get("schema"):
         return dict(available=True, comparable=False, added=[], removed=[], delta={},
                     newly_used=[], became_disable_candidates=[], visibility_change={},
-                    reason="扫描根目录、工作区或统计版本不同，不能推断安装或移除。")
+                    reason="扫描根目录、工作区、时区或统计版本不同，不能推断安装或移除。")
     old_map = {_row_diff_key(r): r for r in old_audit.get("rows", [])}
     new_map = {_row_diff_key(r): r for r in new_audit.get("rows", [])}
     added = [_row_brief(new_map[k]) for k in sorted(new_map.keys() - old_map.keys(), key=str)]
@@ -790,8 +794,6 @@ class Audit(ClientScannerMixin):
             if guide:
                 r["disable_guide"] = guide
             r["bench_match"] = skill_match.match_skill(r)
-        budget_estimate = sum(r["est_tokens"] for r in rows if "Codex" in supported_sources(r["clients"])
-                              and r.get("configured_enabled") is not False)
         visibility_info = dict(
             codex=dict(
                 has_snapshot=has_codex_snapshot,
@@ -802,7 +804,6 @@ class Audit(ClientScannerMixin):
                 budget_tokens=self.codex_vis["budget_tokens"],
                 used_tokens=self.codex_vis["used_tokens"],
                 used_chars=self.codex_vis["used_chars"],
-                estimated_full_tokens=budget_estimate,
                 omitted_count=self.codex_vis["omitted_count"],
                 warning=self.codex_vis["warning"],
                 descriptions_present=self.codex_vis["descriptions_present"],
@@ -816,6 +817,7 @@ class Audit(ClientScannerMixin):
             ),
         )
         budget_info = build_budget(rows, plugin_summary, visibility_info)
+        visibility_info["codex"]["estimated_full_tokens"] = budget_info["estimated_full_tokens"]
         overlap_groups = find_overlap_groups(rows, limit=None)
         cleanup_plan = build_cleanup_plan(rows, plugin_summary)
         total = dict(
@@ -849,6 +851,7 @@ class Audit(ClientScannerMixin):
         audit = dict(
             schema=2,
             scope=dict(workspace=str(self.workspace) if self.workspace else None,
+                       calendar=local_calendar(),
                        roots=[str(p) for p in (self.home, self.cod, self.gem, self.claude_dir, self.xdg)]),
             date=today,
             rows=rows,
