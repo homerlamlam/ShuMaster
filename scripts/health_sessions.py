@@ -22,8 +22,18 @@ def log_files(folder, pattern, stats):
 
 def project_index(roots):
     # Gemini CLI utils/paths.ts getProjectHash hashes the unmodified project root.
-    return {hashlib.sha256(str(p).encode("utf-8", errors="replace")).hexdigest(): str(p)
-            for p in roots}
+    index = {}
+    for p in roots:
+        raw = str(p)
+        variants = {raw}
+        if raw.startswith("\\\\?\\UNC\\"):
+            variants.add("\\\\" + raw[8:])
+        elif raw.startswith("\\\\?\\"):
+            variants.add(raw[4:])
+        for variant in variants:
+            key = hashlib.sha256(variant.encode("utf-8", errors="replace")).hexdigest()
+            index[key] = str(p)
+    return index
 
 
 def scoped_events(rec, projects):

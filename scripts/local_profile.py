@@ -7,6 +7,11 @@ import re
 import stat
 from itertools import islice
 
+if __package__:
+    from .platform_utils import scan_path
+else:
+    from platform_utils import scan_path
+
 MAX_BYTES = 4 * 1024 * 1024
 REF_RE = re.compile(
     r"(?<![:/\w.-])((?:scripts|references|assets)/[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8})(?![\w./-])"
@@ -212,7 +217,7 @@ def _locations(base):
                 except OSError:
                     # Still try the file so failures are counted per entry.
                     linked = True
-                path = base / entry.name / "SKILL.md"
+                path = scan_path(base / entry.name / "SKILL.md")
                 yield path, None if linked else root / entry.name / path.name
     except (FileNotFoundError, NotADirectoryError):
         return

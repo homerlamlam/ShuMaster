@@ -71,6 +71,23 @@ class DiscoveryTests(unittest.TestCase):
             self.assertEqual({r["name"] for r in a.files.values()},
                              {"portable", "nested", "review", "parent", "cline", "roo"})
 
+    def test_long_workspace_preserves_plain_log_paths(self):
+        temp = str(Path(tempfile.gettempdir()).resolve())
+        if os.name == "nt" and not temp.startswith("\\\\"):
+            temp = "\\\\?\\" + temp
+        with tempfile.TemporaryDirectory(dir=temp) as root:
+            ws = Path(root) / ("workspace-" * 15) / ("folder-" * 18)
+            f = skill(ws / ".claude/skills", "project-long")
+            plain = str(ws).removeprefix("\\\\?\\")
+            audit = health.Audit(self.home, workspace=plain)
+            audit.events = [
+                ("Claude Code", "a", "", "project-long", "显式调用", plain),
+                ("Claude Code", "b", "", str(f).removeprefix("\\\\?\\"), "读取成功", plain),
+            ]
+            report = audit.run()
+            self.assertEqual(report["summary"]["entries"], 1)
+            self.assertEqual(report["rows"][0]["sessions"], 2)
+
     def test_disabled_locations_are_not_discovered_as_modes(self):
         root = self.home / "repo"
         for base in (self.home, root):

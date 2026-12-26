@@ -36,6 +36,7 @@ if __package__:
     )
     from .health_sessions import claude_session, gemini_session, log_files, project_index, scoped_events
     from .local_profile import folder_profiles, profile
+    from .platform_utils import scan_path
     from .scan_cache import ScanCache, file_key
 else:
     from health_agy import (
@@ -66,6 +67,7 @@ else:
     )
     from health_sessions import claude_session, gemini_session, log_files, project_index, scoped_events
     from local_profile import folder_profiles, profile
+    from platform_utils import scan_path
     from scan_cache import ScanCache, file_key
 
 __all__ = [
@@ -236,7 +238,7 @@ class ClientScannerMixin:
 
     def _add_folder(self, base, kind, client, plugin=""):
         try:
-            for entry in folder_profiles(base):
+            for entry in folder_profiles(scan_path(base)):
                 if entry is None:
                     self.errors += 1
                     continue
@@ -293,7 +295,7 @@ class ClientScannerMixin:
                 self.errors += 1
 
     def discover(self, workspace=None):
-        ws = Path(workspace).resolve() if workspace is not None else self.workspace
+        ws = scan_path(workspace).resolve() if workspace is not None else self.workspace
         xdg = getattr(self, "xdg", self.home / ".config")
         ag = self.home / ".gemini"
         for base, client in [

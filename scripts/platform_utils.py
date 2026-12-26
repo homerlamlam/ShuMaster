@@ -12,6 +12,25 @@ def is_windows() -> bool:
     return os.name == "nt"
 
 
+def scan_path(path) -> Path:
+    """Allow long local/UNC scan inputs without changing Windows system settings."""
+    path = Path(path)
+    if not is_windows():
+        return path
+    raw = str(path)
+    if raw.startswith(("\\\\?\\", "\\\\.\\")):
+        return path
+    if not path.is_absolute():
+        raw = os.path.abspath(raw)
+    # Leave space for a child file or a directory search wildcard.
+    if len(raw.encode("utf-16-le", "surrogatepass")) < 480:
+        return path
+    raw = os.path.normpath(raw)
+    if raw.startswith("\\\\"):
+        return Path("\\\\?\\UNC\\" + raw[2:])
+    return Path("\\\\?\\" + raw)
+
+
 def user_cache_dir() -> Path:
     if is_windows():
         return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "ShuMaster"

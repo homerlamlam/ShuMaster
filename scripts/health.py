@@ -30,6 +30,7 @@ from local_io import read_json, write_json, write_records
 from local_profile import est_text_tokens, profile
 import optimize
 from overlap import find_overlap_groups
+from platform_utils import scan_path
 from scan_cache import ScanCache, local_calendar
 import skill_match
 
@@ -545,7 +546,7 @@ class Audit(ClientScannerMixin):
     def __init__(self, home=None, workspace=None, use_cache=None):
         self.scan_system_roots = home is None
         self.home = Path(home or Path.home())
-        self.workspace = Path(workspace).resolve() if workspace else None
+        self.workspace = scan_path(workspace).resolve() if workspace else None
         self.xdg = (
             Path(os.getenv("XDG_CONFIG_HOME") or self.home / ".config")
             if home is None

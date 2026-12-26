@@ -3,7 +3,7 @@
 import datetime as dt
 import hashlib
 from collections import Counter, defaultdict
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 if __package__:
     from .health_common import logical, norm
@@ -60,7 +60,7 @@ def resolve_name(audit, client, target, cwd):
             directory = Path(row["path"]).parent
             root = next((p.parent for p in directory.parents
                          if p.name in (".agents", ".gemini", ".claude", ".codex")), audit.workspace)
-            if not root or not Path(cwd).is_relative_to(root):
+            if not root or not PurePosixPath(norm(cwd)).is_relative_to(norm(root)):
                 continue
         # Gemini gives workspace priority, then the shared alias in each tier.
         rank = (int(project), int(row["group"] != "插件"),
@@ -77,9 +77,10 @@ def attribute(audit, today):
     hits, leads, unresolved = defaultdict(list), Counter(), Counter()
     for event in audit.events:
         client, _, date, target, kind, *extra = event
-        key = audit.path_key(target) if "/" in target else None
+        is_path = "/" in target or "\\" in target
+        key = audit.path_key(target) if is_path else None
         if key is None:
-            if "/" in target:
+            if is_path:
                 old = audit.versions.get(logical(target), ())
                 if len(old) == 1:
                     key = next(iter(old))

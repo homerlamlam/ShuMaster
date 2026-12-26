@@ -168,7 +168,8 @@ def main(argv=None):
         import health
         workspace = None
         if args.workspace:
-            ws = Path(args.workspace)
+            from platform_utils import scan_path
+            ws = scan_path(args.workspace)
             if not ws.is_dir():
                 parser.error("Workspace directory does not exist: " + args.workspace)
             workspace = ws.resolve()
