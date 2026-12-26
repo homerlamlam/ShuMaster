@@ -26,6 +26,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Provision separate decoder for Python 3.13
+        if: matrix.python-version == '3.13'
+        uses: actions/setup-python@v5
+        id: decoder
+        with:
+          python-version: "3.14"
+          update-environment: false
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -34,7 +41,9 @@ jobs:
       - name: Check temporary path normalization
         run: python -B -X utf8 -c "import tempfile, pathlib; p = pathlib.Path(tempfile.gettempdir()); print('temp path alias', p != p.resolve())"
       - name: Run static audit tests with the standard library
-        run: python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade test_agent_metrics test_rollout_compression test_desktop test_agy_history test_codex_receipts
+        env:
+          SHUMASTER_TEST_PYTHON314: ${{ steps.decoder.outputs.python-path }}
+        run: python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade test_agent_metrics test_rollout_compression test_desktop test_agy_history test_codex_receipts test_rollout_runtime
       - name: Install test-only scoring and image libraries
         run: |
           python -m pip install --only-binary=:all: numpy scipy pillow openpyxl pytest imageio-ffmpeg

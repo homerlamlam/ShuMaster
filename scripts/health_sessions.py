@@ -46,10 +46,13 @@ def log_files(folder, pattern, stats, *, archive_filter=None):
                             elif level + 1 < len(segments):
                                 pending.append((path, level + 1))
                             continue
+                        # Codex can export upper-case suffixes. Normalize the
+                        # filename for matching only, never the actual path.
+                        name = entry.name.lower() if archive_filter else entry.name
                         if (
                             not recursive
                             and level + 1 != len(segments)
-                            or not fnmatchcase(entry.name, segments[-1])
+                            or not fnmatchcase(name, segments[-1])
                             or not entry.is_file(follow_symlinks=False)
                         ):
                             continue
@@ -64,6 +67,9 @@ def log_files(folder, pattern, stats, *, archive_filter=None):
                             ".zstd",
                         ):
                             stats["unsupported"] += 1
+                        elif archive_filter:
+                            if name.endswith(".jsonl"):
+                                yield path
                         elif path.suffix in (".jsonl", ".json", ".db"):
                             yield path
                     except OSError:

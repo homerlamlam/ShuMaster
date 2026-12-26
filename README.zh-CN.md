@@ -8,7 +8,7 @@
 
 盘点本机 Skill 文件，核对最近的目录快照和调用证据，再用配对任务比较开启与关闭时的交付结果。
 
-**统计范围**　覆盖 16 个生态的常见路径，另查 Claude Desktop 配置和 VS Code 扩展声明。Codex 压缩历史需要 Python 3.14+ 或已有的 `backports.zstd`，缺解码器时报告标出未读数量。Codex、Claude Code、Gemini CLI、Antigravity 有部分历史适配，只有 Codex 和 Antigravity 尝试恢复清单，只有 Codex 报告目录预算。识别路径不代表已启用。近 30 天按本地自然日计算，未支持、未获得和查过无匹配分开呈现。仅显示名称也算已列出。Codex 本机用量和多来源共享预算分列，完整简介的模拟值不能用于计算占用率或实际节省量。详见[统计约定](docs/CONTRIBUTING.md#统计约定)。
+**统计范围**　覆盖 16 个生态的常见路径，另查 Claude Desktop 配置和 VS Code 扩展声明。Codex 压缩日志优先用当前 Python 读取，缺解码器时自动探测本机已有的兼容 Python，不联网安装。`doctor.py env` 可查看选用版本，报告会提示未读数量。Codex、Claude Code、Gemini CLI、Antigravity 有部分历史适配，只有 Codex 和 Antigravity 尝试恢复清单，只有 Codex 报告目录预算。识别路径不代表已启用。近 30 天按本地自然日计算，未支持、未获得和查过无匹配分开呈现。仅显示名称也算已列出。Codex 本机用量和多来源共享预算分列，完整简介的模拟值不能用于计算占用率或实际节省量。详见[统计约定](docs/CONTRIBUTING.md#统计约定)。
 
 把下面这句话发给你电脑上能执行命令的 AI（Codex、Claude Code、Gemini CLI、Antigravity 等），即可先做一次**零额度静态体检**：
 

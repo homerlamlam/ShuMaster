@@ -4,7 +4,6 @@ import json
 import os
 import re
 import stat
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 if __package__:
@@ -165,39 +164,10 @@ class ClientScannerMixin:
         seen_keys = self._seen_cache_keys()
         latest = None
         identified_calls = {}
-        all_paths = rollout_io.sources(self.cod, stats)
         seen_pages = set()
-
-        records = {}
-        to_parse = []
-        for path in all_paths:
-            try:
-                st = path.stat()
-            except OSError:
-                stats["errors"] += 1
-                continue
-            seen_keys.add(file_key(path))
-            cached = cache.get(path, st)
-            if cached is not None:
-                records[path] = cached
-            else:
-                to_parse.append((path, st))
-
-        if len(to_parse) > 32:
-            with ThreadPoolExecutor(max_workers=4) as pool:
-                parsed = list(
-                    pool.map(lambda item: _parse_codex_file(item[0], self.home), to_parse)
-                )
-        else:
-            parsed = [_parse_codex_file(p, self.home) for p, _ in to_parse]
-
-        for (path, st), rec in zip(to_parse, parsed, strict=True):
-            records[path] = rec
-            if rec.get("ok") and not rec.get("unsupported"):
-                cache.put(path, st, rec)
-
-        for path in all_paths:
-            rec = records.get(path)
+        for path, rec in rollout_io.iter_records(
+            self.cod, self.home, stats, cache, seen_keys, _parse_codex_file
+        ):
             if not rec or not rec.get("ok"):
                 stats["errors"] += 1
                 continue

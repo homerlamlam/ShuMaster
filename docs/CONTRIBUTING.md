@@ -43,7 +43,7 @@
 
 ```bash
 git status --short
-python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade test_agent_metrics test_rollout_compression test_desktop test_agy_history test_codex_receipts
+python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade test_agent_metrics test_rollout_compression test_desktop test_agy_history test_codex_receipts test_rollout_runtime
 python -B -X utf8 -m unittest discover
 git diff --cached --stat
 python -B -X utf8 scripts/rebuild_manifest.py
@@ -88,7 +88,7 @@ python -B -X utf8 compare.py first-return.zip second-return.zip
 
 - `agent_metrics` 按读取端统计。entries 按适用的发现来源计算。配置启用、禁用和条件声明会重叠。listed 只认会话清单，缺快照为 null。recent 是近 30 个本地自然日内有证据的不同条目数，recent_reads 是事件数，recent_sessions 按端与会话去重。没有日志适配或无可用记录时使用 null。每行的 recent 仍为会话数，recent_reads_by_client 只保留按端计数。共享条目不能直接把各端数量相加。
 - recent_external 是读取端明确读取其他来源文件的不同条目数，已包含在该端近期数内。recent_unmapped_reads 是成功回执指向主清单之外的读取次数，不进入主清单计数。Antigravity 的 surfaces 分开报告 CLI 与桌面，sources 中 catalog_rows 是原始快照路径数，matched_entries 是匹配到的条目数，顶层 catalog_rows 是归一后的匹配并集。catalog_chars 仅为清单块正文长度，不能推断预算。
-- Codex 的 .jsonl.zst 和 .jsonl.zstd 使用 Python 3.14 标准库或已有的 backports.zstd 流式读取。旧版 Python 未安装解码器时仍扫描明文，history.codex_compression.compressed_unavailable 标出缺口。损坏或未知格式另记 compressed_unreadable。分页按 thread 和 history_base 区分，调用事件跨副本去重。JS 包装器同时校验请求路径与实际文档开头的摘要，内容变化或多目标无法消歧时保留线索。不要从日志路径打开文件或保存回执正文。
+- Codex 的 .jsonl.zst 和 .jsonl.zstd 使用 Python 3.14 标准库或已有的 backports.zstd 流式读取。当前解释器没有解码器且发现压缩日志时，仅在常见安装位置查找 Python，包括 Windows 用户及系统目录、macOS Framework 和 Homebrew、Linux 系统目录、uv 及 POSIX 的 pyenv。用隔离模式压缩并回读测试数据，成功后在本机分批解析未缓存的压缩文件。只通过管道传递文件名和提取的元数据，明文与报告仍由原进程处理。不会执行项目中的 Python、调用安装器或遍历任意 PATH。doctor.py env 的 codex_compression.mode 标明 current、helper 或 unavailable。辅助版本记入 history.codex_compression.compressed_python。未找到解码器或子进程失败时保留其余结果，compressed_unavailable 标出缺口。损坏或未知格式另记 compressed_unreadable。分页按 thread 和 history_base 区分，调用事件跨副本去重。JS 包装器同时校验请求路径与实际文档开头的摘要，内容变化或多目标无法消歧时保留线索。不要从日志路径打开文件或保存回执正文。
 - Claude Desktop 的启用清单和 VS Code 的本地 chatSkills 只提供候选。VS Code 读取默认配置及匹配的单文件夹工作区显式开关，不能据此断言远程实例、自定义配置和多根工作区的生效状态。Cursor 仅残留空目录时列入 environment_traces。历史格式和目录布局可能随客户端版本改变。
 
 - schema 2 的 resolved_files 按解析后的文件路径去重。entries 在此基础上只合并 Antigravity CLI 和桌面端内置目录中同名、同文档且无其他文件和已识别跨目录引用的镜像。大小写不同的 POSIX 路径须经文件系统确认指向同一文件才能匹配。unique_names 统计目录名或单文件名，unique_declared_names 优先声明名。共享来源不等于任一端已启用。多版本插件按配置和候选缓存发现，修改时间无法证明当前运行版本。

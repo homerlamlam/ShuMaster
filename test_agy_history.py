@@ -255,6 +255,50 @@ class AntigravityHistoryTests(unittest.TestCase):
         row = self.scan()["rows"][0]
         self.assertEqual((row["reads"], row["signals"], row["last"]), (0, 0, ""))
 
+    def test_replayed_inline_success_uses_step_not_line_number(self):
+        plan = request(self.f)
+        plan["tool_calls"][0]["success"] = True
+        self.transcript(plan, plan, dict(plan, step_index=3))
+        self.assertEqual(self.scan()["rows"][0]["reads"], 2)
+
+    def test_revised_inline_failure_cancels_anonymous_success(self):
+        plan = request(self.f)
+        plan["tool_calls"][0]["success"] = True
+        revised = request(self.f)
+        revised["tool_calls"][0]["success"] = False
+        self.transcript(plan, revised)
+        self.assertEqual(self.scan()["rows"][0]["reads"], 0)
+
+    def test_revised_inline_request_can_change_target(self):
+        plan = request(self.f)
+        revised = request(self.skill("other"))
+        for item in (plan, revised):
+            item["tool_calls"][0]["status"] = "success"
+        self.transcript(plan, revised)
+        rows = self.scan()["rows"]
+        self.assertEqual([r["name"] for r in rows if r["reads"]], ["other"])
+
+    def test_named_response_can_correct_inline_status_in_both_directions(self):
+        for success in (True, False):
+            with self.subTest(success=success):
+                plan = request(self.f)
+                plan["tool_calls"][0].update(id="a", success=not success)
+                self.transcript(
+                    plan,
+                    dict(
+                        type="TOOL_RESULT",
+                        step_index=2,
+                        tool_call_id="a",
+                        success=success,
+                        created_at=self.now.isoformat(),
+                    ),
+                )
+                row = self.scan()["rows"][0]
+                self.assertEqual(
+                    (row["reads"], row["last"]),
+                    (int(success), self.day if success else ""),
+                )
+
     def test_revised_legacy_failure_becomes_one_dated_success(self):
         plan = request(self.f)
         plan["tool_calls"][0]["id"] = 0

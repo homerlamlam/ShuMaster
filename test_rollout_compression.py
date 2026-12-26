@@ -147,7 +147,8 @@ class RolloutTests(unittest.TestCase):
             self.assertEqual(result["history"]["coverage"]["Codex"]["state"], "partial")
             self.assertEqual(result["rows"][0]["reads"], 1)
 
-    def test_decoder_availability_controls_uncached_and_cached_files(self):
+    @patch("rollout_runtime.find_python", return_value=None)
+    def test_decoder_availability_controls_uncached_and_cached_files(self, _probe):
         import rollout_io
 
         with self.decoder() as z:
@@ -175,6 +176,19 @@ class RolloutTests(unittest.TestCase):
             result = self.scan()
         self.assertEqual(result["summary"]["used"], 0)
         self.assertEqual(result["history"]["unsupported"], 2)
+
+    def test_mixed_case_rollouts_are_distinct_from_sidecar_files(self):
+        with self.decoder() as z:
+            self.save(self.live / "a.JSONL", self.rollout("a", "a"))
+            self.save(self.live / "b.JsOnL.ZST", z.compress(self.rollout("b", "b")))
+            self.save(self.live / "side.jsonl.metadata.json", self.rollout("c", "c"))
+            stats = self.scan()["clients"]["Codex"]
+        self.assertEqual(stats["scanned"], 2)
+        self.assertEqual(stats["compressed_scanned"], 1)
+
+    def test_log_removed_between_discovery_and_stat_counts_one_error(self):
+        with patch("rollout_io.sources", return_value=[self.live / "gone.jsonl"]):
+            self.assertEqual(self.scan()["clients"]["Codex"]["errors"], 1)
 
     def test_continuation_pages_share_thread_and_session_but_not_all_calls(self):
         def page(offset, call):

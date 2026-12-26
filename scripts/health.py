@@ -11,7 +11,7 @@ from contextlib import suppress
 from pathlib import Path
 
 import dashboard
-from agent_metrics import client_metrics, exclusive_surface
+from agent_metrics import agy_origins, client_metrics, exclusive_surface
 from audit_metrics import (
     applicable_clients,
     apply_profile_rules,
@@ -636,8 +636,11 @@ class Audit(ClientScannerMixin):
     def _builtin_mirror(self, path, row, key):
         # Only the matching CLI and desktop builtins are known mirror roots.
         # An equal document says nothing about adjacent scripts or resources.
-        roots = (self.agy / "builtin/skills", self.agy.parent / "antigravity/builtin/skills")
-        if path.parent.parent not in roots or row.get("links"):
+        roots = (
+            norm(self.agy / "builtin/skills"),
+            norm(self.agy.parent / "antigravity/builtin/skills"),
+        )
+        if norm(path.parent.parent) not in roots or row.get("links"):
             return None
         try:
             if list(path.parent.iterdir()) != [path]:
@@ -710,6 +713,7 @@ class Audit(ClientScannerMixin):
         agy_visible_keys = {self.path_key(p) for p in self.agy_desktop[1]} - {None}
         for keys in agy_keys.values():
             agy_visible_keys.update(keys)
+        origins = agy_origins(self)
         for k, r in self.files.items():
             events = hits.get(k, ())
             clients = sorted(self.sources[k])
@@ -722,10 +726,11 @@ class Audit(ClientScannerMixin):
                             and r.get("configured_enabled") is not False
                             and all(ev[2] for ev in events) else None)
             relevant = applicable_clients(self, r, clients)
-            covered = has_history(self, r, relevant, observed)
-            surface = exclusive_surface(r, clients)
+            surface = exclusive_surface(origins, k)
+            covered_clients = relevant
             if surface and not getattr(self, "agy_surface_sessions", {}).get(surface):
-                covered = False
+                covered_clients = relevant - {"Antigravity"}
+            covered = has_history(self, r, covered_clients, observed)
             usage = ("confirmed" if events else "lead" if leads[k] else
                      "no_trace" if covered else "unknown")
             recent_events = [ev for ev in events if recent <= ev[2] <= today]
@@ -861,7 +866,9 @@ class Audit(ClientScannerMixin):
             ),
         )
         budget_info = build_budget(rows, plugin_summary, visibility_info)
-        per_agent, session_count = client_metrics(self, hits, recent, today, visibility_info)
+        per_agent, session_count = client_metrics(
+            self, hits, recent, today, visibility_info, origins
+        )
         visibility_info["codex"]["estimated_full_tokens"] = budget_info["estimated_full_tokens"]
         overlap_groups = find_overlap_groups(rows, limit=None)
         cleanup_plan = build_cleanup_plan(rows, plugin_summary)

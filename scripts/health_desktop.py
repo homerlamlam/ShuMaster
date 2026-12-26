@@ -194,6 +194,44 @@ def _workspace_flags(user, workspace):
     return {}
 
 
+def _extension_folder(base, entry, name):
+    """Resolve local registry entries without probing arbitrary URI paths."""
+    location = entry.get("location", {})
+    if (
+        location.get("scheme", "file").casefold() != "file"
+        or location.get("authority", "").casefold() not in ("", "localhost")
+    ):
+        return None
+    # A portable installation can retain an absolute URI from its previous
+    # machine. VS Code resolves relativeLocation against the current root.
+    relative = entry.get("relativeLocation")
+    if relative:
+        return _relative(base, relative, single=True)
+    if "path" in location:
+        raw = location["path"]
+        if not isinstance(raw, str):
+            raise ValueError("Invalid extension location")
+        for spelling in (raw, unquote(raw)):
+            path = spelling.replace("\\", "/").rstrip("/")
+            if re.match(r"^/[A-Za-z]:/", path):
+                path = path[1:]
+            parent, _, folder = path.rpartition("/")
+            if folder and norm(parent) == norm(base):
+                return _relative(base, folder, single=True)
+        return None
+    return _relative(base, name + "-" + entry["version"], single=True)
+
+
+def _matches_package(package, name, version):
+    """A stale registry record cannot supply another package's switches."""
+    publisher, _, extension = name.partition(".")
+    return (
+        package.get("publisher", publisher).casefold() == publisher.casefold()
+        and package.get("name", extension).casefold() == extension.casefold()
+        and (version is None or package.get("version", version) == version)
+    )
+
+
 def _vscode(base, user, workspace, error):
     try:
         extensions = _json(_relative(base, "extensions.json"))
@@ -212,14 +250,15 @@ def _vscode(base, user, workspace, error):
             name = entry["identifier"]["id"]
             if not isinstance(name, str) or not re.fullmatch(r"[\w.-]+", name):
                 raise ValueError
-            if entry.get("location", {}).get("scheme", "file") != "file":
+            folder = _extension_folder(base, entry, name)
+            if folder is None:
                 continue
-            relative = entry.get("relativeLocation") or name + "-" + entry["version"]
-            folder = _relative(base, relative, single=True)
             package = _json(_relative(folder, "package.json"))
             skills = package.get("contributes", {}).get("chatSkills", [])
             if not isinstance(skills, list):
                 raise ValueError
+            if skills and not _matches_package(package, name, entry.get("version")):
+                raise ValueError("Mismatched extension package")
         except (FileNotFoundError, NotADirectoryError):
             # The index can outlive an uninstalled version. No declaration
             # remains to load, even if an old skills directory is still present.

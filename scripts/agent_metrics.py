@@ -2,21 +2,42 @@
 
 from collections import Counter, defaultdict
 
+if __package__:
+    from .health_common import norm
+else:
+    from health_common import norm
 
-def exclusive_surface(row, clients):
-    """Single-surface builtins cannot borrow the other client's history."""
-    if (
-        clients != ["Antigravity"]
-        or row["group"] != "系统"
-        or row.get("builtin_mirror")
-    ):
-        return None
-    path = str(row["path"]).replace("\\", "/").lower()
-    if "/antigravity-cli/builtin/skills/" in path:
-        return "cli"
-    if "/antigravity/builtin/skills/" in path:
-        return "desktop"
-    return None
+
+def agy_origins(audit):
+    """Track actual discovery roots before resolving links or merging mirrors."""
+    roots = {
+        "cli": norm(audit.agy) + "/",
+        "desktop": norm(audit.agy.parent / "antigravity") + "/",
+    }
+    origins = defaultdict(set)
+    for (key, _), entries in audit.name_origins.items():
+        for client, kind, origin in entries:
+            if client != "Antigravity":
+                continue
+            path = norm(origin)
+            for surface, root in roots.items():
+                if kind != "项目" and path.startswith(root):
+                    origins[key].add(surface)
+                    break
+            else:
+                # Common user settings and project manifests apply to both.
+                origins[key].add(None)
+    for key, sources in origins.items():
+        if audit.files[key].get("builtin_mirror"):
+            sources.update(roots)
+        if "共享" in audit.sources[key]:
+            sources.add(None)
+    return origins
+
+
+def exclusive_surface(origins, key):
+    sources = origins.get(key, ())
+    return next(iter(sources)) if len(sources) == 1 else None
 
 
 def _counts(events, recent, available):
@@ -34,7 +55,7 @@ def _counts(events, recent, available):
     )
 
 
-def client_metrics(audit, hits, recent, today, visibility):
+def client_metrics(audit, hits, recent, today, visibility, origins):
     """Report observed counts without exposing private session identifiers."""
     inventory = defaultdict(set)
     usage = defaultdict(list)
@@ -101,8 +122,8 @@ def client_metrics(audit, hits, recent, today, visibility):
             details = {}
             scanned_surfaces = getattr(audit, "agy_surface_sessions", {})
             snapshots = observations[client]["sources"]
-            only = Counter(exclusive_surface(row, row["clients"]) for row in candidates)
-            roots = {key for key in only if key}
+            only = Counter(exclusive_surface(origins, key) for key in keys)
+            roots = {s for key in keys for s in origins.get(key, ()) if s}
             for source in sorted(
                 snapshots.keys() | surfaces.keys() | scanned_surfaces.keys() | roots
             ):

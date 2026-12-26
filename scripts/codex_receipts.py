@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import posixpath
 import re
 
 if __package__:
@@ -14,6 +15,17 @@ else:
 _SIZE = 128
 _HEADER = re.compile(r"--- name: ")
 _READER = r"\b(?:get-content|cat|head|sed|more|type)\s+"
+# Read complete, literal cat commands before unescaping the surrounding JS.
+# The normal shell parser can then separate arguments, quotes and comments.
+_EXEC = re.compile(r"\btools\.exec_command\s*\(\s*\{\s*")
+_FIELD = re.compile(
+    r"""(?x)
+    ["']?(?P<key>\w+)["']?\s*:\s*
+    (?:(?P<quote>["'\x60])(?P<value>(?:\\.|(?!(?P=quote))[^\\])*)(?P=quote)
+     | [\w.-]+)
+    \s*(?P<end>[,}])\s*
+    """
+)
 _GET_CONTENT = re.compile(
     r"(?i)\bget-content\s+(?:(?:-encoding\s+[\w-]+|-(?:literalpath|raw|path))\s+)*$"
 )
@@ -54,17 +66,58 @@ def document_prefix(text):
     return None
 
 
+def _cat_commands(command, cwd):
+    """Extract static JS options only. Never execute JS or shell expressions."""
+    for call in _EXEC.finditer(command):
+        fields = {}
+        pos = call.end()
+        while field := _FIELD.match(command, pos):
+            pos = field.end()
+            raw = field["value"]
+            if raw is not None:
+                if field["quote"] == "\x60" and "\x24{" in raw:
+                    break
+                try:
+                    fields[field["key"]] = (
+                        json.loads(f'"{raw}"') if field["quote"] == '"'
+                        else re.sub(r"""\\(["'\x60\\])""", r"\1", raw)
+                    )
+                except ValueError:
+                    break
+            if field["end"] == "}" or command.startswith("}", pos):
+                shell = fields.get("cmd", "")
+                if re.match(r"(?i)^\s*cat\s", shell):
+                    root = norm(fields.get("workdir") or cwd)
+                    if not re.match(r"^(?:[a-z]:/|/)", root):
+                        root = posixpath.join(norm(cwd), root)
+                    yield call.start(), pos, shell, root
+                break
+
+
+def _unescape(command):
+    cmd = command.replace(r"\\", "\\").replace(r"\"", '"').replace(r"\'", "'")
+    return re.sub(r"\\[nrt](?=Get-Content\s)", "\n", cmd, flags=re.I)
+
+
 def wrapped_targets(command, home, cwd):
     """Candidates only. Several files can share one JS invocation and receipt."""
-    cmd = command.replace(r"\\", "\\").replace(r"\"", '"').replace(r"\'", "'")
-    cmd = re.sub(r"\\[nrt](?=Get-Content\s)", "\n", cmd, flags=re.I)
+    cmd = _unescape(command)
     if (
         _INERT.search(cmd)
         or not re.search(_READER, cmd, re.I)
         or not re.search(r"\b(?:await\s+|tools\.exec_command\s*\()", cmd)
     ):
         return set()
-    targets = set(actions(cmd, home, cwd))
+    targets = set()
+    rest = []
+    offset = 0
+    for start, end, shell, root in _cat_commands(command, cwd):
+        targets.update(actions(shell, home, root))
+        rest.append(command[offset:start])
+        offset = end
+    if offset:
+        cmd = _unescape(" ".join([*rest, command[offset:]]))
+    targets.update(actions(cmd, home, cwd))
     # JS often collects filenames in an array or PowerShell comma list before
     # passing them to Get-Content. Never assume that every list item ran.
     command = cmd.replace("\\", "/")

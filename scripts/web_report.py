@@ -17,6 +17,8 @@ def environment(base):
     import sys
     from pathlib import Path
     import platform_utils
+    import rollout_io
+    import rollout_runtime
 
     root = Path(base)
     clients = {}
@@ -29,10 +31,16 @@ def environment(base):
     if clients["codex"]["installed"] and not tools["git"]:
         missing_text.append("git")
     missing_media = list(missing_text) + [t for t in ("ffmpeg", "ffprobe") if not tools[t]]
+    codec = dict(mode="current", python=platform.python_version())
+    if rollout_io.zstd is None:
+        helper = rollout_runtime.find_python()
+        codec = (dict(mode="helper", python=helper[1]) if helper
+                 else dict(mode="unavailable", python=None))
     return dict(
         os=f"{platform.system()} {platform.release()}",
         python=platform.python_version(),
         python_executable=sys.executable,
+        codex_compression=codec,
         repo_mode=repo_mode,
         benchmark_clients=clients,
         detected_skill_agents=platform_utils.detect_ecosystem(),

@@ -13,7 +13,7 @@ else:
     import platform_utils
     from local_io import read_json, write_json
 
-CACHE_VERSION = 5
+CACHE_VERSION = 6
 
 
 def local_calendar():

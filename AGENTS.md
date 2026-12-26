@@ -16,7 +16,7 @@
    - 或直接下载源码 zip 解压。若遇到 Git 换行符导致校验失败，检查 `git config core.autocrlf false` 后重新克隆或下载 Release zip。
    - 进入同时包含 `doctor.py` 和 `manifest.json` 的目录。
 3. **执行静态扫描**：
-   - 使用 Python 3.11+ 执行 `python -B -X utf8 doctor.py`（必要时改用 `py -3` 或 `python3`）。首次扫描后自动启用本机增量缓存加速；如需强制全量重扫可加 `--no-cache`。有 Codex 压缩历史时优先用已安装的 Python 3.14 或更高版本。旧版可使用已有的 `backports.zstd`。缺少解码器时须说明未读数量，不自动安装。
+   - 使用 Python 3.11+ 执行 `python -B -X utf8 doctor.py`（必要时改用 `py -3` 或 `python3`）。首次扫描后自动启用本机增量缓存加速；如需强制全量重扫可加 `--no-cache`。扫描器优先用当前 Python 解压 Codex 历史。缺解码器时自动探测常见安装目录中已有的 Python，只委托压缩日志解析。`doctor.py env` 可检查选用的版本。若仍有 `compressed_unavailable`，须说明未读数量，不自动安装。
    - 需要检查当前环境兼容性、已装客户端、依赖工具及全量/稀疏仓库模式时，可运行 `python -B -X utf8 doctor.py env`（零额度）。
    - 如果用户想同时检查某个代码仓库里的项目级 Skill（如 `.claude/skills`、`.agents/skills`、`.cursor/skills`、`.windsurf/skills`、`.github/skills` 等），追加 `--workspace <仓库路径>`。
    - 静态扫描仅使用标准库，不启动模型、浏览器或后台服务，不修改 Skill，不读取密钥。

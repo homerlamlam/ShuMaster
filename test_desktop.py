@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import run30  # noqa: F401  Register local scripts.
 
@@ -264,6 +265,62 @@ class DesktopTests(unittest.TestCase):
         skill(folder, "test")
         write(self.ext / "extensions.json", [entry])
         self.assertEqual(self.run_audit()["rows"], [])
+
+    def test_absolute_registry_location_cannot_activate_a_stale_local_copy(self):
+        entry, folder = extension(self.ext, [{"path": "x/SKILL.md"}])
+        skill(folder, "x")
+        for location in (
+            {"scheme": "file", "authority": "server", "path": "/share/dir"},
+            {"scheme": "file", "path": "/other/extensions/" + folder.name},
+            {"scheme": "file", "path": "//server/share/" + folder.name},
+            {"scheme": "file", "path": folder.as_posix() + "/nested"},
+            {"scheme": "file", "path": "../" + folder.name},
+        ):
+            with self.subTest(location=location):
+                index = dict(entry, location=location)
+                del index["relativeLocation"]
+                write(self.ext / "extensions.json", [index])
+                self.assertEqual(self.run_audit()["rows"], [])
+        entry["location"] = {"scheme": "file", "authority": "server"}
+        write(self.ext / "extensions.json", [entry])
+        self.assertEqual(self.run_audit()["rows"], [])
+
+    def test_local_registry_path_and_migrated_relative_location(self):
+        entry, folder = extension(self.ext, [{"path": "x/SKILL.md"}])
+        skill(folder, "x")
+        moved = folder.with_name(folder.name + "-target-platform")
+        folder.rename(moved)
+        uri_path = urlsplit(moved.as_uri()).path
+        del entry["relativeLocation"]
+        for path in (uri_path, moved.as_posix()):
+            with self.subTest(path=path):
+                entry["location"] = {"scheme": "file", "path": path}
+                write(self.ext / "extensions.json", [entry])
+                self.assertEqual(self.run_audit()["summary"]["entries"], 1)
+        entry["relativeLocation"] = moved.name
+        entry["location"] = {"scheme": "file", "path": "/previous/host/" + moved.name}
+        write(self.ext / "extensions.json", [entry])
+        self.assertEqual(self.run_audit()["summary"]["entries"], 1)
+
+    def test_registry_package_mismatch_cannot_borrow_another_extension_switch(self):
+        items = [{"path": "x/SKILL.md"}]
+        entry, folder = extension(self.ext, items)
+        skill(folder, "x")
+        package = {
+            "publisher": "VENDOR",
+            "name": "Chat",
+            "version": entry["version"],
+            "contributes": {"chatSkills": items},
+        }
+        flags(self.code / "globalStorage", disabled=["vendor.chat"])
+        write(self.ext / "extensions.json", [entry])
+        for key in ("publisher", "name", "version"):
+            with self.subTest(key=key):
+                write(folder / "package.json", {**package, key: "other"})
+                self.assertEqual(self.run_audit()["rows"], [])
+        write(folder / "package.json", package)
+        (row,) = self.run_audit()["rows"]
+        self.assertIs(row["configured_enabled"], False)
 
     def test_bad_extension_does_not_mask_a_valid_one(self):
         entry, folder = extension(self.ext, [{"path": "./tests/example/SKILL.md"}])

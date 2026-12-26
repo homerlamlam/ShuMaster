@@ -109,6 +109,50 @@ class CodexReceiptTests(unittest.TestCase):
         self.log(cmd, completed(doc("beta") + doc("alpha")))
         self.check({"alpha": 1, "beta": 1})
 
+    def test_wrapped_cat_reads_each_returned_file(self):
+        cmd = wrapped(f"""cat -- '{self.a}' "{self.b}" """)
+        self.log(cmd, completed(doc("alpha") + doc("beta")))
+        self.check({"alpha": 1, "beta": 1})
+        self.log(cmd, completed(doc("beta")))
+        self.check({"beta": 1})
+
+    def test_wrapped_cat_keeps_posix_arguments_and_ignores_comments(self):
+        expected = {"/tmp/A/SKILL.md", "/tmp/a/SKILL.md"}
+        for quote in ('"', "'", "\x60"):
+            raw = "cat /tmp/A/SKILL.md /tmp/a/SKILL.md # /tmp/b/SKILL.md"
+            cmd = "await tools.exec_command({cmd: " + quote + raw + quote + "})"
+            self.assertEqual(wrapped_targets(cmd, self.home, "."), expected)
+
+    def test_wrapped_cat_must_not_credit_failed_or_unread_operands(self):
+        cmd = wrapped(f"cat '{self.a}' '{self.b}'")
+        result = dict(exit_code=1, output=doc("alpha") + doc("beta"))
+        self.log(cmd, completed(json.dumps(result)))
+        self.check({})
+        for raw in (
+            f"cat '{self.a}' '{self.b}'.bak",
+            f"cat '{self.a}' # '{self.b}'",
+            f"cat '{self.a}' && echo '{self.b}'",
+        ):
+            self.log(wrapped(raw), completed(doc("beta")))
+            self.check({})
+
+    def test_wrapped_cat_ambiguous_prefix_never_credits_first_operand(self):
+        Path(self.b).write_text(doc("alpha"), encoding="utf-8")
+        self.log(wrapped(f"cat '{self.a}' '{self.b}'"), completed(doc("alpha")))
+        self.assertEqual(self.check({})["summary"]["leads"], 2)
+
+    def test_wrapped_cat_respects_workdir_on_either_side_of_command(self):
+        cat = "cat alpha/SKILL.md beta/SKILL.md"
+        cwd = self.home / ".agents/skills"
+        for opts in (dict(cmd=cat, workdir=str(cwd)), dict(workdir=str(cwd), cmd=cat)):
+            cmd = "await tools.exec_command(" + json.dumps(opts) + ")"
+            self.log(cmd, completed(doc("alpha") + doc("beta")))
+            self.check({"alpha": 1, "beta": 1})
+
+    def test_wrapped_cat_help_cannot_claim_first_operand(self):
+        self.log(wrapped(f"cat '{self.a}' '{self.b}' --help"), completed(doc("alpha")))
+        self.check({})
+
     def test_escaped_home_and_path_lists_inside_js_template(self):
         targets = ["$HOME/.agents/skills/alpha/SKILL.md", self.b]
         cmd = (

@@ -5,7 +5,7 @@ import json
 import sys
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from unittest.mock import patch
 
 import run30  # noqa: F401
@@ -116,6 +116,66 @@ class AgentMetricsTests(unittest.TestCase):
         self.assertEqual(surfaces["desktop"]["entries"], 2)
         self.assertIsNone(surfaces["desktop"]["recent"])
         self.assertIsNone(surfaces["desktop"]["listed"])
+
+    def test_only_one_surface_has_history_or_a_snapshot(self):
+        common = self.skill(".gemini/config/skills", "common")
+        for root, label in (("antigravity", "desktop"), ("antigravity-cli", "cli")):
+            for index, relative in enumerate(
+                ("skills", "plugins/p/skills", "builtin/plugins/p/skills")
+            ):
+                self.skill(f".gemini/{root}/{relative}", f"{label}-{index}")
+        for active, missing in (("cli", "desktop"), ("desktop", "cli")):
+            with self.subTest(active=active):
+                a = health.Audit(self.home)
+                a.discover()
+                a.stats["Antigravity"]["scanned"] = 1
+                a.agy_surface_sessions = {active: 1}
+                a.agy_snapshots = {active: (self.today, [common])}
+                a.agy_desktop = a.agy_snapshots[active]
+                report = a.summarize()
+                metrics = report["agent_metrics"]["Antigravity"]
+                self.assertEqual(metrics["entries"], 7)
+                surfaces = metrics["surfaces"]
+                self.assertEqual(surfaces[active]["entries"], 4)
+                self.assertEqual(surfaces[missing]["entries"], 4)
+                self.assertIsNone(surfaces[missing]["listed"])
+                self.assertIsNone(surfaces[missing]["recent"])
+                for row in report["rows"]:
+                    if row["name"].startswith(missing):
+                        self.assertEqual(row["visibility"], "未知")
+                        self.assertEqual(row["history_status"], "unknown")
+                    elif row["name"].startswith(active):
+                        self.assertEqual(row["visibility"], "未在最近清单")
+                        self.assertEqual(row["history_status"], "no_trace")
+
+    def test_surface_uses_discovery_roots_not_resolved_link_targets(self):
+        target = self.skill("shared-store")
+        cli = self.home / ".gemini/antigravity-cli/skills/demo/SKILL.md"
+        desktop = self.home / ".gemini/antigravity/skills/demo/SKILL.md"
+        other = self.skill(".gemini/antigravity/skills", "editor")
+        self.a.add(target, "个人", "Codex")
+        self.a.add(cli, "个人", "Antigravity", canonical=target)
+        self.a.add(other, "个人", "Antigravity")
+        surface = self.a.summarize()["agent_metrics"]["Antigravity"]["surfaces"]
+        self.assertEqual(surface["cli"]["entries"], 1)
+        self.assertEqual(surface["desktop"]["entries"], 1)
+        self.a.add(desktop, "个人", "Antigravity", canonical=target)
+        self.a.agy_surface_sessions = {"cli": 1}
+        surface = self.a.summarize()["agent_metrics"]["Antigravity"]["surfaces"]
+        self.assertEqual(surface["cli"]["entries"], 1)
+        self.assertEqual(surface["desktop"]["entries"], 2)
+
+    def test_windows_extended_paths_still_match_builtin_mirror_roots(self):
+        self.a.agy = PureWindowsPath("C:/home/.gemini/antigravity-cli")
+        root = PureWindowsPath("//?/C:/home/.gemini")
+        cli = root / "antigravity-cli/builtin/skills/long-name/SKILL.md"
+        desktop = root / "antigravity/builtin/skills/long-name/SKILL.md"
+        row = {"hash": "same", "links": []}
+        with patch.object(
+            PureWindowsPath, "iterdir", create=True, side_effect=[[cli], [desktop]]
+        ):
+            self.assertIsNone(self.a._builtin_mirror(cli, row, "first"))
+            self.assertEqual(self.a._builtin_mirror(desktop, row, "other"), "first")
 
     def test_extension_configuration_is_not_a_snapshot_or_a_benchmark_target(self):
         p = self.skill("contributed")

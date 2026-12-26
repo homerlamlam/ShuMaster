@@ -88,7 +88,7 @@ def _parse_agy_transcript(path):
         signals = set()
         # An appended correction can revoke a previously successful result.
         # Keep only call metadata until all revisions are known, never content.
-        named_calls = {}
+        planner_calls = {}
         named_results = {}
         issued = defaultdict(dict)
         catalog = dict(agy_paths=[])
@@ -138,7 +138,7 @@ def _parse_agy_transcript(path):
                     # Appended revisions replace the same step, including errors.
                     requests.pop(idx, None)
                     receipts.pop(idx, None)
-                    named_calls.pop(idx, None)
+                    planner_calls.pop(idx, None)
                     named_results.pop(idx, None)
                     if etype == "GENERIC":
                         state = _outcome(event)
@@ -187,15 +187,14 @@ def _parse_agy_transcript(path):
                             if type(cid) not in (str, int) or cid == "":
                                 cid = None
                             result = _outcome(tc)
-                            if cid is not None:
-                                issued[cid].setdefault(key, number)
-                                named_calls.setdefault(slot, []).append(
-                                    (cid, key, day, result)
-                                )
-                            elif result is None and idx is not None:
+                            if cid is None and result is None and idx is not None:
                                 requests.setdefault(idx, []).append(key)
                             else:
-                                finish(key, day, result)
+                                if cid is not None:
+                                    issued[cid].setdefault(key, number)
+                                planner_calls.setdefault(slot, []).append(
+                                    (cid, key, day, result, number)
+                                )
                 if etype in ("TOOL_RESPONSE", "TOOL_RESULT"):
                     cid = event.get("tool_call_id", event.get("call_id"))
                     if type(cid) in (str, int) and cid in issued:
@@ -215,17 +214,22 @@ def _parse_agy_transcript(path):
             cid: (n, day, state) for cid, n, day, state in named_results.values()
         }
         planned = defaultdict(dict)
-        for group in named_calls.values():
-            for cid, key, day, state in group:
+        for group in planner_calls.values():
+            for cid, key, day, state, line_number in group:
+                if cid is None:
+                    # Inline outcomes can be replayed or corrected by step too.
+                    finish(key, day, state)
+                    continue
                 if state is not None or key not in planned[cid]:
-                    planned[cid][key] = (day, state)
+                    since = line_number if state is not None else issued[cid][key]
+                    planned[cid][key] = (day, state, since)
         for cid, targets in planned.items():
             if len(targets) != 1:
                 signals.update(targets)
                 continue
-            key, (started, state) = next(iter(targets.items()))
+            key, (started, state, since) = next(iter(targets.items()))
             n, day, outcome = results.get(cid, (0, "", None))
-            if state is None and n > issued[cid][key]:
+            if n > since:
                 finish(key, day or started, outcome)
             else:
                 finish(key, started, state)
