@@ -16,7 +16,7 @@
    - 或直接下载源码 zip 解压。若遇到 Git 换行符导致校验失败，检查 `git config core.autocrlf false` 后重新克隆或下载 Release zip。
    - 进入同时包含 `doctor.py` 和 `manifest.json` 的目录。
 3. **执行静态扫描**：
-   - 使用 Python 3.11+ 执行 `python -B -X utf8 doctor.py`（必要时改用 `py -3` 或 `python3`）。首次扫描后自动启用本机增量缓存加速；如需强制全量重扫可加 `--no-cache`。
+   - 使用 Python 3.11+ 执行 `python -B -X utf8 doctor.py`（必要时改用 `py -3` 或 `python3`）。首次扫描后自动启用本机增量缓存加速；如需强制全量重扫可加 `--no-cache`。有 Codex 压缩历史时优先用已安装的 Python 3.14 或更高版本。旧版可使用已有的 `backports.zstd`。缺少解码器时须说明未读数量，不自动安装。
    - 需要检查当前环境兼容性、已装客户端、依赖工具及全量/稀疏仓库模式时，可运行 `python -B -X utf8 doctor.py env`（零额度）。
    - 如果用户想同时检查某个代码仓库里的项目级 Skill（如 `.claude/skills`、`.agents/skills`、`.cursor/skills`、`.windsurf/skills`、`.github/skills` 等），追加 `--workspace <仓库路径>`。
    - 静态扫描仅使用标准库，不启动模型、浏览器或后台服务，不修改 Skill，不读取密钥。
@@ -74,5 +74,5 @@
 
 ## 3. 客户端与模型范围
 
-- **静态体检**：支持 Windows、macOS 与 Linux。扫描 Codex、Claude Code、Gemini CLI、Antigravity（含 CLI `.db` 与桌面端 `brain/` 会话记录）的安装目录与使用日志，并额外扫描 OpenCode、Qwen Code、Kimi CLI、Cursor、Windsurf、GitHub Copilot、Trae、Kiro、Amp、Goose、Cline、Roo Code 的常见用户 Skill 目录（这十二类暂不统计专属会话历史）。传 `--workspace` 可扫描项目级 Skill。
+- **静态体检**：支持 Windows、macOS 与 Linux。扫描 Codex、Claude Code、Gemini CLI、Antigravity（含两端 SQLite 和桌面端 `brain/` 会话记录）的安装目录与使用日志，并额外扫描 OpenCode、Qwen Code、Kimi CLI、Cursor、Windsurf、GitHub Copilot、Trae、Kiro、Amp、Goose、Cline、Roo Code 的常见用户 Skill 目录（这十二类暂不统计专属会话历史）。另查 Claude Desktop 配置和 VS Code 扩展声明。按 `agent_metrics` 分端解释发现、清单和近期读取。传 `--workspace` 可扫描项目级 Skill。
 - **配对跑分**：支持 Codex CLI、Claude Code、Gemini CLI 和 Antigravity CLI。未支持的客户端只提供静态体检结果，不替用户改用别的 AI。

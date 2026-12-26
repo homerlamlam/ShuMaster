@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
         # Exercise both Intel and Apple Silicon with standard hosted runners.
         include:
           - os: macos-15-intel
@@ -19,6 +19,8 @@ jobs:
             python-version: "3.12"
           - os: macos-15
             python-version: "3.13"
+          - os: macos-15-intel
+            python-version: "3.14"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -32,10 +34,12 @@ jobs:
       - name: Check temporary path normalization
         run: python -B -X utf8 -c "import tempfile, pathlib; p = pathlib.Path(tempfile.gettempdir()); print('temp path alias', p != p.resolve())"
       - name: Run static audit tests with the standard library
-        run: python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade
+        run: python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade test_agent_metrics test_rollout_compression test_desktop test_agy_history test_codex_receipts
       - name: Install test-only scoring and image libraries
         run: |
           python -m pip install --only-binary=:all: numpy scipy pillow openpyxl pytest imageio-ffmpeg
+          python -m pip install --only-binary=:all: "backports.zstd; python_version < '3.14'"
+          python -B -X utf8 -c "import run30, rollout_io; assert rollout_io.zstd is not None; print(rollout_io.zstd.__name__)"
       - name: Expose the test wheel's FFmpeg for the frozen video fixture
         shell: python
         run: |

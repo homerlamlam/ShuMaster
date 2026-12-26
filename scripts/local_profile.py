@@ -10,8 +10,10 @@ from itertools import islice
 from pathlib import Path
 
 if __package__:
+    from .codex_receipts import document_prefix
     from .platform_utils import scan_path
 else:
+    from codex_receipts import document_prefix
     from platform_utils import scan_path
 
 MAX_BYTES = 4 * 1024 * 1024
@@ -185,6 +187,7 @@ def profile(f, cli=(), *, info=None, single_file=False):
         fallback_description=next((line.strip()[:420] for line in (desc[fm.end():] if fm else desc).splitlines() if line.strip()), ""),
         links=links,
         hash=hashlib.sha256(content).hexdigest(),
+        _receipt_prefix=document_prefix(desc),
         issues=issues,
         issue_codes=issue_codes,
         lines=lines,

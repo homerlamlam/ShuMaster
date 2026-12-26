@@ -118,12 +118,38 @@ def resolve_name(audit, client, target, cwd):
     return matches[0] if len(matches) == 1 else None
 
 
+def _verified_wrappers(audit):
+    """Resolve receipts only after discovery, including on warm cache hits.
+
+    A JS invocation can contain several shell calls. If two requested copies
+    share the same prefix, a successful output cannot identify which one ran.
+    """
+    matches = defaultdict(dict)
+    for index, event in enumerate(audit.events):
+        if len(event) != 8 or event[0] != "Codex" or event[4] != "读取线索":
+            continue
+        _, sid, _, target, _, _, proofs, cid = event
+        if not isinstance(proofs, list) or type(cid) not in (str, int):
+            continue
+        key = audit.path_key(target)
+        if key is None:
+            continue
+        digest = audit.files[key].get("_receipt_prefix")
+        if digest and digest in proofs:
+            matches[sid, cid, digest].setdefault(key, index)
+    return {next(iter(keys.values())) for keys in matches.values() if len(keys) == 1}
+
+
 def attribute(audit, today):
     hits, leads, unresolved = defaultdict(list), Counter(), Counter()
-    for event in audit.events:
+    verified = _verified_wrappers(audit)
+    for index, event in enumerate(audit.events):
         client, _, date, target, kind, *extra = event
         is_path = "/" in target or "\\" in target
         key = audit.path_key(target) if is_path else None
+        if index in verified:
+            kind = "读取成功"
+            event = (*event[:4], kind, extra[0])
         if key is None:
             if is_path:
                 old = audit.versions.get(logical(target), ())

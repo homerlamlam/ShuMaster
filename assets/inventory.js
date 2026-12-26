@@ -104,8 +104,11 @@ function skillDetail(node,r) {
     return add(dl,'dd',text)
   }
   if (r.visibility_by_client) row('清单',Object.entries(r.visibility_by_client).map(([c,v]) => c + ' · ' + v).join(' / '))
-  if (r.configured_enabled != null) row('Codex 配置',r.configured_enabled ? '启用' : '已停用')
+  if (r.configured_enabled != null) row(r.configuration_source || 'Codex 配置',r.configured_enabled ? '启用' : '已停用')
+  if (r.conditional) row('扩展声明','有激活条件，当前会话是否生效未知')
   if (r.agy_sources?.length) row('Antigravity',r.agy_sources.join(' / '))
+  if (r.recent_reads) row('近 30 天',Object.entries(r.recent_reads_by_client || {})
+    .map(([client,n]) => client + ' · ' + count(n) + ' 次').join(' / '))
   const tip = row('建议',advice(r))
   if (r.disable_path) add(tip,'code',r.disable_path)
   if (r.est_tokens && r.clients?.some(c => c === 'Codex' || c === '共享')) {
@@ -142,6 +145,7 @@ function skillDetail(node,r) {
   if (r.description && r.description !== r.intro) row('原文', r.description)
   const path = row('路径', [r.group, r.plugin].filter(Boolean).join(' · '))
   add(path,'code',r.path)
+  if (r.configured_enabled === false || r.clients?.some(c => c === 'VS Code' || c === 'Claude Desktop')) return
   const btnRow = add(body, 'div', '', 'detail-actions')
   copyButton(btnRow, () => {
     const name = r.declared_name || r.name
@@ -337,6 +341,36 @@ function priority() {
         const entry = add(box,'div','','between candidate')
         add(entry,'b',item.name)
         add(entry,'span',count(item.est_tokens) + ' Tokens','muted')
+      }
+    })
+  }
+  const metrics = Object.entries(data.agent_metrics || {})
+  const unavailable = data.clients?.Codex?.compressed_unavailable
+  if (current && (metrics.length || unavailable)) {
+    section('agents','分端核对','', '最近清单与近 30 天读取证据','layer','plain',box => {
+      if (unavailable) add(box,'p','Codex 有 ' + count(unavailable) +
+        ' 份压缩日志未读取。可使用支持 Zstandard 的 Python 3.14 或安装 backports.zstd 后重新扫描。')
+      add(box,'p','清单取各端最近快照。历史只统计成功读取或调用，同一条目可在不同端出现。')
+      const dl = add(box,'dl','','kv')
+      function entry(name,m,snapshot) {
+        const lines = [
+          '候选 ' + count(m.entries) + ' 项',
+          m.listed == null ? '清单未知' : '列出 ' + count(m.listed) + ' 项',
+          m.recent == null ? '历史未知' : '近期 ' + count(m.recent) + ' 项，共 ' + count(m.recent_reads) + ' 次'
+        ]
+        if (m.disabled) lines.push('配置禁用 ' + count(m.disabled) + ' 项')
+        if (m.conditional) lines.push('带条件声明 ' + count(m.conditional) + ' 项')
+        if (m.recent_unmapped_reads) lines.push('另有 ' + count(m.recent_unmapped_reads) + ' 次读取未归属')
+        if (snapshot?.file_date) lines.push('清单日期 ' + snapshot.file_date)
+        if (snapshot?.catalog_chars) lines.push('清单正文 ' + count(snapshot.catalog_chars) + ' 字符')
+        add(dl,'dt',name)
+        add(dl,'dd',lines.join(' · '))
+      }
+      for (const [name,m] of metrics) {
+        entry(name,m)
+        for (const [kind,sub] of Object.entries(m.surfaces || {})) {
+          entry(kind === 'desktop' ? '桌面端' : 'CLI',sub,data.visibility?.antigravity?.sources?.[kind])
+        }
       }
     })
   }

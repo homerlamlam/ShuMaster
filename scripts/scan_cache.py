@@ -13,7 +13,7 @@ else:
     import platform_utils
     from local_io import read_json, write_json
 
-CACHE_VERSION = 4
+CACHE_VERSION = 5
 
 
 def local_calendar():
@@ -32,7 +32,9 @@ def _checksum(data):
 
 
 def _active_wal(path):
-    return str(path).lower().endswith(".db") and Path(str(path) + "-wal").is_file()
+    return str(path).lower().endswith(".db") and any(
+        Path(str(path) + suffix).is_file() for suffix in ("-wal", "-journal")
+    )
 
 
 def cache_path() -> Path:

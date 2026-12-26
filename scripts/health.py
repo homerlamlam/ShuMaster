@@ -11,6 +11,7 @@ from contextlib import suppress
 from pathlib import Path
 
 import dashboard
+from agent_metrics import client_metrics, exclusive_surface
 from audit_metrics import (
     applicable_clients,
     apply_profile_rules,
@@ -39,7 +40,7 @@ from local_profile import est_text_tokens, profile
 import optimize
 from overlap import find_overlap_groups
 from platform_utils import scan_path
-from scan_cache import ScanCache, local_calendar
+from scan_cache import CACHE_VERSION, ScanCache, local_calendar
 import skill_match
 
 BASE = Path(__file__).resolve().parents[1]
@@ -279,7 +280,7 @@ def build_budget(rows, plugin_summary, visibility_info):
     by_client = Counter()
     for r in rows:
         for client in r.get("applicable_clients", r["clients"]):
-            if client == "Codex" and r.get("configured_enabled") is False:
+            if (client == "Codex" or client in ("Claude Desktop", "VS Code")) and r.get("configured_enabled") is False:
                 continue
             by_client[client] += r["est_tokens"]
     plugin_summary = summarize_plugins(codex_rows)
@@ -398,10 +399,12 @@ def sanitize_audit(audit, home=None):
     variants = {str(target), target.as_posix(), str(target).replace("/", "\\")}
     names = "|".join(map(re.escape, sorted(variants, key=len, reverse=True)))
     prefix = re.compile(rf"(?:{names})(?=$|[/\\])", re.I)
+    account = re.compile(r"(local-agent-mode-sessions[/\\]skills-plugin[/\\])[^/\\]+[/\\][^/\\]+(?=[/\\]|$)", re.I)
 
     def clean(value):
         if isinstance(value, str):
-            return USER_HOME_RE.sub("<USER_HOME>", prefix.sub("<USER_HOME>", value))
+            text = USER_HOME_RE.sub("<USER_HOME>", prefix.sub("<USER_HOME>", value))
+            return account.sub(r"\g<1><ACCOUNT>/<ORG>", text)
         if isinstance(value, list):
             return [clean(v) for v in value]
         if isinstance(value, dict):
@@ -700,11 +703,11 @@ class Audit(ClientScannerMixin):
         earliest_codex = min((d for d in self.dates if d and d <= today), default="")
         observed = coverage(self, today, unresolved, STALE_DAYS)
         has_codex_snapshot = bool(self.desktop[1])
-        has_agy_snapshot = bool(self.agy_desktop[1])
         snapshots = getattr(self, "agy_snapshots", {})
-        agy_keys = {source: {self.path_key(p) for p in paths}
+        has_agy_snapshot = bool(self.agy_desktop[1] or snapshots)
+        agy_keys = {source: {self.path_key(p) for p in paths} - {None}
                     for source, (_, paths) in snapshots.items()}
-        agy_visible_keys = {self.path_key(p) for p in self.agy_desktop[1]}
+        agy_visible_keys = {self.path_key(p) for p in self.agy_desktop[1]} - {None}
         for keys in agy_keys.values():
             agy_visible_keys.update(keys)
         for k, r in self.files.items():
@@ -720,8 +723,12 @@ class Audit(ClientScannerMixin):
                             and all(ev[2] for ev in events) else None)
             relevant = applicable_clients(self, r, clients)
             covered = has_history(self, r, relevant, observed)
+            surface = exclusive_surface(r, clients)
+            if surface and not getattr(self, "agy_surface_sessions", {}).get(surface):
+                covered = False
             usage = ("confirmed" if events else "lead" if leads[k] else
                      "no_trace" if covered else "unknown")
+            recent_events = [ev for ev in events if recent <= ev[2] <= today]
             r.update(
                 history_status=usage,
                 observed_90d=bool(row_earliest),
@@ -734,7 +741,9 @@ class Audit(ClientScannerMixin):
                 sessions=len({(v[0], v[1]) for v in events}),
                 reads=len(events),
                 last=max((v[2] for v in events), default=""),
-                recent=len({(v[0], v[1]) for v in events if recent <= v[2] <= today}),
+                recent=len({(v[0], v[1]) for v in recent_events}),
+                recent_reads=len(recent_events),
+                recent_reads_by_client=dict(Counter(ev[0] for ev in recent_events)),
                 signals=leads[k],
                 evidence=dict(Counter(v[0] + " · " + v[4] for v in events)),
                 copies=byhash[r["hash"]],
@@ -777,7 +786,8 @@ class Audit(ClientScannerMixin):
                     note="所扫描的历史没有匹配记录，可能受日志保留、版本或工具格式影响。",
                 )
             vis_label, vis_note = row_visibility(
-                r, self.codex_vis, has_codex_snapshot, has_agy_snapshot
+                r, self.codex_vis, has_codex_snapshot,
+                surface in snapshots if surface else has_agy_snapshot,
             )
             r.update(
                 management=r["group"],
@@ -801,7 +811,8 @@ class Audit(ClientScannerMixin):
                 ),
             )
         rows = sorted(
-            self.files.values(), key=lambda r: (-r["sessions"], -r["reads"], r["name"])
+            ({k: v for k, v in row.items() if k != "_receipt_prefix"} for row in self.files.values()),
+            key=lambda r: (-r["sessions"], -r["reads"], r["name"])
         )
         for r in rows:
             peers = [self.files[k] for k in sorted(namesakes(r))]
@@ -841,13 +852,16 @@ class Audit(ClientScannerMixin):
             ),
             antigravity=dict(
                 has_snapshot=has_agy_snapshot,
-                sources={name: dict(catalog_rows=len(paths), file_date=ts[:10])
+                sources={name: dict(catalog_rows=len(paths), file_date=ts[:10],
+                                    matched_entries=len(agy_keys[name]),
+                                    **getattr(self, "agy_snapshot_metrics", {}).get(name, {}))
                          for name, (ts, paths) in snapshots.items()},
-                catalog_rows=len(self.agy_desktop[1]),
+                catalog_rows=len(agy_visible_keys),
                 date=self.agy_desktop[0][:10] if self.agy_desktop[0] else "",
             ),
         )
         budget_info = build_budget(rows, plugin_summary, visibility_info)
+        per_agent, session_count = client_metrics(self, hits, recent, today, visibility_info)
         visibility_info["codex"]["estimated_full_tokens"] = budget_info["estimated_full_tokens"]
         overlap_groups = find_overlap_groups(rows, limit=None)
         cleanup_plan = build_cleanup_plan(rows, plugin_summary)
@@ -859,6 +873,8 @@ class Audit(ClientScannerMixin):
             desktop=sum(x["desktop"] for x in rows),
             used=sum(bool(x["reads"]) for x in rows),
             recent=sum(bool(x["recent"]) for x in rows),
+            recent_reads=sum(x["recent_reads"] for x in rows),
+            recent_sessions=session_count,
             leads=sum(bool(x["signals"]) and not x["reads"] for x in rows),
             no_trace=sum(x["history_status"] == "no_trace" for x in rows),
             usage_unknown=sum(x["history_status"] == "unknown" for x in rows),
@@ -882,6 +898,8 @@ class Audit(ClientScannerMixin):
         audit = dict(
             schema=2,
             scope=dict(workspace=str(self.workspace) if self.workspace else None,
+                       parser_version=CACHE_VERSION,
+                       compressed_history=not self.stats["Codex"].get("compressed_unavailable"),
                        calendar=local_calendar(),
                        project_roots=[str(root) for root in self.project_roots],
                        roots=[str(p) for p in (self.home, self.cod, self.gem, self.claude_dir, self.xdg)]),
@@ -895,9 +913,12 @@ class Audit(ClientScannerMixin):
             cleanup_plan=cleanup_plan,
             headline=headline,
             clients=self.stats,
+            agent_metrics=per_agent,
             history=dict(
                 discovery_errors=self.errors,
                 coverage=observed,
+                codex_compression={k: v for k, v in self.stats["Codex"].items()
+                                   if k.startswith("compressed_")},
                 unresolved_events=sum(unresolved.values()),
                 unsupported=sum(v.get("unsupported", 0) for v in self.stats.values()),
                 logs=sum(s["scanned"] for s in self.stats.values()),

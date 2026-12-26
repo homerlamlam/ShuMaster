@@ -189,6 +189,29 @@ class WebTests(unittest.TestCase):
         page.locator("#grade-badge").click()
         self.assertIn("Codex · 部分缺失", page.locator("#radar").inner_text())
 
+    def test_partial_codex_coverage_and_desktop_configuration(self):
+        def configure(data):
+            data["clients"]["Codex"].update(compressed_unavailable=12, unsupported=12)
+            data["rows"][0].update(
+                name="extension", clients=["VS Code"], conditional=True,
+                configured_enabled=False, configuration_source="VS Code 默认配置",
+            )
+
+        page = self.page(self.report(configure), 320)
+        page.locator("#sec-agents summary").click()
+        page.locator("#sec-agents .diagnostic-body").wait_for()
+        self.assertIn("12 份压缩日志", page.locator("#sec-agents").inner_text())
+        self.fits(page)
+        page.locator("#tab-all").click()
+        page.locator("#query").fill("extension")
+        page.locator("#list .skill-row summary").first.click()
+        detail = page.locator("#list .detail").first
+        detail.locator("dl").wait_for()
+        self.assertIn("VS Code 默认配置", detail.inner_text())
+        self.assertIn("有激活条件", detail.inner_text())
+        self.assertNotIn("复制问 AI 测这个", detail.inner_text())
+        self.fits(page)
+
     def test_missing_history_is_excluded_from_no_record_filter(self):
         page = self.page(self.report(with_logs=False), 390)
         self.assertEqual(page.locator("#grade-sub").inner_text(), "覆盖有限")

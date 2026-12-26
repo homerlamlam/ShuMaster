@@ -7,6 +7,7 @@ import shlex
 from pathlib import Path
 
 if __package__:
+    from .codex_receipts import receipt_prefixes, wrapped_targets
     from .health_common import (
         LOG_ERRORS,
         actions,
@@ -20,6 +21,7 @@ if __package__:
         utc_key,
     )
 else:
+    from codex_receipts import receipt_prefixes, wrapped_targets
     from health_common import (
         LOG_ERRORS,
         actions,
@@ -221,14 +223,24 @@ class CodexSession:
             return
         if bench(value) and ("/runs/" in norm(value).lower() or "public-probe/" in norm(value).lower()):
             return
-        targets = set(actions(value, self.audit.home, cwd))
+        wrapped = item.get("name") in ("exec", "functions.exec") and (
+            item["type"] == "custom_tool_call"
+        )
+        if wrapped:
+            targets = wrapped_targets(value, self.audit.home, cwd)
+        else:
+            targets = set(actions(value, self.audit.home, cwd))
         if targets:
-            self.pending[cid] = day, targets, compound_command(value), bool(
-                re.match(r"(?i)^\s*cat\s", value)
+            self.pending[cid] = (
+                day,
+                targets,
+                compound_command(value),
+                bool(re.match(r"(?i)^\s*cat\s", value)),
+                value if wrapped else None,
             )
 
     def response(self, item, cid, day):
-        started, targets, compound, direct_cat = self.pending.pop(cid)
+        started, targets, compound, direct_cat, wrapper = self.pending.pop(cid)
         result = item.get("output")
         structured = result if isinstance(result, dict) else {}
         for fields in (item, structured):
@@ -240,7 +252,9 @@ class CodexSession:
         out = contents(structured.get("output") if structured else result)
         if (type(code) is int and code != 0) or result_failed(out):
             return
-        ok = (type(code) is int and code == 0) or result_ok(out)
+        exit_ok = type(code) is int and code == 0
+        proofs = receipt_prefixes(out, wrapper, exit_ok) if wrapper else []
+        ok = not wrapper and (exit_ok or result_ok(out))
         for target in sorted(targets):
             evidence = (self.sid, cid, target)
             confirmed = ok and not compound and (
@@ -252,9 +266,15 @@ class CodexSession:
             )
             kind = "读取成功" if confirmed else "读取线索"
             record = ("Codex", self.sid, day or started, target, kind)
+            if proofs:
+                record = (*record, self.cwd, proofs, cid)
             index = self.by_call.get(evidence)
             if index is not None:
-                if confirmed and self.audit.events[index][4] == "读取线索":
+                previous = self.audit.events[index]
+                if (confirmed or proofs) and previous[4] == "读取线索":
+                    if proofs and len(previous) > 6:
+                        merged = sorted(set(proofs).union(previous[6]))
+                        record = (*record[:6], merged, cid)
                     self.audit.events[index] = record
                 continue
             self.audit.calls.add(evidence)
@@ -372,9 +392,28 @@ def _deserialize_vis(vis):
     }
 
 
+def _history_page(meta):
+    # A continuation keeps its thread id. Copies of that page can still exist
+    # in both archives and live roots, sometimes with different compression.
+    base = meta.get("history_base")
+    if meta.get("history_mode") != "paginated" or not isinstance(base, dict):
+        return []
+    parent = base.get("thread_id")
+    end = base.get("end_ordinal_exclusive")
+    offset = base.get("end_byte_offset")
+    if (isinstance(parent, str) and parent and type(end) is int and end >= 0
+            and type(offset) is int and offset >= 0):
+        return [parent, end, offset]
+    return []
+
+
 def _parse_codex_file(path, home):
+    if __package__:
+        from .rollout_io import UnreadableRollout, compressed, open_rollout
+    else:
+        from rollout_io import UnreadableRollout, compressed, open_rollout
     try:
-        with path.open("rb", buffering=128 * 1024) as stream:
+        with open_rollout(path) as stream:
             first = stream.readline()
             header = json.loads(first)
             meta = header.get("payload", {})
@@ -384,7 +423,9 @@ def _parse_codex_file(path, home):
                 return {"ok": True, "unsupported": True}
             if bench(meta.get("cwd", "")):
                 return {"ok": True, "excluded": True}
-            thread = meta.get("id") or path.stem
+            thread = meta.get("id") or meta.get("session_id") or (
+                Path(path.stem).stem if compressed(path) else path.stem
+            )
             sid = str(meta.get("session_id") or thread)
             day = stamp(meta.get("timestamp")) or stamp(header.get("timestamp"))
             sink = _CodexCollector(home)
@@ -395,6 +436,7 @@ def _parse_codex_file(path, home):
                 "ok": True,
                 "excluded": False,
                 "thread": str(thread),
+                "page": _history_page(meta),
                 "cwd": session.cwd,
                 "sid": sid,
                 "day": day,
@@ -406,5 +448,9 @@ def _parse_codex_file(path, home):
                 "paths": [str(p) for p in session.paths],
                 "errors": local_stats["errors"],
             }
+    except UnreadableRollout:
+        return {"ok": True, "unsupported": True}
     except (*LOG_ERRORS, OSError):
+        if compressed(path):
+            return {"ok": True, "unsupported": True}
         return {"ok": False}

@@ -6,6 +6,7 @@ import subprocess
 import shutil
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 
 def is_windows() -> bool:
@@ -29,6 +30,14 @@ def scan_path(path) -> Path:
     if raw.startswith("\\\\"):
         return Path("\\\\?\\UNC\\" + raw[2:])
     return Path("\\\\?\\" + raw)
+
+
+def sqlite_snapshot_uri(path):
+    """Keep the authority empty for Windows device paths, including long UNC paths."""
+    absolute = scan_path(path).absolute()
+    raw = absolute.as_posix()
+    uri = "file://" + quote(raw, safe="/:") if raw.startswith("//") else absolute.as_uri()
+    return uri + "?mode=ro&immutable=1"
 
 
 def workspace_roots(ws):
@@ -127,8 +136,38 @@ def client_path(name, home=None):
     return None
 
 
+def _cursor_detected(home):
+    root = Path(home) if home is not None else Path.home()
+    try:
+        if home is None and (client_path("cursor") or client_path("cursor-agent")):
+            return True
+        for directory in ("skills", "skills-cursor"):
+            folder = root / ".cursor" / directory
+            if any(p.is_file() for p in folder.glob("*/SKILL.md")):
+                return True
+    except OSError:
+        pass
+    return False
+
+
+def environment_traces(home=None) -> list[str]:
+    """Residual directories alone do not establish a working client."""
+    root = Path(home) if home is not None else Path.home()
+    try:
+        if (root / ".cursor").is_dir() and not _cursor_detected(home):
+            return ["Cursor"]
+    except OSError:
+        pass
+    return []
+
+
 def detect_ecosystem(home=None) -> list[str]:
-    """Detect installed AI agent environments that may host local Skills."""
+    """Detect skill environments. This does not prove a session loaded them."""
+    if __package__:
+        from .health_desktop import desktop_agents
+    else:
+        from health_desktop import desktop_agents
+
     root = Path(home) if home is not None else Path.home()
     xdg = Path(os.environ.get("XDG_CONFIG_HOME") or root / ".config") if home is None else root / ".config"
     cod = Path(os.environ.get("CODEX_HOME") or root / ".codex") if home is None else root / ".codex"
@@ -142,7 +181,6 @@ def detect_ecosystem(home=None) -> list[str]:
         ("Claude Code", (claude,)),
         ("Gemini CLI", (gem / "skills", gem / "tmp", gem_home / ".cache/.gemini/tmp")),
         ("Antigravity", (agy / "antigravity", agy / "antigravity-cli", agy / "config/skills", agy / "config/plugins")),
-        ("Cursor", (root / ".cursor",)),
         ("Windsurf", (root / ".codeium/windsurf", root / ".windsurf")),
         ("OpenCode", (xdg / "opencode",)),
         ("Qwen Code", (root / ".qwen",)),
@@ -162,6 +200,9 @@ def detect_ecosystem(home=None) -> list[str]:
             return False
 
     found = [label for label, paths in checks if any(available(p) for p in paths)]
+    if _cursor_detected(home):
+        found.append("Cursor")
+    found.extend(desktop_agents(home))
     if home is None:
         cli_map = {"codex": "Codex", "claude": "Claude Code", "gemini": "Gemini CLI", "agy": "Antigravity"}
         for cli, label in cli_map.items():

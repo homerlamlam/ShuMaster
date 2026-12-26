@@ -19,7 +19,8 @@
 |---|---|
 | `doctor.py` | 校验核心发布文件（支持稀疏克隆）、静态体检（`scan`）、环境自检（`env`）、量化瘦身与可逆停用还原（`optimize` / `disable` / `restore`）、对比（`diff`）、脱敏（`export-safe`）、`models`、`papers`、`history`、`status`、`stop` |
 | `scripts/platform_utils.py` | 跨平台 CLI 二进制定位（含编辑器扩展内置 Codex）、共享 `.envs/` 路径、CJK 字体查找、UNC 路径判断 |
-| `scripts/health_clients.py`、`scripts/health_codex.py`、`scripts/health_agy.py`、`scripts/health_common.py` | 16 种 Agent 目录发现（含 Codex/Claude/Antigravity 插件及 `--workspace` 项目级扫描）与四大客户端离线会话日志解析 |
+| `scripts/health_clients.py`、`scripts/health_desktop.py`、`scripts/agent_metrics.py` | 常见 Agent 目录、Claude Desktop 清单和 VS Code 扩展声明发现，按来源与读取端分别汇总 |
+| `scripts/health_codex.py`、`scripts/codex_receipts.py`、`scripts/rollout_io.py`、`scripts/health_agy.py`、`scripts/agy_storage.py`、`scripts/health_sessions.py` | Codex、Antigravity、Claude Code 与 Gemini CLI 的本地会话适配，保留格式不支持、读取错误和无法归属的计数 |
 | `scripts/scan_cache.py` | 按规范化路径、文件大小与 `mtime_ns` 驱动的增量扫描持久化缓存 |
 | `scripts/local_profile.py`、`scripts/overlap.py` | 分批读取 Skill 元数据、启发式引用与质量诊断、精确 Jaccard 功能重叠归组 |
 | `scripts/skill_match.py`、`scripts/optimize.py` | 零额度 Skill 题库适配度评估（高/中/低）、优化候选核对及严格可逆的移出/还原执行器 |
@@ -42,7 +43,7 @@
 
 ```bash
 git status --short
-python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade
+python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade test_agent_metrics test_rollout_compression test_desktop test_agy_history test_codex_receipts
 python -B -X utf8 -m unittest discover
 git diff --cached --stat
 python -B -X utf8 scripts/rebuild_manifest.py
@@ -84,6 +85,11 @@ python -B -X utf8 compare.py first-return.zip second-return.zip
 ```
 
 ## 统计约定
+
+- `agent_metrics` 按读取端统计。entries 按适用的发现来源计算。配置启用、禁用和条件声明会重叠。listed 只认会话清单，缺快照为 null。recent 是近 30 个本地自然日内有证据的不同条目数，recent_reads 是事件数，recent_sessions 按端与会话去重。没有日志适配或无可用记录时使用 null。每行的 recent 仍为会话数，recent_reads_by_client 只保留按端计数。共享条目不能直接把各端数量相加。
+- recent_external 是读取端明确读取其他来源文件的不同条目数，已包含在该端近期数内。recent_unmapped_reads 是成功回执指向主清单之外的读取次数，不进入主清单计数。Antigravity 的 surfaces 分开报告 CLI 与桌面，sources 中 catalog_rows 是原始快照路径数，matched_entries 是匹配到的条目数，顶层 catalog_rows 是归一后的匹配并集。catalog_chars 仅为清单块正文长度，不能推断预算。
+- Codex 的 .jsonl.zst 和 .jsonl.zstd 使用 Python 3.14 标准库或已有的 backports.zstd 流式读取。旧版 Python 未安装解码器时仍扫描明文，history.codex_compression.compressed_unavailable 标出缺口。损坏或未知格式另记 compressed_unreadable。分页按 thread 和 history_base 区分，调用事件跨副本去重。JS 包装器同时校验请求路径与实际文档开头的摘要，内容变化或多目标无法消歧时保留线索。不要从日志路径打开文件或保存回执正文。
+- Claude Desktop 的启用清单和 VS Code 的本地 chatSkills 只提供候选。VS Code 读取默认配置及匹配的单文件夹工作区显式开关，不能据此断言远程实例、自定义配置和多根工作区的生效状态。Cursor 仅残留空目录时列入 environment_traces。历史格式和目录布局可能随客户端版本改变。
 
 - schema 2 的 resolved_files 按解析后的文件路径去重。entries 在此基础上只合并 Antigravity CLI 和桌面端内置目录中同名、同文档且无其他文件和已识别跨目录引用的镜像。大小写不同的 POSIX 路径须经文件系统确认指向同一文件才能匹配。unique_names 统计目录名或单文件名，unique_declared_names 优先声明名。共享来源不等于任一端已启用。多版本插件按配置和候选缓存发现，修改时间无法证明当前运行版本。
 - listed 是至少一端清单匹配的条目数。visibility_by_client 保留各端状态。仅名称可能源于默认策略。overflow_confirmed 依据会话预算告警，只报告有证据的数量。没有客户端总用量时不计算百分比。token_savings.known 为 false 时 total 仅为兼容旧字段的占位数。

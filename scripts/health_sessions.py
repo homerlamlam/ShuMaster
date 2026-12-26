@@ -15,7 +15,7 @@ else:
     from platform_utils import scan_path
 
 
-def log_files(folder, pattern, stats):
+def log_files(folder, pattern, stats, *, archive_filter=None):
     """Bound enumeration to a supported layout and report unreadable subtrees.
 
     Path.glob suppresses directory errors on some Python versions. Never follow
@@ -53,7 +53,9 @@ def log_files(folder, pattern, stats):
                             or not entry.is_file(follow_symlinks=False)
                         ):
                             continue
-                        if path.suffix.lower() in (
+                        if archive_filter and archive_filter(path):
+                            yield path
+                        elif path.suffix.lower() in (
                             ".gz",
                             ".zst",
                             ".xz",

@@ -9,7 +9,7 @@ description: 本机 AI Skill 静态体检与配对效果跑分工具。用户提
 
 ## 核心规则
 
-1. **首次只做静态体检（零模型额度）**：执行 `python -B -X utf8 doctor.py`（需要同时检查当前项目目录的 Skill 时加 `--workspace <项目路径>`；检查环境与多 Agent 兼容性用 `doctor.py env`；生成量化优化方案用 `doctor.py optimize`；强制全量重扫加 `--no-cache`）。
+1. **首次只做静态体检（零模型额度）**：执行 `python -B -X utf8 doctor.py`（需要同时检查当前项目目录的 Skill 时加 `--workspace <项目路径>`；检查环境与多 Agent 兼容性用 `doctor.py env`；生成量化优化方案用 `doctor.py optimize`；强制全量重扫加 `--no-cache`）。有 Codex 压缩历史时优先用已安装的 Python 3.14 或更高版本。旧版可使用已有的 `backports.zstd`。缺少解码器时须说明未读数量，不自动安装。
 2. **用大白话在原对话解读并强制附带下一步引导**：先说 `headline` 中的最多 3 条优先发现与 `optimization_summary.value_summary`（区分观测与估计，未知收益不要填零或承诺回收），再说明总数、近期有记录数、仅线索、无匹配及历史未知数与局限。仅名称也属于可见，只有明确的预算告警才表示超限。不要把“暂无记录”说成“没用”，也不要自动停用或删除任何文件（可逆停用必须先 `doctor.py disable ...` 演练并获用户确认后再加 `--apply`，随时可 `doctor.py restore --apply` 还原）。**回复末尾必须自然地告知用户后续可选操作**：① 可以继续做开关 Skill 的详细配对跑分（先确认卷型与预计用量再开跑）；② 也可以只针对某一个具体 Skill 进行针对性跑分（`--skill <名称>`，先核对 `bench_match` 适配度）。
 3. **跑分必须先确认**：只有用户在对话里明确同意客户端、具体模型、强度、卷型、预计用量以及本机代码执行风险后，才可使用 `run30.py run --confirmed ...`。
 4. **跑分结束固定输出一图流**：配对跑分完成后，除文字总结外，**必须固定把生成的一图流分享图（`runs/<编号>/report/share.png`）输出/展示给用户**，并附上离线报告路径。

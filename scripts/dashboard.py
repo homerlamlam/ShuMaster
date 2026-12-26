@@ -71,7 +71,8 @@ ROW_FIELDS = (
     "intro", "issues", "issue_codes", "reads", "sessions", "recent", "signals", "last", "desktop",
     "visibility", "visibility_by_client", "history_status", "agy_sources", "suggestion", "action", "evidence", "copies", "namesakes",
     "est_tokens", "shadow_peers", "body_tokens", "lines", "savable_tokens",
-    "quality_tips", "bench_match",
+    "quality_tips", "bench_match", "configuration_source", "conditional",
+    "recent_reads", "recent_reads_by_client",
 )
 
 
@@ -101,7 +102,9 @@ def report_rows(rows, *, current=True):
                 plugin = source.get("plugin_id") or source.get("plugin")
                 # Only a client with qualified inventory names can use this key.
                 name = f"{plugin}:{name}" if plugin and clients == ["Claude Code"] else None
-            if skill_choice.valid(name):
+            if (source.get("configured_enabled") is not False
+                    and not set(clients).intersection(("VS Code", "Claude Desktop"))
+                    and skill_choice.valid(name)):
                 row["benchmark_key"] = name
         else:
             row.pop("suggestion", None)
@@ -112,7 +115,7 @@ def report_rows(rows, *, current=True):
 def report_data(audit):
     data = {key: audit[key] for key in (
         "date", "summary", "history", "visibility", "plugins", "clients",
-        "sanitized", "overlap_groups", "budget", "optimization",
+        "sanitized", "overlap_groups", "budget", "optimization", "agent_metrics",
     ) if key in audit}
     data["schema"] = audit.get("schema", 1)
     current = data["schema"] == 2

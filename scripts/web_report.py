@@ -36,6 +36,7 @@ def environment(base):
         repo_mode=repo_mode,
         benchmark_clients=clients,
         detected_skill_agents=platform_utils.detect_ecosystem(),
+        environment_traces=platform_utils.environment_traces(),
         tools=tools,
         readiness=dict(
             static_scan=True,
@@ -111,6 +112,8 @@ def summary(folder, audit=None):
         scan_errors=audit["history"]["errors"],
         installed_clients=detect(),
         detected_skill_agents=platform_utils.detect_ecosystem(),
+        environment_traces=platform_utils.environment_traces(),
+        agent_metrics=audit.get("agent_metrics", {}),
         report=str(folder / "index.html"),
         benchmark_started=False,
         next_steps=[

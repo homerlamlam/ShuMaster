@@ -34,7 +34,7 @@ if __package__:
         result_ok,
         stamp,
     )
-    from .health_sessions import claude_session, collect_json_sessions, gemini_session, log_files, project_index
+    from .health_sessions import claude_session, collect_json_sessions, gemini_session, project_index
     from .local_profile import claude_installs, folder_profiles, profile
     from .platform_utils import scan_path, workspace_roots
     from .scan_cache import ScanCache, file_key
@@ -65,7 +65,7 @@ else:
         result_ok,
         stamp,
     )
-    from health_sessions import claude_session, collect_json_sessions, gemini_session, log_files, project_index
+    from health_sessions import claude_session, collect_json_sessions, gemini_session, project_index
     from local_profile import claude_installs, folder_profiles, profile
     from platform_utils import scan_path, workspace_roots
     from scan_cache import ScanCache, file_key
@@ -155,18 +155,18 @@ class ClientScannerMixin:
         return keys
 
     def codex(self):
+        if __package__:
+            from . import rollout_io
+        else:
+            import rollout_io
         stats = self.stats["Codex"]
         stats.setdefault("unsupported", 0)
         cache = self._get_cache()
         seen_keys = self._seen_cache_keys()
         latest = None
         identified_calls = {}
-        all_paths = []
-        for folder in ("sessions", "archived_sessions"):
-            root_dir = self.cod / folder
-            all_paths.extend(log_files(root_dir, "**/*.jsonl*", stats))
-        # Prefer live data when both roots contain a copy of the same thread.
-        all_paths.sort(key=lambda p: (p.is_relative_to(self.cod / "archived_sessions"), str(p)))
+        all_paths = rollout_io.sources(self.cod, stats)
+        seen_pages = set()
 
         records = {}
         to_parse = []
@@ -193,7 +193,7 @@ class ClientScannerMixin:
 
         for (path, st), rec in zip(to_parse, parsed, strict=True):
             records[path] = rec
-            if rec.get("ok"):
+            if rec.get("ok") and not rec.get("unsupported"):
                 cache.put(path, st, rec)
 
         for path in all_paths:
@@ -206,15 +206,23 @@ class ClientScannerMixin:
                 continue
             if rec.get("unsupported"):
                 stats["unsupported"] += 1
+                if rollout_io.compressed(path):
+                    stats["compressed_unreadable"] = stats.get("compressed_unreadable", 0) + 1
                 continue
             thread = rec["thread"]
-            if thread in self.seen:
+            page = thread, tuple(rec.get("page", ()))
+            if page in seen_pages:
                 stats["duplicates"] = stats.get("duplicates", 0) + 1
                 continue
+            seen_pages.add(page)
             self.seen.add(thread)
+            if page[1]:
+                stats["continuations"] = stats.get("continuations", 0) + 1
             sid = rec["sid"]
             self.sources_by_thread.add(sid)
             stats["scanned"] += 1
+            if rollout_io.compressed(path):
+                stats["compressed_scanned"] = stats.get("compressed_scanned", 0) + 1
             stats["errors"] += rec.get("errors", 0)
             day = rec["day"]
             if day:
@@ -236,6 +244,11 @@ class ClientScannerMixin:
                         pos = identified_calls[identity]
                         if self.events[pos][4].endswith("线索") and not current[4].endswith("线索"):
                             self.events[pos] = current
+                        elif self.events[pos][4].endswith("线索") and len(current) > 6:
+                            previous = self.events[pos]
+                            prior = previous[6] if len(previous) > 6 else []
+                            merged = sorted(set(prior).union(current[6]))
+                            self.events[pos] = (*current[:6], merged, *current[7:])
                         continue
                     identified_calls[identity] = len(self.events)
                 self.events.append(current)
@@ -405,6 +418,13 @@ class ClientScannerMixin:
             except (*LOG_ERRORS, OSError):
                 self.errors += 1
 
+        if __package__:
+            from .health_desktop import discover_desktop
+        else:
+            from health_desktop import discover_desktop
+
+        discover_desktop(self)
+
     def _codex_settings(self, cache):
         states = {}
         if self._available(self.cod / "config.toml"):
@@ -533,7 +553,7 @@ class ClientScannerMixin:
                         rec = parser(stream, path)
                 else:
                     rec = parser(path)
-                if rec.get("ok", True):
+                if rec.get("ok", True) and not rec.get("unsupported"):
                     cache.put(path, st, rec)
             if not rec.get("ok", True):
                 stats["errors"] += 1
@@ -559,33 +579,11 @@ class ClientScannerMixin:
             roots = self._roots(self.workspace)
         collect_json_sessions(self, project_index(roots))
 
-        stats = self.stats[agy]
-        self.agy_snapshots = {}
-        brain = self.home / ".gemini/antigravity/brain"
-        for surface, base, pattern, parser in (
-            ("cli", self.agy / "conversations", "*.db*", _parse_agy_db_file),
-            ("desktop", brain, "*/.system_generated/logs/transcript.jsonl*", _parse_agy_transcript),
-        ):
-            for path in log_files(base, pattern, stats):
-                rec = self._record(path, stats, parser)
-                if not rec:
-                    continue
-                stats["scanned"] += 1
-                dates = rec.get("read_dates") or {}
-                if rec.get("first_date"):
-                    self.client_dates[agy].append(rec["first_date"])
-                for target, date in rec.get("read_events", []):
-                    self.events.append((agy, rec["conv_id"], date, target, "读取成功"))
-                for key in ("signals", "candidate_paths"):
-                    for target in rec.get(key) or ():
-                        self.events.append((agy, rec["conv_id"], dates.get(target, ""), target, "读取线索"))
-                paths = [Path(m) for m in rec.get("agy_paths") or ()]
-                if paths:
-                    stamp = rec["conv_mtime"]
-                    if stamp >= self.agy_snapshots.get(surface, ("",))[0]:
-                        self.agy_snapshots[surface] = (stamp, paths)
-                    if not self.agy_desktop[0] or stamp >= self.agy_desktop[0]:
-                        self.agy_desktop = (stamp, paths)
+        if __package__:
+            from .health_agy import collect_antigravity
+        else:
+            from health_agy import collect_antigravity
+        collect_antigravity(self)
 
         cache = self._get_cache()
         cache.prune(self._seen_cache_keys())
