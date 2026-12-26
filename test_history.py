@@ -12,7 +12,7 @@ class HistoryTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name) / "runs" / "sample"
+        self.root = Path(temp.name).resolve() / "runs" / "sample"
         self.report = self.root / "report"
         self.report.mkdir(parents=True)
         (self.report / "index.html").write_text("report", "utf8")

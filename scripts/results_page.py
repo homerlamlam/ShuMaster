@@ -101,7 +101,7 @@ def tasks_table(rows, spec, links, rich):
 def score_table(m, fields):
     result = []
     for label, key, fmt in fields:
-        values = [m[arm][key] for arm in ARMS]
+        values = [m[arm].get(key) for arm in ARMS]
         cells = "".join(
             "<td>" + ("—" if v is None else format(v, fmt)) + "</td>" for v in values
         )
@@ -156,7 +156,9 @@ def render(out, rows, m, config, links=None):
         )
     else:
         explain += " 开启组由模型自主选择 Skill。"
-    recorded = sum(bool(skill_records(row["on"])) for row in rows)
+    on_records = [skill_records(row["on"]) for row in rows]
+    recorded = sum(bool(names) for names in on_records)
+    assigned = sum(skill in names for names in on_records) if skill else None
     if config.get("regraded"):
         explain = "离线复判 · 沿用原作答、用量和耗时，未重新调用模型。" + explain
 
@@ -169,16 +171,17 @@ def render(out, rows, m, config, links=None):
             f"余下 {len(rows) - excluded} 题的连续分为"
             f"关闭组 {clean['off']:.2f} 分，开启组 {clean['on']:.2f} 分。</p>"
         )
-    if recorded == 0:
+    if (assigned if skill else recorded) == 0:
         if skill:
             notes.append(
                 f'<p class="note-line">零触发提示：开启组全程未检测到指定 Skill（{escape(skill)}）的读取或激活记录，'
-                "当前分差仅反映同模型随机波动，请核对该 Skill 在当前客户端是否可见或换用更匹配的卷型。</p>"
+                "无法将分差归因于指定项。请核对可见性、其他 Skill 的参与情况和日志完整性。</p>"
             )
         else:
             notes.append(
-                f'<p class="note-line">零触发提示：开启组全程未读取或激活任何 Skill（0 / {len(rows)} 题），'
-                "当前分差仅反映同模型随机波动，不能证明已装 Skill 无效；如需验证特定 Skill 效用，请追加 --skill 指定名称定向复测。</p>"
+                f'<p class="note-line">零触发提示：开启组未检测到 Skill 读取或激活记录（0 / {len(rows)} 题）。'
+                "目录差异、日志覆盖和采样波动都可能影响判断，无法据此推断 Skill 无效。"
+                "核对客户端清单后，可用 --skill 指定名称定向复测。</p>"
             )
     if len(rows) <= 5:
         notes.append(
@@ -235,11 +238,27 @@ def render(out, rows, m, config, links=None):
             "结果仅适用于这套本地试卷，不能当作官方榜单成绩。</p>"
         )
 
-    provider_note = (
-        "推理强度按请求设置。DEFAULT 表示使用客户端默认值。缓存明细缺失时按零计。"
-        if config["provider"] != "codex"
-        else ""
-    )
+    # Re-render older results without labelling mixed fields as verified counts.
+    m = {**m, **{arm: m[arm].copy() for arm in ARMS}}
+    provider_note = ""
+    if config["provider"] != "codex":
+        provider_note = "推理强度按请求设置。DEFAULT 表示使用客户端默认值。"
+    if config["provider"] == "gemini":
+        for arm in ARMS:
+            if "unclassified_tokens" not in m[arm]:
+                m[arm].update(output_tokens=None, uncached_plus_output=None)
+        if any(m[a].get("output_tokens") is None for a in ARMS):
+            provider_note += "旧版记录未区分 Gemini 输出与总量中的其他部分，无法还原原始输出。"
+        else:
+            provider_note += "Gemini 输出按客户端原始字段统计，总量与输入、输出之和的差额单列为未细分。"
+    if config["provider"] == "agy" and any(m[a].get("activations") is None for a in ARMS):
+        provider_note += "旧版 Antigravity 的文件读取与激活记录无法拆分，合计题数仍可使用。"
+        for arm in ARMS:
+            if "activations" not in m[arm]:
+                m[arm].update(reads=None, activations=None)
+    for arm in ARMS:
+        if "recorded" not in m[arm]:
+            m[arm]["recorded"] = sum(bool(skill_records(row[arm])) for row in rows)
 
     agy = config["provider"] == "agy"
     core = [("逐题等权连续分", "continuous", ".2f")]
@@ -251,6 +270,8 @@ def render(out, rows, m, config, links=None):
     detail.extend(
         [
             ("读过 Skill 文件的题数", "reads", "d"),
+            ("激活或注入 Skill 的题数", "activations", "d"),
+            ("读取或激活的题数（去重）", "recorded", "d"),
             ("单题中位秒数", "median_seconds", ".1f"),
             ("客户端报告输入" if agy else "输入（含缓存）", "input_tokens", ",d"),
             (
@@ -262,11 +283,10 @@ def render(out, rows, m, config, links=None):
             ("未缓存输入 + 输出", "uncached_plus_output", ",d"),
         ]
     )
+    if config["provider"] == "gemini":
+        detail.append(("未细分 Token", "unclassified_tokens", ",d"))
     core_html = score_table(m, core)
     if skill:
-        assigned = sum(
-            row["on"]["assignment_status"] == "有读取或激活记录" for row in rows
-        )
         core_html += (
             f"<tr><td>指定项有记录的题数</td>"
             f"<td>—</td><td>{assigned} / {len(rows)}</td></tr>"
@@ -318,7 +338,7 @@ def render(out, rows, m, config, links=None):
         ),
         off_time=duration(off["seconds"]),
         on_time=duration(on["seconds"]),
-        recorded=recorded,
+        recorded=assigned if skill else recorded,
         mode="指定 " + escape(skill) if skill else "由模型自主选择",
         explain=explain,
         network=network,

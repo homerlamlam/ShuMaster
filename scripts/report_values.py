@@ -64,7 +64,7 @@ def verified_cases(folder, grade):
     return tree, cases
 
 
-def skill_records(item):
+def activations(item):
     injected = item.get("injected") or []
     if isinstance(injected, str):
         try:
@@ -75,13 +75,13 @@ def skill_records(item):
         not isinstance(x, str) for x in injected
     ):
         raise ValueError("Invalid Skill evidence")
-    return sorted(
-        {
-            name.strip()
-            for name in [*item["reads"].split(","), *injected]
-            if name.strip()
-        }
-    )
+    return {name.strip() for name in injected if name.strip()}
+
+
+def skill_records(item):
+    return sorted(activations(item) | {
+        name.strip() for name in item["reads"].split(",") if name.strip()
+    })
 
 
 def topic_scores(rows, topics):

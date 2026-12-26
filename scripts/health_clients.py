@@ -1,8 +1,9 @@
 """Multi-ecosystem skill discovery and offline client log coordination."""
 
-import datetime as dt
 import json
+import os
 import re
+import stat
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -33,7 +34,8 @@ if __package__:
         result_ok,
         stamp,
     )
-    from .local_profile import folder_profiles
+    from .health_sessions import claude_session, gemini_session, log_files, project_index, scoped_events
+    from .local_profile import folder_profiles, profile
     from .scan_cache import ScanCache, file_key
 else:
     from health_agy import (
@@ -62,7 +64,8 @@ else:
         result_ok,
         stamp,
     )
-    from local_profile import folder_profiles
+    from health_sessions import claude_session, gemini_session, log_files, project_index, scoped_events
+    from local_profile import folder_profiles, profile
     from scan_cache import ScanCache, file_key
 
 __all__ = [
@@ -101,11 +104,34 @@ WORKSPACE_SKILL_DIRS = (
     (".qwen/skills", "Qwen Code"),
     (".kimi/skills", "Kimi CLI"),
     (".cline/skills", "Cline"),
+    (".clinerules/skills", "Cline"),
     (".roo/skills", "Roo Code"),
     (".opencode/skills", "OpenCode"),
     (".trae/skills", "Trae"),
     (".kiro/skills", "Kiro"),
 )
+
+
+def workspace_roots(ws):
+    """Scan only the supplied root unless a repository bounds the ancestor walk."""
+    yield ws
+    parents = []
+    for base in (ws, *ws.parents):
+        if base != ws:
+            parents.append(base)
+        if (base / ".git").exists() or (base / ".jj").exists():
+            yield from parents
+            break
+
+
+def _scan_subdir(path):
+    """Don't recurse into parked skill trees or junctions (including Python 3.11)."""
+    if path.name.lower().endswith("-disabled") or path.is_symlink():
+        return False
+    try:
+        return os.name != "nt" or not path.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    except OSError:
+        return False
 
 
 class ClientScannerMixin:
@@ -125,6 +151,7 @@ class ClientScannerMixin:
 
     def codex(self):
         stats = self.stats["Codex"]
+        stats.setdefault("unsupported", 0)
         cache = self._get_cache()
         seen_keys = self._seen_cache_keys()
         latest = None
@@ -132,8 +159,9 @@ class ClientScannerMixin:
         for folder in ("sessions", "archived_sessions"):
             root_dir = self.cod / folder
             if root_dir.is_dir():
-                all_paths.extend(root_dir.rglob("*.jsonl"))
-        all_paths.sort(key=lambda p: str(p))
+                all_paths.extend(log_files(root_dir, "**/*.jsonl*", stats))
+        # Prefer live data when both roots contain a copy of the same thread.
+        all_paths.sort(key=lambda p: (p.is_relative_to(self.cod / "archived_sessions"), str(p)))
 
         records = {}
         to_parse = []
@@ -171,6 +199,9 @@ class ClientScannerMixin:
             if rec.get("excluded"):
                 stats["excluded"] += 1
                 continue
+            if rec.get("unsupported"):
+                stats["unsupported"] += 1
+                continue
             thread = rec["thread"]
             if thread in self.seen:
                 stats["duplicates"] = stats.get("duplicates", 0) + 1
@@ -187,11 +218,14 @@ class ClientScannerMixin:
             for call in rec.get("calls") or ():
                 self.calls.add(tuple(call))
             for event in rec.get("events") or ():
-                self.events.append(tuple(event))
+                self.events.append((*event, rec["cwd"]) if rec.get("cwd") and len(event) == 5 else tuple(event))
             if not rec.get("has_signal"):
                 continue
             # A newer warning without a catalog cannot describe an older thread.
             vis = _deserialize_vis(rec["visibility"])
+            vis["cwd"] = rec.get("cwd", "")
+            if self.workspace and vis["cwd"] and norm(vis["cwd"]) != norm(self.workspace):
+                continue
             paths_list = [Path(p) for p in rec.get("paths") or ()]
             rank = bool(paths_list), vis["timestamp"], str(thread)
             if latest is None or rank > latest:
@@ -261,8 +295,11 @@ class ClientScannerMixin:
     def discover(self, workspace=None):
         ws = Path(workspace).resolve() if workspace is not None else self.workspace
         xdg = getattr(self, "xdg", self.home / ".config")
+        ag = self.home / ".gemini"
         for base, client in [
             (self.home / ".agents/skills", "共享"),
+            (xdg / "agents/skills", "Amp"),
+            (xdg / "agents/skills", "Kimi CLI"),
             (xdg / "opencode/skills", "OpenCode"),
             (self.home / ".qwen/skills", "Qwen Code"),
             (self.home / ".kimi/skills", "Kimi CLI"),
@@ -279,65 +316,58 @@ class ClientScannerMixin:
             (self.cod / "skills", "Codex"),
             (self.claude_dir / "skills", "Claude Code"),
             (self.gem / "skills", "Gemini CLI"),
-            (self.gem / "config/skills", "Antigravity"),
+            (ag / "skills", "Antigravity"),
+            (ag / "config/skills", "Antigravity"),
             (self.agy / "skills", "Antigravity"),
-            (self.gem / "antigravity/skills", "Antigravity"),
+            (ag / "antigravity/skills", "Antigravity"),
         ]:
             self._add_folder(base, "个人", client)
+        if self.gem_home != self.home:
+            self._add_folder(self.gem_home / ".agents/skills", "个人", "Gemini CLI")
+        self._extra_locations(self.home, "个人", xdg / "opencode/skills", ag / "config")
+        for ext in (self.gem / "extensions").glob("*/skills"):
+            self._add_folder(ext, "插件", "Gemini CLI", ext.parent.name)
         if ws is not None and ws.is_dir():
-            for rel, client in WORKSPACE_SKILL_DIRS:
-                self._add_folder(ws / rel, "项目", client)
-            for rel in (".agents/plugins", "_agents/plugins"):
-                self._add_agy_plugins(ws / rel, "项目")
+            for root in workspace_roots(ws):
+                for rel, client in WORKSPACE_SKILL_DIRS:
+                    self._add_folder(root / rel, "项目", client)
+                self._extra_locations(root, "项目", root / ".opencode/skills", root / ".agents")
+                for rel in (".agents/plugins", "_agents/plugins"):
+                    self._add_agy_plugins(root / rel, "项目")
         for base, client in [
             (self.cod / "skills/.system", "Codex"),
             (self.agy / "builtin/skills", "Antigravity"),
-            (self.gem / "antigravity/builtin/skills", "Antigravity"),
+            (ag / "antigravity/builtin/skills", "Antigravity"),
             (self.home / ".cursor/skills-cursor", "Cursor"),
         ]:
             self._add_folder(base, "系统", client)
         for base in (
             self.agy / "builtin/plugins",
-            self.gem / "antigravity/builtin/plugins",
+            ag / "antigravity/builtin/plugins",
         ):
             self._add_agy_plugins(base, "系统")
         for base in (
-            self.gem / "config/plugins",
+            ag / "config/plugins",
             self.agy / "plugins",
-            self.gem / "antigravity/plugins",
+            ag / "antigravity/plugins",
         ):
             self._add_agy_plugins(base, "插件")
+        if getattr(self, "scan_system_roots", False) and os.name == "posix":
+            self._add_folder(Path("/etc/codex/skills"), "系统", "Codex")
         cache = self.cod / "plugins/cache"
+        self._codex_settings(cache)
+        configured = set(self.versions)
         prefix = norm(cache) + "/"
         for f in self.desktop[1]:
             name = norm(f)
             if name.startswith(prefix) and f.is_relative_to(cache):
                 rel = f.relative_to(cache).parts
-                if len(rel) >= 5 and ".." not in rel:
+                if (len(rel) >= 5 and ".." not in rel and logical(name) not in configured
+                        and f.is_file()):
                     self.add(f, "插件", "Codex", rel[1])
             key = self.alias.get(name)
             if key:
                 self.files[key]["desktop"] = True
-        # With no prior desktop catalog, limit plugin scanning to explicitly enabled entries.
-        if not self.desktop[1] and (self.cod / "config.toml").is_file():
-            import tomllib
-
-            try:
-                with (self.cod / "config.toml").open("rb") as f:
-                    plugins = tomllib.load(f).get("plugins", {})
-                for pid, opts in plugins.items():
-                    name, _, registry = pid.partition("@")
-                    if not opts.get("enabled") or not re.fullmatch(
-                        r"[\w-][\w.-]*@[\w-][\w.-]*", pid
-                    ):
-                        continue
-                    p = cache / registry / name
-                    versions = [v for v in p.glob("*/skills") if v.is_dir()]
-                    if versions:
-                        newest = max(versions, key=lambda v: v.stat().st_mtime)
-                        self._add_folder(newest, "插件", "Codex", name)
-            except (OSError, ValueError, TypeError, AttributeError):
-                self.errors += 1
         claude = self.claude_dir / "plugins/installed_plugins.json"
         if claude.is_file():
             try:
@@ -345,223 +375,217 @@ class ClientScannerMixin:
                     for spec in specs:
                         p = Path(spec["installPath"])
                         if p.is_relative_to(claude.parent) and ".." not in p.parts:
+                            if (p / "SKILL.md").is_file():
+                                self.add(p / "SKILL.md", "插件", "Claude Code", k.split("@")[0])
                             self._add_folder(
                                 p / "skills", "插件", "Claude Code", k.split("@")[0]
                             )
-            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            except (*LOG_ERRORS, OSError):
                 self.errors += 1
 
-    def _gemini(self, stream, path, stats):
-        data = json.load(stream)
-        if bench(data.get("cwd", "")):
-            return False
-        sid = data.get("sessionId", path.stem)
-        if not isinstance(sid, (str, int)) or not sid:
-            raise ValueError("Invalid Gemini session ID")
-        first = ""
-        for message in data.get("messages", []):
-            if not isinstance(message, dict) or not isinstance(
-                message.get("toolCalls", []), list
-            ):
-                stats["errors"] += 1
-                continue
-            date = stamp(message.get("timestamp"))
-            if date and (not first or date < first):
-                first = date
-            for call in message.get("toolCalls", []):
-                if not isinstance(call, dict):
-                    stats["errors"] += 1
-                elif call.get("status") in ("success", "completed"):
-                    self.tool(
-                        "Gemini CLI", sid, date, call.get("name"), call.get("args")
-                    )
-        first = first or dt.date.fromtimestamp(path.stat().st_mtime).isoformat()
-        self.client_dates["Gemini CLI"].append(first)
-        return True
+    def _codex_settings(self, cache):
+        if (self.cod / "config.toml").is_file():
+            import tomllib
 
-    def _claude(self, stream, path, stats):
-        # A late benchmark marker excludes the entire file, so defer its hits.
-        pending, hits, first = {}, [], ""
-        for line in stream:
-            if not line.strip():
-                continue
             try:
-                event = json.loads(line)
-                if bench(event.get("cwd", "")):
-                    return False
-                date = stamp(event.get("timestamp"))
-                if date and (not first or date < first):
-                    first = date
-                sid = event.get("sessionId", path.stem)
-                if not isinstance(sid, (str, int)) or not sid:
-                    raise ValueError("Invalid Claude session ID")
-                content = event.get("message", {}).get("content", [])
-                if not isinstance(content, list):
-                    continue
-            except LOG_ERRORS:
-                stats["errors"] += 1
-                continue
-            for part in content:
-                if not isinstance(part, dict):
-                    continue
-                kind = part.get("type")
-                if kind not in ("tool_use", "tool_result"):
-                    continue
-                token = part.get("id" if kind == "tool_use" else "tool_use_id")
-                if not isinstance(token, str) or not token:
-                    stats["errors"] += 1
-                    continue
-                if kind == "tool_use":
-                    pending[token] = sid, date, part.get("name"), part.get("input")
+                with (self.cod / "config.toml").open("rb") as f:
+                    config = tomllib.load(f)
+                plugins = config.get("plugins", {})
+                states = {}
+                for pid, opts in plugins.items():
+                    name, _, registry = pid.partition("@")
+                    if not isinstance(opts, dict) or not isinstance(opts.get("enabled"), bool) or not re.fullmatch(
+                        r"[\w-][\w.-]*@[\w-][\w.-]*", pid
+                    ):
+                        continue
+                    p = cache / registry / name
+                    states[norm(p)] = opts["enabled"]
+                    versions = [v for v in p.glob("*/skills") if v.is_dir()]
+                    if versions:
+                        newest = max(versions, key=lambda v: (v.stat().st_mtime_ns, str(v)))
+                        self._add_folder(newest, "插件", "Codex", name)
+                rules = config.get("skills", {}).get("config", [])
+                for key, row in self.files.items():
+                    if not self.sources[key].intersection(("Codex", "共享")):
+                        continue
+                    path = Path(row["path"])
+                    state = None
+                    if path.is_relative_to(cache):
+                        state = states.get(norm(cache.joinpath(*path.relative_to(cache).parts[:2])))
+                    # Only one selector is valid per rule. Later matching rules override earlier ones.
+                    enabled = None
+                    for rule in rules:
+                        if not isinstance(rule, dict) or not isinstance(rule.get("enabled"), bool):
+                            continue
+                        if ("path" in rule) == ("name" in rule):
+                            continue
+                        if (rule.get("name") == (row.get("declared_name") or row["name"])
+                                or self.alias.get(norm(rule.get("path", ""))) == key):
+                            enabled = rule["enabled"]
+                    if state is not None:
+                        row["plugin_configured_enabled"] = state
+                    if enabled is not None or state is not None:
+                        row["configured_enabled"] = state if enabled is None else enabled and state is not False
+            except (*LOG_ERRORS, OSError):
+                self.errors += 1
+
+    def _extra_locations(self, root, kind, opencode, ag_config):
+        for vendor in (".roo", ".agents"):
+            for mode in (root / vendor).glob("skills-?*"):
+                if _scan_subdir(mode):
+                    self._add_folder(mode, kind, "Roo Code")
+        # Only OpenCode supports these layouts. Don't recurse through directory links.
+        if opencode.is_dir():
+            for folder, dirs, names in os.walk(opencode):
+                base = Path(folder)
+                dirs[:] = [n for n in dirs if _scan_subdir(base / n)]
+                if base == opencode:
+                    for name in names:
+                        if not name.endswith(".md") or name == "SKILL.md":
+                            continue
+                        f = base / name
+                        try:
+                            self.add(f, kind, "OpenCode", details=profile(f, single_file=True))
+                        except (OSError, ValueError, RuntimeError, OverflowError):
+                            self.errors += 1
+                elif base.parent != opencode and "SKILL.md" in names:
+                    self.add(base / "SKILL.md", kind, "OpenCode")
+        manifest = ag_config / "skills.json"
+        if manifest.is_file():
+            try:
+                # A project manifest must not redirect a local audit outside that project.
+                base = root if kind == "项目" else ag_config
+                data = json.loads(manifest.read_bytes())
+                for item in data.get("entries", []):
+                    raw = item["path"]
+                    if not isinstance(raw, str) or Path(raw).anchor or ".." in Path(raw).parts:
+                        self.errors += 1
+                        continue
+                    folder = base / raw
+                    if not folder.resolve().is_relative_to(root.resolve()):
+                        self.errors += 1
+                        continue
+                    only = item.get("include_only")
+                    blocked = set(item.get("exclude", [])) | set(data.get("exclude", []))
+                    if folder.name == "SKILL.md":
+                        folder = folder.parent
+                    if (folder / "SKILL.md").is_file():
+                        names = ["."]
+                    elif isinstance(only, list):
+                        names = only
+                    else:
+                        names = [p.name for p in folder.iterdir() if p.is_dir()]
+                    for name in names:
+                        if Path(name).anchor or ".." in Path(name).parts:
+                            continue
+                        file = folder / name / "SKILL.md"
+                        if any(p.lower().endswith("-disabled") for p in file.relative_to(base).parts):
+                            continue
+                        if name in blocked or file.parent.name in blocked:
+                            continue
+                        if file.is_file() and file.resolve().is_relative_to(root.resolve()):
+                            self.add(file, kind, "Antigravity")
+            except (*LOG_ERRORS, OSError, RuntimeError):
+                self.errors += 1
+
+    def _record(self, path, stats, parser):
+        if bench(path):
+            stats["excluded"] += 1
+            return None
+        try:
+            cache = self._get_cache()
+            st = path.stat()
+            self._seen_cache_keys().add(file_key(path))
+            rec = cache.get(path, st)
+            if rec is None:
+                if parser in (claude_session, gemini_session):
+                    with path.open("rb") as stream:
+                        rec = parser(stream, path)
                 else:
-                    call = pending.pop(token, None)
-                    if call and not part.get("is_error"):
-                        hits.append(call)
-        if first:
-            self.client_dates["Claude Code"].append(first)
-        for args in hits:
-            self.tool("Claude Code", *args)
-        return True
+                    rec = parser(path)
+                if rec.get("ok", True):
+                    cache.put(path, st, rec)
+            if not rec.get("ok", True):
+                stats["errors"] += 1
+                return None
+            if rec.get("excluded"):
+                stats["excluded"] += 1
+                return None
+            stats["errors"] += rec.get("errors", 0)
+            if rec.get("unsupported"):
+                stats["unsupported"] += 1
+                return None
+            return rec
+        except (*LOG_ERRORS, OSError, OverflowError):
+            stats["errors"] += 1
+            return None
 
     def other(self):
-        cache = self._get_cache()
-        seen_keys = self._seen_cache_keys()
-        # Structured tool events only. Neither user text nor a catalogue is usage.
-        for client, folder, pattern, parse in [
-            ("Claude Code", self.claude_dir / "projects", "**/*.jsonl", self._claude),
-            ("Gemini CLI", self.gem / "tmp", "*/chats/session-*.json", self._gemini),
-        ]:
+        claude, gemini, agy = "Claude Code", "Gemini CLI", "Antigravity"
+        for client in (claude, gemini, agy):
+            self.stats[client].setdefault("unsupported", 0)
+        cl = log_files(self.claude_dir / "projects", "**/*.jsonl*", self.stats[claude])
+        # macOS sandbox-exec keeps runtime state in a separate cache.
+        gem_files = []
+        for root in (self.gem / "tmp", self.gem_home / ".cache/.gemini/tmp"):
+            for pattern in ("*/chats/*.json*", "*/chats/*/*.json*"):
+                gem_files.extend(log_files(root, pattern, self.stats[gemini]))
+        # A JSONL migration can leave its old JSON behind, even after a rewind.
+        gem_files.sort(key=lambda p: (p.suffix != ".jsonl", str(p)))
+        calls, jsonl_ids = set(), set()
+        projects = project_index(workspace_roots(self.workspace)) if self.workspace else {}
+        for client, paths, parser in ((claude, sorted(cl), claude_session),
+                                      (gemini, gem_files, gemini_session)):
             stats = self.stats[client]
-            if not folder.is_dir():
-                continue
-            for path in folder.glob(pattern):
-                if bench(path):
-                    stats["excluded"] += 1
+            for path in paths:
+                rec = self._record(path, stats, parser)
+                if not rec:
                     continue
-                try:
-                    st = path.stat()
-                except OSError:
-                    stats["errors"] += 1
-                    continue
-                seen_keys.add(file_key(path))
-                cached = cache.get(path, st)
-                if cached is not None:
-                    if cached.get("excluded"):
-                        stats["excluded"] += 1
-                    else:
-                        stats["scanned"] += 1
-                        stats["errors"] += cached.get("errors", 0)
-                        if cached.get("first"):
-                            self.client_dates[client].append(cached["first"])
-                        for ev in cached.get("events") or ():
-                            self.events.append(tuple(ev))
-                    continue
-                ev_start = len(self.events)
-                dt_start = len(self.client_dates[client])
-                err_start = stats["errors"]
-                try:
-                    with path.open("rb") as stream:
-                        included = parse(stream, path, stats)
-                    stats["scanned" if included else "excluded"] += 1
-                    new_events = [list(e) for e in self.events[ev_start:]]
-                    new_dates = self.client_dates[client][dt_start:]
-                    cache.put(
-                        path,
-                        st,
-                        {
-                            "excluded": not included,
-                            "events": new_events,
-                            "first": new_dates[0] if new_dates else "",
-                            "errors": stats["errors"] - err_start,
-                        },
-                    )
-                except (*LOG_ERRORS, OSError, OverflowError):
-                    stats["errors"] += 1
+                if client == gemini:
+                    if path.suffix == ".jsonl":
+                        jsonl_ids.add(rec["sid"])
+                    elif rec["sid"] in jsonl_ids:
+                        stats["duplicates"] = stats.get("duplicates", 0) + 1
+                        continue
+                stats["scanned"] += 1
+                if rec["first"]:
+                    self.client_dates[client].append(rec["first"])
+                for sid, cid, day, target, kind, cwd in scoped_events(rec, projects):
+                    key = client, sid, cid
+                    if key in calls:
+                        stats["duplicate_calls"] = stats.get("duplicate_calls", 0) + 1
+                        continue
+                    calls.add(key)
+                    self.events.append((client, sid, day, target, kind, cwd))
 
-        stats = self.stats["Antigravity"]
-        db_dir = self.agy / "conversations"
-        if db_dir.is_dir():
-            for f in db_dir.glob("*.db"):
-                try:
-                    st = f.stat()
-                except OSError:
-                    stats["errors"] += 1
-                    continue
-                seen_keys.add(file_key(f))
-                rec = cache.get(f, st)
-                if rec is None:
-                    rec = _parse_agy_db_file(f)
-                    if rec.get("ok"):
-                        cache.put(f, st, rec)
-                if not rec or not rec.get("ok"):
-                    stats["errors"] += 1
-                    continue
-                if rec.get("excluded"):
-                    stats["excluded"] += 1
+        stats = self.stats[agy]
+        self.agy_snapshots = {}
+        brain = self.home / ".gemini/antigravity/brain"
+        for surface, base, pattern, parser in (
+            ("cli", self.agy / "conversations", "*.db*", _parse_agy_db_file),
+            ("desktop", brain, "*/.system_generated/logs/transcript.jsonl*", _parse_agy_transcript),
+        ):
+            for path in log_files(base, pattern, stats):
+                rec = self._record(path, stats, parser)
+                if not rec:
                     continue
                 stats["scanned"] += 1
-                self.client_dates["Antigravity"].append(rec["conv_date"])
-                signals = set()
-                for cand in rec.get("candidate_paths") or ():
-                    if cand in self.alias:
-                        signals.add(cand)
-                for key in signals:
-                    self.events.append(
-                        ("Antigravity", rec["conv_id"], rec["conv_date"], key, "读取线索")
-                    )
-                agy_paths = [Path(m) for m in rec.get("agy_paths") or ()]
-                if agy_paths and (
-                    not self.agy_desktop[0] or rec["conv_mtime"] >= self.agy_desktop[0]
-                ):
-                    self.agy_desktop = (rec["conv_mtime"], agy_paths)
+                dates = rec.get("read_dates") or {}
+                if rec.get("first_date"):
+                    self.client_dates[agy].append(rec["first_date"])
+                for target, date in rec.get("read_events", []):
+                    self.events.append((agy, rec["conv_id"], date, target, "读取成功"))
+                for key in ("signals", "candidate_paths"):
+                    for target in rec.get(key) or ():
+                        self.events.append((agy, rec["conv_id"], dates.get(target, ""), target, "读取线索"))
+                paths = [Path(m) for m in rec.get("agy_paths") or ()]
+                if paths:
+                    stamp = rec["conv_mtime"]
+                    if stamp >= self.agy_snapshots.get(surface, ("",))[0]:
+                        self.agy_snapshots[surface] = (stamp, paths)
+                    if not self.agy_desktop[0] or stamp >= self.agy_desktop[0]:
+                        self.agy_desktop = (stamp, paths)
 
-        # Antigravity Desktop App transcripts (structured read_file calls + <skills> list).
-        brain_dir = self.gem / "antigravity/brain"
-        if brain_dir.is_dir():
-            for tf in brain_dir.glob("*/.system_generated/logs/transcript.jsonl"):
-                try:
-                    st = tf.stat()
-                except OSError:
-                    stats["errors"] += 1
-                    continue
-                seen_keys.add(file_key(tf))
-                rec = cache.get(tf, st)
-                if rec is None:
-                    rec = _parse_agy_transcript(tf)
-                    if rec.get("ok"):
-                        cache.put(tf, st, rec)
-                if not rec or not rec.get("ok"):
-                    stats["errors"] += 1
-                    continue
-                if rec.get("excluded"):
-                    stats["excluded"] += 1
-                    continue
-                stats["scanned"] += 1
-                stats["errors"] += rec.get("errors", 0)
-                self.client_dates["Antigravity"].append(rec["conv_date"])
-                for target in rec.get("reads") or ():
-                    self.events.append(
-                        ("Antigravity", rec["conv_id"], rec["conv_date"], target, "读取成功")
-                    )
-                agy_paths = [Path(m) for m in rec.get("agy_paths") or ()]
-                if agy_paths and (
-                    not self.agy_desktop[0] or rec["conv_mtime"] >= self.agy_desktop[0]
-                ):
-                    self.agy_desktop = (rec["conv_mtime"], agy_paths)
-
-        cache.prune(seen_keys)
+        cache = self._get_cache()
+        cache.prune(self._seen_cache_keys())
         cache.save()
-
-    def tool(self, client, sid, date, name, args):
-        if not isinstance(args, dict):
-            return
-        if name in ("Skill", "activate_skill", "use_skill"):
-            target = args.get("skill") or args.get("name")
-            if isinstance(target, str):
-                self.events.append((client, sid, date, target, "显式调用"))
-        if name in ("Read", "read_file"):
-            target = (
-                args.get("file_path") or args.get("path") or args.get("absolute_path")
-            )
-            if isinstance(target, str) and norm(target).endswith("/skill.md"):
-                self.events.append((client, sid, date, norm(target), "读取成功"))

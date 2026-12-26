@@ -93,7 +93,7 @@ class HistoryTests(unittest.TestCase):
         m = health.Audit(self.root).run()["summary"]
         self.assertEqual(
             [m[k] for k in ("entries", "unique_names", "duplicate_groups", "no_trace")],
-            [2, 1, 1, 2],
+            [2, 1, 1, 0],
         )
 
     def test_writing_skill_files_is_not_usage(self):
@@ -199,7 +199,8 @@ class HistoryTests(unittest.TestCase):
         c.commit()
         c.close()
         r = health.Audit(self.root).run()["rows"][0]
-        self.assertEqual((r["sessions"], r["signals"]), (2, 1))
+        self.assertEqual((r["sessions"], r["signals"]), (1, 1))
+        self.assertEqual(r["evidence"], {"Gemini CLI · 读取成功": 1})
 
     def test_catalog_only(self):
         path = self.root / ".codex/plugins/cache/demo/pack/1/skills/special/SKILL.md"
@@ -280,10 +281,10 @@ class HistoryTests(unittest.TestCase):
         res = health.Audit(self.root).run()
         by_name = {r["name"]: r for r in res["rows"]}
         self.assertEqual(by_name["demo"]["visibility"], "去简介可见")
-        self.assertEqual(by_name["demo"]["suggestion"], "需先修可见性")
+        self.assertEqual(by_name["demo"]["suggestion"], "继续观察")
         self.assertEqual(by_name["demo"]["funnel"]["visible"], "去简介可见")
-        self.assertEqual(by_name["hidden"]["visibility"], "被截断")
-        self.assertEqual(by_name["hidden"]["suggestion"], "需先修可见性")
+        self.assertEqual(by_name["hidden"]["visibility"], "未在最近清单")
+        self.assertEqual(by_name["hidden"]["suggestion"], "继续观察")
         cvis = res["visibility"]["codex"]
         self.assertTrue(cvis["omit_descriptions"])
         self.assertEqual(cvis["omitted_count"], 59)
@@ -391,8 +392,8 @@ class HistoryTests(unittest.TestCase):
         res = health.Audit(self.root).run()
         by_name = {r["name"]: r for r in res["rows"]}
         self.assertEqual(by_name["s89"]["suggestion"], "建议保留")
-        self.assertEqual(by_name["s91"]["suggestion"], "可停用观察")
-        self.assertEqual(by_name["s0"]["suggestion"], "可停用观察")
+        self.assertEqual(by_name["s91"]["suggestion"], "继续观察")
+        self.assertEqual(by_name["s0"]["suggestion"], "继续观察")
 
         # Short history (< 90 days) must NOT recommend disabling never-read skills.
         short_root = self.root / "short"
@@ -577,7 +578,8 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(by_name["agy_miss"]["visibility"], "未在最近清单")
         self.assertTrue(res["visibility"]["antigravity"]["has_snapshot"])
         agy_events = [e for e in audit.events if e[0] == "Antigravity"]
-        self.assertTrue(agy_events and agy_events[0][2])
+        self.assertEqual(agy_events[0][2], "")
+        self.assertEqual(agy_events[0][4], "读取线索")
 
     def test_profile_static_lint_issues_and_shadow_peers(self):
         no_fm = self.root / ".agents/skills/no_fm/SKILL.md"
@@ -651,9 +653,9 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual([p["plugin"] for p in top], ["bigplug", "smallplug"])
         self.assertGreater(top[0]["est_tokens"], top[1]["est_tokens"])
         rp = res["budget"]["recovery_plan"]
-        self.assertIsNotNone(rp)
-        self.assertTrue(rp["reaches_budget"])
-        self.assertEqual(rp["candidate_plugins"][0]["plugin"], "bigplug")
+        self.assertIsNone(rp)
+        self.assertEqual(res["budget"]["host_tokens"], 150)
+        self.assertEqual(res["budget"]["budget_tokens"], 100)
 
     def test_functional_overlap_groups_and_disable_guide(self):
         today = dt.date.today()
@@ -696,9 +698,8 @@ class HistoryTests(unittest.TestCase):
         self.assertGreaterEqual(g["max_similarity"], 0.45)
         self.assertEqual({m["name"] for m in g["members"]}, {"deck-a", "deck-b"})
         by_name = {r["name"]: r for r in res["rows"]}
-        self.assertEqual(by_name["oldone"]["disable_guide"]["mode"], "move_folder")
-        self.assertIn("skills-disabled", by_name["oldone"]["disable_guide"]["disable_path"])
-        self.assertEqual(by_name["u1"]["disable_guide"]["mode"], "disable_plugin")
+        self.assertNotIn("disable_guide", by_name["oldone"])
+        self.assertNotIn("disable_guide", by_name["u1"])
 
     def test_diff_audits_and_compare_scans(self):
         hdir = self.root / "health"
@@ -840,23 +841,27 @@ class HistoryTests(unittest.TestCase):
     def test_cleanup_plan_generated_read_only(self):
         today = dt.date.today()
         d120 = (today - dt.timedelta(days=120)).isoformat()
-        stale_fp = self.root / ".agents/skills/dusty/SKILL.md"
+        stale_fp = self.root / ".codex/skills/dusty/SKILL.md"
         save(stale_fp, "---\nname: dusty\ndescription: Old unused skill\n---")
         backdate(stale_fp, 120)
         catalog = (
             "### Available skills\n- `r0` = `"
-            + (self.root / ".agents/skills").as_posix()
+            + (self.root / ".codex/skills").as_posix()
             + "`\n- dusty: Old unused skill (file: r0/dusty/SKILL.md)"
         )
         entries = [
             dict(type="session_meta", payload=dict(id="cp-1", cwd="daily", timestamp=d120 + "T09:00:00Z")),
             dict(
                 type="response_item",
-                timestamp=d120 + "T09:00:01Z",
+                timestamp=today.isoformat() + "T12:00:00",
                 payload=dict(type="message", role="developer", content=[dict(text=catalog)]),
             ),
         ]
         save(self.root / ".codex/sessions/cp-1.jsonl", "\n".join(map(json.dumps, entries)))
+        for age in range(0,121,6):
+            date = (today - dt.timedelta(days=age)).isoformat()
+            save(self.root / f".codex/sessions/day-{age}.jsonl", json.dumps(
+                dict(type="session_meta",payload=dict(id=f"day-{age}",timestamp=date))))
         res = health.Audit(self.root).run()
         self.assertTrue(stale_fp.is_file())
         cp = res["cleanup_plan"]

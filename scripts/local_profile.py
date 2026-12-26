@@ -66,13 +66,18 @@ def _is_example_ref(text: str, match: re.Match, ref: str) -> bool:
         return True
     if re.search(r"(?i)(?:may justify|may need a|when the user chooses)", line):
         return True
+    if re.search(
+        r"(?i)\b(?:copy|save|write|move|export|generate|create)\b.*?\b(?:to|into|as|at)\b"
+        r"|(?:写入|保存到|复制到|生成至|输出到|另存为)", line_prefix
+    ):
+        return True
     # Ignore table/path documentation lines mentioning optional files.
     if line.lstrip().startswith("|") and re.search(r"(?i)optional|such as|e\.g\.|例如|可选", line):
         return True
     return False
 
 
-def profile(f, cli=(), *, info=None):
+def profile(f, cli=(), *, info=None, single_file=False):
     info = info or f.stat()
     if not stat.S_ISREG(info.st_mode):
         raise ValueError("Not a regular Skill file")
@@ -142,15 +147,15 @@ def profile(f, cli=(), *, info=None):
 
     if len(detail) > 300:
         quality_tips.append(
-            f"说明偏长（{len(detail)} 字），建议精简至 160 字以内，可省约 {savable_tokens} Tokens 目录占用"
+            f"说明偏长（{len(detail)} 字），建议精简至 160 字以内，全文估算可缩短约 {savable_tokens} Tokens，不代表实际回收量"
         )
     elif 0 < len(detail) < 20:
         quality_tips.append(
-            f"说明过短（{len(detail)} 字），缺少触发场景描述，模型不易自动选中"
+            f"说明较短（{len(detail)} 字），缺少触发场景描述，可核对触发条件"
         )
     if detail and not has_trigger_cue and len(detail) < 120:
         quality_tips.append(
-            "说明缺少明确触发场景词（如「用于…/何时使用」），补充后可提高自动命中率"
+            "说明缺少明确触发场景词（如「用于…/何时使用」），可核对适用范围"
         )
     if declared_name and declared_name.casefold() != f.parent.name.casefold():
         quality_tips.append(
@@ -162,11 +167,14 @@ def profile(f, cli=(), *, info=None):
         )
 
     return dict(
-        name=f.parent.name,
+        name=f.stem if single_file else f.parent.name,
+        single_file=single_file,
         declared_name=declared_name,
         cli=f in cli,
         path=str(f),
         description=detail[:420],
+        description_tokens=desc_tokens,
+        fallback_description=next((line.strip()[:420] for line in (desc[fm.end():] if fm else desc).splitlines() if line.strip()), ""),
         links=links,
         hash=hashlib.sha256(content).hexdigest(),
         issues=issues,

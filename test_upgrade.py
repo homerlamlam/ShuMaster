@@ -90,9 +90,10 @@ class UpgradeTests(unittest.TestCase):
         self.assertIn("demo-builtin", by_name)
         self.assertEqual(by_name["demo-builtin"]["group"], "系统")
         self.assertIn("my-skill", by_name)
-        self.assertEqual(by_name["my-skill"]["reads"], 1)
-        self.assertTrue(by_name["my-skill"]["agy_visible"])
-        self.assertEqual(res["visibility"]["antigravity"]["catalog_rows"], 1)
+        self.assertEqual(by_name["my-skill"]["reads"], 0)
+        self.assertEqual(by_name["my-skill"]["signals"], 1)
+        self.assertFalse(by_name["my-skill"]["agy_visible"])
+        self.assertEqual(res["visibility"]["antigravity"]["catalog_rows"], 0)
         self.assertEqual(by_name["my-skill"]["bench_match"]["fit"], "高")
         self.assertIn("sheets", by_name["my-skill"]["bench_match"]["forms"])
         self.assertTrue(builtin_skill.is_file())
@@ -141,7 +142,7 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual(info["issues"], [])
         self.assertGreater(info["body_tokens"], 500)
         tips_text = "\n".join(info["quality_tips"])
-        self.assertIn("说明过短", tips_text)
+        self.assertIn("说明较短", tips_text)
         self.assertIn("声明名 different-name", tips_text)
         self.assertIn("正文较长", tips_text)
 
@@ -180,7 +181,8 @@ class UpgradeTests(unittest.TestCase):
         rows = [r for r in res["rows"] if r["name"] == "shared-builtin"]
         self.assertEqual(len(rows), 1)
         self.assertEqual(res["summary"]["duplicate_groups"], 0)
-        self.assertEqual(rows[0]["reads"], 1)
+        self.assertEqual(rows[0]["reads"], 0)
+        self.assertEqual(rows[0]["signals"], 1)
         self.assertTrue(cli_b.is_file())
 
     def test_optimize_and_reversible_disable_restore(self):
@@ -192,13 +194,13 @@ class UpgradeTests(unittest.TestCase):
 
         audit = health.Audit(self.root).run()
         opt = audit["optimization"]
-        self.assertGreater(opt["token_savings"]["from_duplicates"], 0)
-        self.assertGreater(opt["token_savings"]["from_long_descriptions"], 0)
-        self.assertGreater(opt["token_savings"]["total"], 0)
+        self.assertFalse(opt["token_savings"]["known"])
+        self.assertEqual(opt["token_savings"]["total"], 0)
+        self.assertFalse(optimize.plan_disable(audit, duplicates=True)["moves"])
         self.assertTrue(opt["actions"])
 
         # Dry-run must NOT move anything
-        plan = optimize.plan_disable(audit, duplicates=True, names=["sys-one"])
+        plan = optimize.plan_disable(audit, paths=[codex_dup], names=["sys-one"])
         self.assertEqual(len(plan["moves"]), 1)
         self.assertEqual(Path(plan["moves"][0]["source"]).resolve(), codex_dup.parent.resolve())
         self.assertEqual(len(plan["skipped"]), 1)

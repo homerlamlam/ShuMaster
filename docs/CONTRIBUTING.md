@@ -21,8 +21,8 @@
 | `scripts/platform_utils.py` | 跨平台 CLI 二进制定位（含编辑器扩展内置 Codex）、共享 `.envs/` 路径、CJK 字体查找、UNC 路径判断 |
 | `scripts/health_clients.py`、`scripts/health_codex.py`、`scripts/health_agy.py`、`scripts/health_common.py` | 16 种 Agent 目录发现（含 Codex/Claude/Antigravity 插件及 `--workspace` 项目级扫描）与四大客户端离线会话日志解析 |
 | `scripts/scan_cache.py` | 按规范化路径、文件大小与 `mtime_ns` 驱动的增量扫描持久化缓存 |
-| `scripts/local_profile.py`、`scripts/overlap.py` | 分批读取 Skill 元数据、零误报断链与质量诊断、精确 Jaccard 功能重叠归组 |
-| `scripts/skill_match.py`、`scripts/optimize.py` | 零额度 Skill 题库适配度评估（高/中/低）、Token 节省量化方案及严格可逆的移出/还原执行器 |
+| `scripts/local_profile.py`、`scripts/overlap.py` | 分批读取 Skill 元数据、启发式引用与质量诊断、精确 Jaccard 功能重叠归组 |
+| `scripts/skill_match.py`、`scripts/optimize.py` | 零额度 Skill 题库适配度评估（高/中/低）、优化候选核对及严格可逆的移出/还原执行器 |
 | `scripts/health.py` | Token 估算、可见性判断、预算账单、脱敏导出及两次体检历史对比 |
 | `scripts/local_io.py` | 同目录原子替换、按条流式写入报告、跨进程互斥锁和 Windows 文件占用重试 |
 | `scripts/dashboard.py`、`scripts/public_forms.py`、`assets/report.html` | 组装零外联离线体检页（`assets/report.js` 概览、`inventory.js` 清单、`runner.js` 只读选卷提问生成器） |
@@ -81,3 +81,11 @@ python -B -X utf8 scripts/replay30.py . method/banks.json
 ```bash
 python -B -X utf8 compare.py first-return.zip second-return.zip
 ```
+
+## 统计约定
+
+- schema 2 的 entries 是按路径与内置镜像去重的发现条目。unique_names 统计目录名或单文件名，unique_declared_names 优先声明名。共享来源不等于任一端已启用。多版本插件按配置和候选缓存发现，修改时间无法证明当前运行版本。
+- listed 是至少一端清单匹配的条目数。visibility_by_client 保留各端状态。仅名称可能源于默认策略。overflow_confirmed 依据会话预算告警，只报告有证据的数量。没有客户端总用量时不计算百分比。token_savings.known 为 false 时 total 仅为兼容旧字段的占位数。
+- entries = used + leads + no_trace + usage_unknown。recent 是 used 的子集，计最近 30 个本地自然日有成功证据的条目。行内 recent 按客户端和会话去重，reads 是成功读取、显式激活或注入的事件数。无时间证据不进入近期，未来时间只作线索。覆盖缺口见 history.coverage、unsupported、unresolved_events。无法判断是否真正遵循 Skill。
+- 90 天只是复核门槛。仅对单一 Codex 范围、有当日可见证据、日志观察跨度足够且近 90 天相邻观察间隔不超过 7 天、无错误和未归属事件的情形提供观察建议。7 天是保守的样本密度门槛，不能证明日志完整。共享、项目、系统和非独立目录不自动移出。文档一致不能证明依赖相同。
+- 跑分按题等权，差值为开启减关闭。正式作答总量不含探针和失败重试。读取文件、激活和二者并集分别看，旧记录不强拆。兼容性验收以固定客户端版本的实际样本为准。

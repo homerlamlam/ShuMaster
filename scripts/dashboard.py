@@ -67,7 +67,7 @@ def combined_previews():
 ROW_FIELDS = (
     "name", "declared_name", "group", "plugin", "clients", "path", "description",
     "intro", "issues", "issue_codes", "reads", "sessions", "recent", "signals", "last", "desktop",
-    "visibility", "suggestion", "action", "evidence", "copies", "namesakes",
+    "visibility", "visibility_by_client", "history_status", "agy_sources", "suggestion", "action", "evidence", "copies", "namesakes",
     "est_tokens", "shadow_peers", "body_tokens", "lines", "savable_tokens",
     "quality_tips", "bench_match",
 )
@@ -76,6 +76,8 @@ ROW_FIELDS = (
 def report_rows(rows):
     for source in rows:
         row = {k: source[k] for k in ROW_FIELDS if source.get(k)}
+        if source.get("configured_enabled") is not None:
+            row["configured_enabled"] = source["configured_enabled"]
         if row.get("declared_name") == row.get("name"):
             row.pop("declared_name", None)
         if row.get("description") == row.get("intro"):
@@ -95,6 +97,7 @@ def report_data(audit):
         "date", "summary", "history", "visibility", "plugins", "clients",
         "sanitized", "overlap_groups", "budget", "optimization",
     ) if key in audit}
+    data["schema"] = audit.get("schema", 1)
     data["rows"] = report_rows(audit["rows"])
     data["unused_plugins"] = (audit.get("cleanup_plan") or {}).get("unused_plugins", [])
     data["forms"] = list(selector())

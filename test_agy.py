@@ -52,6 +52,18 @@ class TestAgy(unittest.TestCase):
         self.assertEqual(u["cached_input_tokens"], 50)
         self.assertEqual(ag.inventory(text), ["demo"])
 
+    def test_activation_alone_is_not_a_file_read(self):
+        events = self.events()
+        events[1]["step_update"].update(
+            tool_name="activate_skill", tool_info=dict(parameters={"name": "demo"})
+        )
+        raw = b"\n".join(json.dumps(e).encode() for e in events)
+        ev = ag.parse(raw, "m", "on")[0]
+        self.assertEqual(ev["confirmed"], [])
+        self.assertEqual(ev["injected"], ["demo"])
+        with self.assertRaises(RuntimeError):
+            ag.parse(raw, "m", "off")
+
     def test_cache_and_totals(self):
         u = dict(
             input_tokens=16993,
@@ -124,6 +136,10 @@ class TestAgy(unittest.TestCase):
             ag.parse(raw, "gemini-4-neon", "on", "high")
 
     def test_inventory(self):
+        for bad in ("nul", "con.txt", "COM1", "Lpt9", "aux.md", "PRN", "COM¹"):
+            with self.subTest(name=bad):
+                self.assertFalse(ag.safe(bad))
+        self.assertTrue(ag.safe("console"))
         for value in ['["../file"]', '["demo","demo"]', "not an array", '["NUL"]']:
             with self.assertRaises(RuntimeError):
                 ag.inventory(value)

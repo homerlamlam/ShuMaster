@@ -45,11 +45,8 @@ def safe(name):
         isinstance(name, str)
         and bool(re.fullmatch(r"[\w-][\w.-]{0,110}", name))
         and not name.endswith(".")
-        and not (
-            os.path.isreserved(name)
-            if hasattr(os.path, "isreserved")
-            else Path(name).is_reserved()
-        )
+        # A mask written on POSIX must be portable to Windows as well.
+        and not re.fullmatch(r"CON|PRN|AUX|NUL|(?:COM|LPT)[1-9¹²³]", name.partition(".")[0].upper())
     )
 
 
@@ -245,7 +242,7 @@ def parse(raw, model, arm, effort="default"):
     )
     require(model_ok, "agy model override not confirmed")
     counts = usage(result["usage"])
-    used = set()
+    reads, activated = set(), set()
     calls = []
     first = None
     for e in events:
@@ -284,19 +281,20 @@ def parse(raw, model, arm, effort="default"):
         ):
             raise RuntimeError("Skill file access in agy control")
         if step["state"] == "DONE" and not tool.get("error"):
-            if skillfile:
-                used.update(re.findall(r"(?i)([\w.-]+)/SKILL\.md\b", text))
+            if skillfile and name in ("read_file", "view_file"):
+                reads.update(re.findall(r"(?i)([\w.-]+)/SKILL\.md\b", text))
             if name in ("activate_skill", "skill", "use_skill") and safe(
                 args.get("name")
             ):
-                used.add(args["name"])
+                activated.add(args["name"])
     return (
         dict(
             thread=thread,
             model=actual,
-            confirmed=sorted(used),
+            evidence_version=2,
+            confirmed=sorted(reads),
             read_paths=[],
-            injected=[],
+            injected=sorted(activated),
             method=METHOD,
             first_input=first,
         ),

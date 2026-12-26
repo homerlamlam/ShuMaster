@@ -3,27 +3,30 @@ const $ = id => document.getElementById(id)
 const data = JSON.parse($('audit-data').textContent)
 $('audit-data').remove()
 const {rows, summary: stats, history = {}, plugins = {}, budget = {}, overlap_groups: overlaps = [], optimization = {}} = data
-const optActions = optimization.actions || []
+const current = data.schema >= 2
+const optActions = current ? optimization.actions || [] : []
 const optSavings = optimization.token_savings || {}
 const codex = data.visibility?.codex || {}
 const byGroup = stats.grouped || {}
 const total = rows.length
 const count = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-const visibilityIssue = r => r.visibility === '被截断' || r.visibility === '去简介可见'
+const nameOnly = r => (r.visibility_by_client?.Codex || r.visibility) === '去简介可见'
 const longNote = issue => issue.startsWith('简介偏长')
 const fileIssue = r => Array.isArray(r.issue_codes) ? r.issue_codes.some(c => c !== 'long_description') : (r.issues || []).some(issue => !longNote(issue))
 const longDescription = r => Array.isArray(r.issue_codes) ? r.issue_codes.includes('long_description') : (r.issues || []).some(longNote)
 const duplicate = r => r.copies > 1 || r.namesakes > 1
 const problem = r => fileIssue(r) || duplicate(r)
-const stale = r => r.suggestion === '可停用观察'
-const attention = r => visibilityIssue(r) || stale(r) || r.suggestion === '需先修可见性' || problem(r)
+const stale = r => current && r.suggestion === '可停用观察'
+const attention = r => stale(r) || problem(r)
 const staleRows = rows.filter(stale)
 const problemRows = rows.filter(problem)
 const longRows = rows.filter(r => longDescription(r) && !problem(r))
-const candidates = budget.recovery_plan?.candidate_plugins || []
-const unusedPlugins = data.unused_plugins?.length ? data.unused_plugins : candidates
-const hidden = (stats.truncated || 0) + (stats.no_desc || 0)
-const limited = codex.omit_descriptions === true || hidden > 0
+const unusedPlugins = current ? data.unused_plugins || [] : []
+const limited = current && budget.overflow_confirmed === true
+const hostTokens = budget.host_tokens ?? codex.used_tokens
+const hostChars = budget.host_chars ?? codex.used_chars
+const capacityChars = budget.budget_chars ?? codex.budget_chars
+const listed = stats.listed ?? ((stats.visible || 0) + (stats.no_desc || 0))
 const estimated = budget.estimated_full_tokens || codex.estimated_full_tokens || 0
 const capacity = budget.budget_tokens ?? codex.budget_tokens ?? null
 const canClean = staleRows.length + unusedPlugins.length > 0
@@ -115,23 +118,24 @@ function copyButton(parent, prompt, label = '复制问 AI', cls = 'btn sm') {
 function cleanupPrompt() {
   const lines = ['请先核对以下候选项的用途、使用证据和恢复方式。先列完整方案，等我确认后再批量停用或卸载，未经确认请勿改动文件。']
   if (unusedPlugins.length) lines.push('暂无使用记录的插件（整体管理，勿单删内部文件） ' + unusedPlugins.map(p => p.plugin).join('、'))
-  if (staleRows.length) lines.push('长期未用的个人 Skill（可先移出两周观察） ' + staleRows.map(r => r.name).join('、'))
+  if (staleRows.length) lines.push('长期无记录的个人 Skill（可先移出两周观察） ' + staleRows.map(r => r.name).join('、'))
   return lines.join('\n')
 }
 
 function grade() {
   if (!total) return ['—','未扫描']
-  if (limited && (stats.truncated || (capacity && estimated / capacity >= 5))) return ['D','严重超载']
-  if (limited) return ['C','需精简']
-  if (problemRows.length || canClean || overlaps.some(g => !overlapScope(g))) return ['B','可整理']
-  return ['A','清爽']
+  if (!current) return ['i','旧版口径']
+  if (limited) return ['!','预算告警']
+  if (problemRows.length || canClean) return ['!','待核对']
+  if (stats.usage_unknown || stats.visibility_unknown || history.errors || history.unsupported) return ['i','覆盖有限']
+  return ['✓','已检查']
 }
 
 function headline() {
   const [letter, label] = grade()
   const badge = $('grade-badge')
   badge.hidden = !total
-  badge.setAttribute('aria-label', '体检评级 ' + letter + ' ' + label + '，五维轮廓与体检状态')
+  badge.setAttribute('aria-label', '体检状态 ' + letter + ' ' + label + '，查看详情')
   $('grade-letter').textContent = letter
   $('grade-sub').textContent = label
   const title = $('verdict')
@@ -140,15 +144,14 @@ function headline() {
     $('summary').textContent = '请在原对话确认安装路径或指定项目目录。'
   } else {
     add(title, 'strong', count(total))
-    title.append(' 个 Skill')
+    title.append(' 个 Skill 条目')
     const sources = ['个人','项目','插件','系统'].filter(k => k !== '项目' || byGroup[k])
     for (const key of sources) add($('summary'), 'span', key + ' ' + count(byGroup[key] || 0))
-    if (optSavings.total > 0) add($('summary'), 'span', '预计可省 ' + count(optSavings.total) + ' Tokens', 'opt-pill')
+    if (current && optSavings.known && optSavings.total > 0) add($('summary'), 'span', '预计可省 ' + count(optSavings.total) + ' Tokens', 'opt-pill')
   }
   const actions = $('batch-clean')
   if (limited) {
-    button(actions, hidden ? '查看受影响的 ' + count(hidden) + ' 项' : '查看目录超限建议',
-      () => hidden ? openList('truncated') : openSection('visibility'), 'btn primary', 'eye')
+    button(actions, '查看会话预算告警', () => openSection('visibility'), 'btn primary', 'eye')
   } else if (canClean) {
     const copy = copyButton(actions, cleanupPrompt, '复制整理清单', 'btn primary')
     copy.title = '一键复制给 AI 批量停用/卸载，确认后再执行'
@@ -163,46 +166,13 @@ function headline() {
   }
 }
 
-function radar() {
-  const percent = n => Math.round(100 * n / total)
-  const hasLimit = estimated > 0 && capacity > 0
-  const cap = hasLimit
-    ? (estimated <= capacity ? Math.round(100 - estimated / capacity * 15) : Math.max(10, Math.round(80 * capacity / estimated)))
-    : limited ? 25 : 95
-  const missing = stats.visibility_unknown === total
-  const removable = unusedPlugins.reduce((n,p) => n + p.count, staleRows.length)
-  const axes = [
-    ['容量', cap, hasLimit ? Math.round(100 * estimated / capacity) + '%' : limited ? '超限' : '未获上限'],
-    ['可见性', missing ? 60 : percent(stats.visible || 0), missing ? '未获清单' : (stats.visible || 0) + ' / ' + total],
-    ['活跃', Math.round((stats.recent * 70 + stats.used * 30) / total), '近 30 天 ' + stats.recent + ' 项'],
-    ['文件', Math.max(15, Math.round(100 - problemRows.length * (3 + 35 / total))), problemRows.length + ' 项异常或冲突'],
-    ['精简', Math.max(10, Math.round(100 - Math.min(1, removable / total) * 85 - Math.min(15, overlaps.length * 3))), removable + ' 项可核对']
-  ]
-  const summary = '五维轮廓，' + axes.map(([k,,v]) => k + ' ' + v).join('，')
-  const chart = svg('svg', {viewBox:'0 0 204 148', role:'img', 'aria-label':summary})
-  const title = svg('title', {})
-  title.textContent = summary
-  chart.append(title)
-  function point(i, radius) {
-    const angle = Math.PI * (i * .4 - .5)
-    return [102 + Math.cos(angle) * radius, 78 + Math.sin(angle) * radius].map(v => v.toFixed(1))
+function coverageSummary() {
+  const panel = $('radar')
+  add(panel,'b','历史覆盖')
+  for (const [name, c] of Object.entries(data.clients || {})) {
+    const n = (c.errors || 0) + (c.unsupported || 0)
+    add(panel,'span',name + ' · ' + (n ? '部分缺失' : c.scanned ? c.scanned + ' 份' : '未获得'))
   }
-  const outline = scale => axes.map((axis, i) => point(i, 53 * (scale || Math.max(.08, axis[1] / 100)))).join(' ')
-  for (const level of [1,.75,.5,.25]) chart.append(svg('polygon', {points:outline(level), stroke:'#dce2e9', fill:'none'}))
-  axes.forEach((_, i) => {
-    const [x2, y2] = point(i, 53)
-    chart.append(svg('line', {x1:102,y1:78,x2,y2,stroke:'#dce2e9'}))
-  })
-  chart.append(svg('polygon', {points:outline(),fill:'#ffda52', 'fill-opacity':'.45',stroke:'#bc8000','stroke-width':1.8}))
-  axes.forEach(([name, value], i) => {
-    const [cx,cy] = point(i, 53 * Math.max(.08, value / 100))
-    chart.append(svg('circle', {cx,cy,r:2.9,fill:'#785100',stroke:'white'}))
-    const [x,y] = point(i, 68)
-    const text = svg('text', {x, y:Number(y) + 4, 'text-anchor':i === 0 ? 'middle' : i < 3 ? 'start' : 'end'})
-    text.textContent = name
-    chart.append(text)
-  })
-  $('radar').append(chart)
 }
 
 function metric(symbol, label, main, unit, segments, scale, action, warning = false, limit = 0) {
@@ -230,29 +200,30 @@ function overview() {
   if (!total) return
   $('overview-panel').hidden = false
   const unknown = stats.visibility_unknown === total
-  const visible = stats.visible || 0
   const unit = '/ ' + count(total)
-  metric('eye', '可见性', unknown ? '未知' : count(visible), unknown ? '' : unit, [
-    ['完整',visible,'mint'],['仅名称',stats.no_desc,'sun'],['截断',stats.truncated,'coral'],
-    ['未收录',stats.not_in_snapshot,'gray'],['未知',unknown ? 0 : stats.visibility_unknown,'gray']
-  ],total,() => openList(unknown ? '' : limited ? 'truncated' : 'visible'), limited)
-  metric('activity','使用情况',count(stats.used),unit,[
-    ['近 30 天',stats.recent,'blue'],['更早',stats.used - stats.recent,'sky'],
-    ['线索',stats.leads,'sun'],['无记录',stats.no_trace,'gray']
+  metric('eye', '清单匹配', unknown ? '未知' : count(listed), unknown ? '' : unit, [
+    ['已列出',stats.visible,'mint'],['仅名称',stats.no_desc,'sun'],
+    ['未匹配',stats.not_in_snapshot,'gray'],['未知',stats.visibility_unknown,'gray']
+  ],total,() => openList(unknown ? '' : 'visible'), limited)
+  metric('activity','有使用证据',count(stats.used),unit,[
+    ['近 30 天',stats.recent,'blue'],['其余记录',stats.used - stats.recent,'sky'],
+    ['线索',stats.leads,'sun'],['未匹配',stats.no_trace,'gray'],['未知',stats.usage_unknown,'gray']
   ],total,() => openList('read'))
-  if (estimated && (capacity != null || limited)) {
-    const saving = Math.min(estimated, budget.recovery_plan?.recoverable_tokens || 0)
-    const excess = limited || (capacity != null && estimated > capacity)
-    metric('budget','目录容量',count(estimated),capacity == null ? 'Tokens' : '/ ' + count(capacity),[
-      ['保留',estimated - saving,excess ? 'coral' : 'mint'],['可释放',saving,'sun']
-    ], Math.max(estimated, capacity || 0),() => openSection('budget'),excess,capacity)
+  if (hostTokens != null || hostChars != null || capacity != null || capacityChars != null || limited) {
+    const measured = hostTokens ?? hostChars
+    const suffix = hostTokens != null ? 'Tokens' : hostChars != null ? '字符' : ''
+    metric('budget','Codex 本机目录',measured == null ? '未知' : count(measured),suffix,
+      [],1,() => openSection('budget'),limited)
+    $('diag-bars').lastElementChild.querySelector('.legend').textContent =
+      '共享预算 ' + (capacity != null ? count(capacity) + ' Tokens' : capacityChars != null ? count(capacityChars) + ' 字符' : '未知')
+    $('diag-bars').lastElementChild.querySelector('.metric-track').hidden = true
   } else {
     metric('layer','来源构成',count(total),'个 Skill',[
       ['个人',byGroup['个人'],'mint'],['项目',byGroup['项目'],'sun'],
       ['插件',byGroup['插件'],'blue'],['系统',byGroup['系统'],'gray']
     ],total,() => openList())
   }
-  radar()
+  coverageSummary()
 }
 
 function diagnostics() {
@@ -264,11 +235,11 @@ function diagnostics() {
     b.append(icon('open'))
   }
   const unknown = stats.visibility_unknown === total
-  check('可见性',limited ? (hidden ? hidden + ' 项异常' : '超限') : unknown ? '未获清单' : '未见超限',
-    () => openList(limited ? 'truncated' : unknown ? '' : 'visible'),limited ? 'warn' : unknown ? '' : 'good')
+  check('清单匹配',unknown ? '未获清单' : listed + ' 项',
+    () => openList(unknown ? '' : 'visible'),unknown ? '' : 'good')
   check('文件异常与冲突',problemRows.length + ' 项',() => openSection('problem'),problemRows.length ? 'warn' : 'good')
-  check('长期未用',staleRows.length + ' 项',() => openList('disable'),staleRows.length ? 'warn' : 'good')
-  check('无记录插件',unusedPlugins.length + ' 个',() => {
+  check('长期无记录',staleRows.length + ' 项',() => openList('disable'),staleRows.length ? 'warn' : 'good')
+  check('待核对插件',unusedPlugins.length + ' 个',() => {
     if (unusedPlugins.length) return openSection('plugins')
     setTab('plugins')
     reveal($('tab-plugins'))
@@ -292,7 +263,10 @@ function methodology() {
   const clients = Object.entries(data.clients || {}).map(([k, c]) =>
     k + ' ' + c.scanned + ' 份' + (c.excluded ? '，排除 ' + c.excluded : '') + (c.errors ? '，异常 ' + c.errors : ''))
   add(body, 'p', clients.join(' · '))
-  add(body, 'p', '五维轮廓反映目录容量、可见性、近 30 天与历史使用、文件问题、冗余线索。未获上限或清单时相应维度仅示意。')
+  add(body, 'p', current ? '近 30 天按本地自然日、客户端与会话去重。未支持文件 ' + (history.unsupported || 0) + ' 份，未归属事件 ' + (history.unresolved_events || 0) + ' 条。未覆盖的客户端不能据此判为未使用。' : '旧版口径。请重新体检后再决定是否整理。')
+  for (const [client, v] of Object.entries(history.coverage || {})) {
+    if (v.first) add(body, 'p', client + ' · 观察日期 ' + v.first + ' 至 ' + v.latest + '，仅代表有日期的样本。')
+  }
   const date = (data.sanitized ? '已脱敏 · ' : '') + (data.date || '')
   $('date').textContent = date
   $('mobile-date').textContent = date

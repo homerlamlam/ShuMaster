@@ -15,7 +15,7 @@ class ComparisonTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.base = Path(tmp.name)
+        self.base = Path(tmp.name).resolve()
         self.csv = self.base / "comparison.csv"
         self.csv.write_bytes(b"previous comparison")
         paper = run30.papers.read("screen")

@@ -5,9 +5,9 @@ import json
 import re
 
 if __package__:
-    from .health_common import LOG_ERRORS, bench, norm
+    from .health_common import LOG_ERRORS, bench, norm, stamp
 else:
-    from health_common import LOG_ERRORS, bench, norm
+    from health_common import LOG_ERRORS, bench, norm, stamp
 
 AGY_SKILL_RE = re.compile(r"(?m)^- [^\s(\n]+\s+\(([^)\n]+?[\\/]SKILL\.md)\):")
 _SKILL_PATH_EXTRACT_RE = re.compile(
@@ -21,6 +21,13 @@ def _parse_agy_db_file(path):
     try:
         conv_mtime = dt.datetime.fromtimestamp(path.stat().st_mtime).isoformat()
         conv_date = conv_mtime[:10]
+        # Immutable SQLite opens ignore an outstanding WAL. Do not silently
+        # present the older base database or open a client-owned writable sidecar.
+        try:
+            if path.with_name(path.name + "-wal").stat().st_size:
+                return {"ok": True, "unsupported": True}
+        except FileNotFoundError:
+            pass
         # Read-only snapshot of local CLI SQLite tool payloads. The schema is not a public API.
         db = sqlite3.connect(
             path.absolute().as_uri() + "?mode=ro&immutable=1", uri=True
@@ -64,10 +71,10 @@ def _parse_agy_db_file(path):
                         txt = raw.decode("utf8", "ignore")
                         start_idx = txt.find("<skills>")
                         end_idx = txt.find("</skills>", start_idx)
-                        block = txt[
-                            start_idx : end_idx if end_idx > start_idx else len(txt)
-                        ]
-                        agy_paths = list(AGY_SKILL_RE.findall(block))
+                        if end_idx <= start_idx:
+                            continue
+                        block = txt[start_idx:end_idx]
+                        agy_paths = sorted(set(AGY_SKILL_RE.findall(block)))
                         if agy_paths:
                             break
             return {
@@ -76,7 +83,9 @@ def _parse_agy_db_file(path):
                 "conv_id": path.stem,
                 "conv_mtime": conv_mtime,
                 "conv_date": conv_date,
+                "first_date": "",
                 "candidate_paths": sorted(candidate_paths),
+                "read_dates": {},
                 "agy_paths": agy_paths,
             }
         finally:
@@ -99,19 +108,42 @@ def _strip_json_str(val):
     return s
 
 
+def _outcome(event):
+    """Unknown response formats stay unconfirmed, even if an output exists."""
+    status = str(event.get("status") or "").casefold()
+    if event.get("error") or event.get("is_error") or event.get("success") is False:
+        return False
+    if status in ("failed", "error", "cancelled", "canceled", "denied", "aborted"):
+        return False
+    if status in ("success", "succeeded") or event.get("success") is True:
+        return True
+    return None
+
+
 def _parse_agy_transcript(path):
     try:
         conv_id = path.parents[2].name
         conv_mtime = dt.datetime.fromtimestamp(path.stat().st_mtime).isoformat()
         conv_date = conv_mtime[:10]
-        reads = set()
+        reads = {}
+        read_events = []
+        signals = set()
+        pending = {}
         agy_paths = []
         errors = 0
+        first = ""
+        recognized = False
+
+        def finish(target, day, outcome):
+            if outcome is True:
+                reads[target] = max(day, reads.get(target, ""))
+                read_events.append([target, day])
+            elif outcome is None:
+                signals.add(target)
+
         with path.open("rb", buffering=64 * 1024) as stream:
             for line in stream:
                 if not line.strip():
-                    continue
-                if b"skill.md" not in line.lower() and b"<skills>" not in line:
                     continue
                 try:
                     event = json.loads(line)
@@ -119,14 +151,26 @@ def _parse_agy_transcript(path):
                     errors += 1
                     continue
                 if not isinstance(event, dict):
+                    errors += 1
                     continue
                 etype = event.get("type")
+                if etype in ("SYSTEM", "SYSTEM_PROMPT", "SYSTEM_MESSAGE", "USER_INPUT",
+                            "PLANNER_RESPONSE", "TOOL_RESULT", "TOOL_RESPONSE"):
+                    recognized = True
+                day = stamp(event.get("timestamp"))
+                if day and (not first or day < first):
+                    first = day
                 if etype == "USER_INPUT":
                     content = str(event.get("content") or "")
                     if bench(content):
                         return {"ok": True, "excluded": True}
+                    continue
                 if etype == "PLANNER_RESPONSE":
-                    for tc in event.get("tool_calls") or ():
+                    calls = event.get("tool_calls") or []
+                    if not isinstance(calls, list):
+                        errors += 1
+                        continue
+                    for tc in calls:
                         if not isinstance(tc, dict):
                             continue
                         if tc.get("name") not in ("read_file", "view_file"):
@@ -140,25 +184,42 @@ def _parse_agy_transcript(path):
                             or args.get("file_path")
                             or args.get("path")
                         )
-                        if target and norm(target).endswith("/skill.md"):
-                            reads.add(norm(target))
+                        if target and norm(target).lower().endswith("/skill.md"):
+                            key = norm(target)
+                            cid = tc.get("id") or tc.get("tool_call_id")
+                            result = _outcome(tc)
+                            if result is None and isinstance(cid, (str, int)) and cid:
+                                pending[cid] = key, day
+                            else:
+                                finish(key, day, result)
+                if etype in ("TOOL_RESPONSE", "TOOL_RESULT"):
+                    cid = event.get("tool_call_id") or event.get("call_id")
+                    if isinstance(cid, (str, int)) and cid in pending:
+                        key, started = pending.pop(cid)
+                        finish(key, day or started, _outcome(event))
+                if etype not in ("SYSTEM_MESSAGE", "SYSTEM", "SYSTEM_PROMPT"):
+                    continue
                 content = event.get("content")
-                if not agy_paths and isinstance(content, str) and "<skills>" in content:
+                if isinstance(content, str) and "<skills>" in content:
                     start_idx = content.find("<skills>")
                     end_idx = content.find("</skills>", start_idx)
-                    block = content[
-                        start_idx : end_idx if end_idx > start_idx else len(content)
-                    ]
-                    agy_paths = list(AGY_SKILL_RE.findall(block))
+                    if end_idx > start_idx:
+                        agy_paths = sorted(set(AGY_SKILL_RE.findall(content[start_idx:end_idx])))
+        signals.update(key for key, _ in pending.values())
         return {
             "ok": True,
             "excluded": False,
+            "unsupported": not recognized,
             "conv_id": conv_id,
             "conv_mtime": conv_mtime,
-            "conv_date": conv_date,
+            "conv_date": first or conv_date,
+            "first_date": first,
             "reads": sorted(reads),
+            "read_events": read_events,
+            "read_dates": reads,
+            "signals": sorted(signals),
             "agy_paths": agy_paths,
             "errors": errors,
         }
-    except (OSError, ValueError, OverflowError):
+    except (OSError, ValueError, OverflowError, IndexError):
         return {"ok": False}

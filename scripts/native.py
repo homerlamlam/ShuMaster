@@ -217,6 +217,7 @@ def parse(agent, arm, events, names=None):
         cache = u.get("cache_read_input_tokens", 0)
         inp = u["input_tokens"] + cache + u.get("cache_creation_input_tokens", 0)
         out = u["output_tokens"]
+        total = inp + out
     else:
         require(
             last.get("status") == "success" and names is not None,
@@ -225,8 +226,9 @@ def parse(agent, arm, events, names=None):
         u = last["stats"]
         cache = u.get("cached", 0)
         inp = u["input_tokens"]
-        out = u["total_tokens"] - inp
-        require(out >= u["output_tokens"], "Gemini usage inconsistent")
+        out, total = u["output_tokens"], u["total_tokens"]
+        # Gemini's candidate tokens need not exhaust the total minus prompt.
+        require(total >= inp + out, "Gemini usage inconsistent")
         models = [
             key
             for key, v in u.get("models", {}).items()
@@ -241,7 +243,8 @@ def parse(agent, arm, events, names=None):
             )
             model = init["model"]
     require(
-        model and inp > 0 and out > 0 and 0 <= cache <= inp,
+        model and all(type(v) is int for v in (inp, out, total, cache))
+        and inp > 0 and total > inp and out >= 0 and 0 <= cache <= inp,
         "Missing model or token usage",
     )
     require(arm != "off" or not names, "Control inventory not empty")
@@ -260,7 +263,8 @@ def parse(agent, arm, events, names=None):
         read_paths=[],
         confirmed=reads,
     )
-    usage = dict(input_tokens=inp, cached_input_tokens=cache, output_tokens=out)
+    usage = dict(input_tokens=inp, cached_input_tokens=cache, output_tokens=out,
+                 total_tokens=total, unclassified_tokens=total - inp - out)
     return ev, usage, commands
 
 
@@ -357,7 +361,7 @@ class Native:
         ev, u, n = parse(self.agent, arm, jsonevents(log.read_bytes()), names)
         info = dict(
             usage=[u],
-            total=u["input_tokens"] + u["output_tokens"],
+            total=u["total_tokens"],
             model=ev["model"],
             effort=self.effort,
             skill_count=ev["count"],

@@ -22,7 +22,7 @@ class ResumeTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.base = Path(temp.name)
+        self.base = Path(temp.name).resolve()
         self.root = self.base / "runs" / "sample"
         form = papers.path("screen")
         shutil.copyfile(form, self.base / "screen.json")

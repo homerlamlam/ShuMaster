@@ -1,0 +1,133 @@
+"""Pure attribution and coverage rules. File discovery alone never proves activation."""
+
+import datetime as dt
+from collections import Counter, defaultdict
+from pathlib import Path
+
+if __package__:
+    from .health_common import logical, norm
+else:
+    from health_common import logical, norm
+
+
+def supported_sources(sources):
+    clients = set(sources)
+    if "共享" in clients:
+        clients.update(("Codex", "Gemini CLI", "Antigravity"))
+    return clients
+
+
+def origin(row, clients):
+    """Distinguish identically named plugins from separate markets and versions."""
+    path = norm(row["path"])
+    if "/plugins/cache/" in path:
+        parts = path.split("/plugins/cache/", 1)[1].split("/")
+        return " · ".join([*clients, *parts[:3]])
+    return " · ".join([*clients, path.split("/skills/")[0]])
+
+
+def label_plugins(rows):
+    labels = defaultdict(set)
+    for r in rows:
+        if r.get("plugin"):
+            labels[r["plugin"]].add(origin(r, r["clients"]))
+    for r in rows:
+        name = r.get("plugin")
+        if name and len(labels[name]) > 1:
+            r["plugin_id"] = name
+            r["plugin"] = name + " · " + origin(r, r["clients"])
+
+
+def resolve_name(audit, client, target, cwd):
+    candidates = []
+    for key in audit.byname.get(target.casefold(), ()):
+        row = audit.files[key]
+        sources = audit.sources[key]
+        if client not in supported_sources(sources):
+            continue
+        if client == "Gemini CLI" and "共享" in sources and audit.gem_home != audit.home:
+            if row["group"] != "项目" and not Path(row["path"]).is_relative_to(audit.gem_home):
+                continue
+        # Project evidence must originate within this particular root.
+        project = row["group"] == "项目"
+        if project:
+            if not cwd:
+                return None
+            directory = Path(row["path"]).parent
+            root = next((p.parent for p in directory.parents
+                         if p.name in (".agents", ".gemini", ".claude", ".codex")), audit.workspace)
+            if not root or not Path(cwd).is_relative_to(root):
+                continue
+        # Gemini gives workspace priority, then the shared alias in each tier.
+        rank = (int(project), int(row["group"] != "插件"),
+                int(".agents" in Path(row["path"]).parts)) if client == "Gemini CLI" else (0, 0, 0)
+        candidates.append((rank, key))
+    if not candidates:
+        return None
+    top = max(rank for rank, _ in candidates)
+    matches = [key for rank, key in candidates if rank == top]
+    return matches[0] if len(matches) == 1 else None
+
+
+def attribute(audit, today):
+    hits, leads, unresolved = defaultdict(list), Counter(), Counter()
+    for event in audit.events:
+        client, _, date, target, kind, *extra = event
+        key = audit.alias.get(target)
+        if key is None:
+            if "/" in target:
+                old = audit.versions.get(logical(target), ())
+                if len(old) == 1:
+                    key = next(iter(old))
+                kind = "旧版线索"
+            else:
+                key = resolve_name(audit, client, target, extra[0] if extra else "")
+        if key is None:
+            unresolved[client] += 1
+        elif kind.endswith("线索") or (date and date > today):
+            leads[key] += 1
+        else:
+            hits[key].append(event)
+    return hits, leads, unresolved
+
+
+def coverage(audit, today, unresolved, days):
+    """Conservative candidate gate, not a claim of complete log retention."""
+    cutoff = dt.date.fromisoformat(today) - dt.timedelta(days=days)
+    result = {}
+    for client, stats in audit.stats.items():
+        dates = sorted({d for d in audit.client_dates[client] if d and d <= today})
+        complete = not (stats["errors"] or stats.get("unsupported") or unresolved[client]
+                        or audit.errors)
+        if not complete:
+            state = "partial"
+        elif not stats["scanned"]:
+            state = "missing"
+        elif (dates and dates[0] <= cutoff.isoformat() and dates[-1] == today
+              and all((dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days <= 7
+                      for a, b in zip(dates, dates[1:]) if b >= cutoff.isoformat())):
+            state = "observed_90d"
+        else:
+            state = "observed"
+        result[client] = dict(state=state, first=dates[0] if dates else None,
+                              latest=dates[-1] if dates else None, days=len(dates),
+                              unresolved=unresolved[client])
+    return result
+
+
+def apply_profile_rules(row, clients):
+    """Apply local format exceptions without changing the shared standard."""
+    fallback = row.pop("fallback_description", "")
+    if clients == ["Claude Code"]:
+        allowed = {"missing_name", "missing_description", "missing_frontmatter"}
+        if not row["description"]:
+            row.update(description=fallback, desc_chars=len(fallback))
+            row.pop("description_tokens", None)
+    elif clients == ["Codex"]:
+        allowed = {"missing_name"}
+    else:
+        return
+    optional = {"missing_name": "缺少 name 字段", "missing_description": "缺少 description 字段",
+                "missing_frontmatter": "缺少 YAML frontmatter"}
+    row["issues"] = [s for s in row["issues"] if s not in {optional[k] for k in allowed}]
+    row["issue_codes"] = [s for s in row["issue_codes"] if s not in allowed]

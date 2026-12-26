@@ -40,7 +40,7 @@ class DomainTests(unittest.TestCase):
         profile = "bank-sec"
         spec = app.papers.read(profile)
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             save = app.a.save
             save(root / "config.json", dict(profile=profile, workers=1, provider="codex"))
             save(root / "frozen.json", spec)

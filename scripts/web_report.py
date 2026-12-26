@@ -83,11 +83,13 @@ def summary(folder, audit=None):
         for a in (opt.get("actions") or [])[:3]
     ]
     return dict(
+        schema=audit.get("schema", 1),
+        history=audit["history"],
         summary=audit["summary"],
         headline=audit.get("headline", []),
         visibility=audit.get("visibility", {}),
         budget=audit.get("budget", {}),
-        overlap_groups=len(audit.get("overlap_groups", [])),
+        overlap_groups=audit["summary"].get("overlap_groups", len(audit.get("overlap_groups", []))),
         issues=audit.get("summary", {}).get("issues", 0),
         cleanup_plan_counts=dict(
             personal_moves=len(cp.get("personal_moves") or []),
@@ -104,7 +106,7 @@ def summary(folder, audit=None):
         report=str(folder / "index.html"),
         benchmark_started=False,
         next_steps=[
-            "【回复末尾必带】用 1-2 句概括优化收益（optimization_summary.value_summary），并告知用户可先用 doctor.py optimize 查看方案，确认后可用 doctor.py disable --apply 可逆停用重复/闲置个人 Skill（随时可 restore 还原）",
+            "【回复末尾必带】说明已核实的问题和估算局限（optimization_summary.value_summary），并告知用户可先用 doctor.py optimize 查看方案，确认后可用 doctor.py disable --apply 可逆停用重复/闲置个人 Skill（随时可 restore 还原）",
             "【回复末尾必带】自然告知用户：如需验证实际干活效果，可继续进行开关 Skill 的详细配对跑分（开跑前会先说明卷型、题数与预计用量并确认）",
             "【回复末尾必带】自然告知用户：也可以针对某一个具体 Skill 进行针对性跑分（使用 --skill <名称> 指定，先核对 bench_match 适配度避免白花额度）",
             "如需外发体检报告，可运行 doctor.py export-safe 导出脱敏版 index-safe.html；调整 Skill 后可用 doctor.py diff 对比变化",

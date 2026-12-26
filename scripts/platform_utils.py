@@ -98,12 +98,15 @@ def detect_ecosystem(home=None) -> list[str]:
     xdg = Path(os.environ.get("XDG_CONFIG_HOME") or root / ".config") if home is None else root / ".config"
     cod = Path(os.environ.get("CODEX_HOME") or root / ".codex") if home is None else root / ".codex"
     claude = Path(os.environ.get("CLAUDE_CONFIG_DIR") or root / ".claude") if home is None else root / ".claude"
-    gem = Path(os.environ.get("GEMINI_CLI_HOME") or root / ".gemini") if home is None else root / ".gemini"
+    # Gemini CLI replaces homedir(), not its .gemini child. Antigravity is independent.
+    gem_home = Path(os.environ.get("GEMINI_CLI_HOME") or root) if home is None else root
+    gem = gem_home / ".gemini"
+    agy = root / ".gemini"
     checks = [
         ("Codex", (cod,)),
         ("Claude Code", (claude,)),
-        ("Gemini CLI", (gem / "skills", gem / "tmp")),
-        ("Antigravity", (gem / "antigravity", gem / "antigravity-cli", gem / "config/skills")),
+        ("Gemini CLI", (gem / "skills", gem / "tmp", gem_home / ".cache/.gemini/tmp")),
+        ("Antigravity", (agy / "antigravity", agy / "antigravity-cli", agy / "config/skills", agy / "config/plugins")),
         ("Cursor", (root / ".cursor",)),
         ("Windsurf", (root / ".codeium/windsurf", root / ".windsurf")),
         ("OpenCode", (xdg / "opencode",)),

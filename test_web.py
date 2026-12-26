@@ -10,11 +10,11 @@ from method.audit_web import sample
 class StaticReportTests(unittest.TestCase):
     def test_report_has_no_execution_surface(self):
         with tempfile.TemporaryDirectory() as tmp:
-            html = sample(Path(tmp))
+            html = sample(Path(tmp).resolve())
             for token in ("__ADVICE__", "__DATA__", "fetch(", "XMLHttpRequest", "confirmRun",
                           "syncModels", "addModel", "localhost", "127.0.0.1", "<form ", "<dialog", "innerHTML"):
                 self.assertNotIn(token, html)
-            for label in ("原对话", "优先处理", "按插件管理", "全部清单", "三步状态", "名词说明", "复制问 AI", "复制问 AI 跑分", "复制问 AI 测这个", "一键复制给 AI 批量停用/卸载", "说明偏长", "数据范围与统计方法", "--skill ", "自然科学", "网络安全", "domains-all", "overview-panel", "grade-badge", "diag-radar", "五维轮廓", "体检评级", "使用情况", "目录容量", "长期未用"):
+            for label in ("原对话", "优先处理", "按插件管理", "全部清单", "三步状态", "名词说明", "复制问 AI", "复制问 AI 跑分", "复制问 AI 测这个", "一键复制给 AI 批量停用/卸载", "说明偏长", "数据范围与统计方法", "--skill ", "自然科学", "网络安全", "domains-all", "overview-panel", "grade-badge", "diag-radar", "历史覆盖", "体检状态", "有使用证据", "目录容量", "长期无记录"):
                 self.assertIn(label, html)
             self.assertNotIn('id="bench-cue"', html)
             self.assertFalse(hasattr(web_report, "make_server"))
@@ -64,7 +64,7 @@ class StaticReportTests(unittest.TestCase):
             )
             cfg = dict(provider="codex", workers=5, profile="screen")
             with tempfile.TemporaryDirectory() as tmp:
-                out = Path(tmp)
+                out = Path(tmp).resolve()
                 report30.render(out, rows, m, cfg)
                 html = (out / "index.html").read_text("utf8")
                 for bad in ("fetch(", "XMLHttpRequest", "<form ", "<dialog", "innerHTML"):
@@ -79,6 +79,14 @@ class StaticReportTests(unittest.TestCase):
                     self.assertGreater(img.height, 800)
                 with self.assertRaises(ValueError):
                     share.draw(dict(data, rows=rows[:-1]), out / "bad.png")
+                self.assertNotIn("仅反映同模型随机波动", html)
+                for row in rows:
+                    report30.assignment(row, "not-in-records")
+                report30.render(out, rows, m, dict(cfg, skill="not-in-records"))
+                targeted = (out / "index.html").read_text("utf8")
+                self.assertIn("未检测到指定 Skill", targeted)
+                self.assertIn("读取或激活的题数", targeted)
+                self.assertNotIn("仅反映同模型随机波动", targeted)
 
     def test_cross_platform_helpers_and_font_fallback(self):
         from unittest.mock import patch
@@ -108,7 +116,7 @@ class StaticReportTests(unittest.TestCase):
             with_grading=22.0,
         )
         with tempfile.TemporaryDirectory() as tmp, patch.object(platform_utils, "find_cjk_font", return_value=None):
-            png = Path(tmp) / "fallback.png"
+            png = Path(tmp).resolve() / "fallback.png"
             share.draw(dict(agent="codex", skill="", selection=spec, summary=m, rows=rows), png)
             with Image.open(png) as img:
                 self.assertEqual(img.width, 1080)

@@ -6,7 +6,9 @@
   <img src="./assets/readme/hero.gif" width="100%" alt="ShuMaster: zero-server, 100% local AI Skill static auditor and paired ON/OFF benchmark tool (static fallback: assets/readme/hero.png)">
 </p>
 
-Find out how many AI Skills are installed on your machine, which ones were actually used recently, whether any descriptions are truncated by context budgets, and whether turning them ON **genuinely improves real deliverables**.
+Inspect local Skill files, recent catalog snapshots and recorded activity. Compare deliverables with Skills ON and OFF using paired tasks.
+
+**Coverage.** We check common locations for 16 ecosystems. History adapters cover selected formats for Codex, Claude Code, Gemini CLI and Antigravity. Only Codex and Antigravity have catalog readers. Only Codex reports budget evidence. A discovered file may be disabled. The 30-day window uses local calendar days. Unsupported or missing history is distinct from a scanned history with no matches. Name-only entries still count as listed. Codex host usage, the shared allowance and hypothetical full-description estimates are separate quantities. Do not infer utilization or savings by combining them.
 
 Send this single line to any local AI agent that can run commands (Codex, Claude Code, Gemini CLI, Antigravity, etc.) to start with a **0-credit static audit**:
 
@@ -30,8 +32,8 @@ https://github.com/homerlamlam/ShuMaster Please run a static Skill audit on my m
 
 | Capability | Token Cost | Platforms | What It Does |
 |---|---:|---|---|
-| **Static Audit** (`doctor.py`) | 0 | Windows / macOS / Linux | Inventories personal, project (`--workspace`), plugin, and built-in Skills across 16 agent ecosystems; tracks 30-day usage traces (incl. Antigravity CLI & Desktop), CJK-aware budget, low-false-positive linting, overlaps, and incremental cache |
-| **Optimize & Undo** (`doctor.py optimize / disable / restore`) | 0 | Windows / macOS / Linux | Prioritizes actions with quantified token savings; `disable`/`restore` default to dry-run and move folders reversibly only with `--apply` (never deletes) |
+| **Static Audit** (`doctor.py`) | 0 | Windows / macOS / Linux | Inventories personal, project (`--workspace`), plugin, and built-in Skills across 16 agent ecosystems; tracks 30-day usage traces (incl. Antigravity CLI & Desktop), catalog evidence, heuristic linting, overlaps, and incremental cache |
+| **Optimize & Undo** (`doctor.py optimize / disable / restore`) | 0 | Windows / macOS / Linux | Prioritizes review candidates and describes measurement limits; `disable`/`restore` default to dry-run and move folders reversibly only with `--apply` (never deletes) |
 | **Environment Check** (`doctor.py env`) | 0 | Windows / macOS / Linux | Checks OS, Python, detected agents, tools, and benchmark readiness |
 | **Audit Diff** (`doctor.py diff`) | 0 | Windows / macOS / Linux | Compares two scans after cleanup or two weeks later: added/removed Skills, token delta, recovered descriptions, and whether watched items were used |
 | **Redacted Share** (`doctor.py export-safe`) | 0 | Windows / macOS / Linux | Replaces local user home paths with `<USER_HOME>` and outputs a shareable `index-safe.html` |

@@ -10,7 +10,11 @@ else:
     import platform_utils
     from local_io import read_json, write_json
 
-CACHE_VERSION = 1
+CACHE_VERSION = 2
+
+
+def _active_wal(path):
+    return str(path).lower().endswith(".db") and Path(str(path) + "-wal").is_file()
 
 
 def cache_path() -> Path:
@@ -42,7 +46,7 @@ class ScanCache:
                 self.entries = {}
 
     def get(self, path, st=None):
-        if not self.enabled:
+        if not self.enabled or _active_wal(path):
             return None
         try:
             info = st if st is not None else Path(path).stat()
@@ -59,7 +63,7 @@ class ScanCache:
         return None
 
     def put(self, path, st, data: dict):
-        if not self.enabled or not isinstance(data, dict):
+        if not self.enabled or not isinstance(data, dict) or _active_wal(path):
             return
         self.entries[_key(path)] = {
             "size": st.st_size,

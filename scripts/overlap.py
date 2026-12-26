@@ -99,7 +99,7 @@ def _bitmap_edges(active, terms, sizes, digests, threshold, root):
         hashes[digest] = forbidden | bit
 
 
-def find_overlap_groups(rows, threshold=0.45):
+def find_overlap_groups(rows, threshold=0.45, *, limit=15):
     terms = [tokens(row) for row in rows]
     frequency = Counter(w for words in terms for w in words)
     sizes = [len(words) for words in terms]
@@ -181,7 +181,7 @@ def find_overlap_groups(rows, threshold=0.45):
     groups = []
     keys = sorted(components, key=lambda k: (-len(components[k]), -round(scores[k], 2)))
     fields = ("name", "group", "plugin", "reads", "recent", "est_tokens")
-    for key in keys[:15]:
+    for key in keys[:limit]:
         members = components[key]
         used = sum(bool(m["reads"]) for m in members)
         groups.append(

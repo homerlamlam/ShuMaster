@@ -49,12 +49,21 @@ def _canonical_rank(row: dict):
 
 
 def find_removable_duplicates(rows: list[dict]) -> list[tuple[dict, dict]]:
-    """Return (redundant_row, kept_row) pairs among exact-hash personal Skills."""
+    """Only plain, same-scope standalone folders can enter a duplicate preview."""
     by_hash = defaultdict(list)
     for row in rows:
-        h = row.get("hash")
-        if h:
-            by_hash[h].append(row)
+        if (row.get("group") != "个人" or not row.get("hash") or row.get("plugin")
+                or row.get("single_file") or row.get("links") or row.get("managed")
+                or not row.get("clients") or len(row["clients"]) != 1):
+            continue
+        path = Path(row["path"])
+        try:
+            if (path.name != "SKILL.md" or path.resolve(strict=True) != path.absolute()
+                    or list(path.parent.iterdir()) != [path]):
+                continue
+        except (OSError, RuntimeError):
+            continue
+        by_hash[row["hash"], row["name"], tuple(row["clients"])].append(row)
     pairs = []
     for group in by_hash.values():
         if len(group) < 2:
@@ -75,11 +84,7 @@ def build_optimization_plan(audit: dict) -> dict:
     stale_moves = cleanup.get("personal_moves") or []
     vis = (audit.get("visibility") or {}).get("codex") or {}
     budget = audit.get("budget") or {}
-    omitted_or_no_desc = (
-        vis.get("omit_descriptions") is True
-        or (audit.get("summary") or {}).get("no_desc", 0) > 0
-        or (audit.get("summary") or {}).get("truncated", 0) > 0
-    )
+    overflow = budget.get("overflow_confirmed") is True
 
     dup_pairs = find_removable_duplicates(rows)
     dup_paths = {r["path"] for r, _ in dup_pairs}
@@ -102,26 +107,23 @@ def build_optimization_plan(audit: dict) -> dict:
         and _has_file_issue(r)
     ]
 
-    from_plugins = sum(int(p.get("est_tokens") or 0) for p in unused_plugins)
-    from_stale = sum(
-        int(r.get("est_tokens") or 0)
-        for r in rows
-        if r.get("suggestion") == "可停用观察" and r.get("path") not in dup_paths
-    )
-    from_dups = sum(int(r.get("est_tokens") or 0) for r, _ in dup_pairs)
-    from_long = sum(int(r.get("savable_tokens") or 0) for r in long_rows)
-    total_savable = from_plugins + from_stale + from_dups + from_long
+    # Changing one entry can re-render every other entry. Only estimate the
+    # hypothetical full-text difference, never add it to observed host usage.
+    removed = {m["source"] for m in stale_moves}
+    long_rows = [r for r in long_rows if str(Path(r["path"]).parent) not in removed]
+    full_text_delta = sum(min(r.get("est_tokens", 0), r.get("savable_tokens", 0))
+                          for r in long_rows if r.get("desktop"))
 
     actions = []
     if unused_plugins:
         names = [p["plugin"] for p in unused_plugins]
         actions.append({
-            "priority": "P0" if omitted_or_no_desc else "P1",
+            "priority": "P0" if overflow else "P1",
             "kind": "unused_plugins",
-            "title": f"停用 {len(unused_plugins)} 个暂无记录的插件",
-            "impact": f"预计释放约 {from_plugins:,} Tokens 目录预算",
+            "title": f"核对 {len(unused_plugins)} 个观察期内无记录的插件",
+            "impact": "核对作用域、日志覆盖与使用需求",
             "count": len(unused_plugins),
-            "savable_tokens": from_plugins,
+            "savable_tokens": None,
             "items": names[:8],
             "cli_preview": "",
             "ai_prompt": (
@@ -133,12 +135,12 @@ def build_optimization_plan(audit: dict) -> dict:
     if dup_pairs:
         names = [f"{r['name']}（保留 {k['path']}）" for r, k in dup_pairs]
         actions.append({
-            "priority": "P0" if omitted_or_no_desc else "P1",
+            "priority": "P0" if overflow else "P1",
             "kind": "duplicates",
-            "title": f"收起 {len(dup_pairs)} 份完全重复的个人 Skill 副本",
-            "impact": f"消除同名冲突并释放约 {from_dups:,} Tokens",
+            "title": f"核对 {len(dup_pairs)} 份同来源同文档候选",
+            "impact": "先核对路径、策略和调用关系",
             "count": len(dup_pairs),
-            "savable_tokens": from_dups,
+            "savable_tokens": None,
             "items": names[:8],
             "cli_preview": "python -B -X utf8 doctor.py disable --duplicates",
             "ai_prompt": (
@@ -153,9 +155,9 @@ def build_optimization_plan(audit: dict) -> dict:
             "priority": "P1",
             "kind": "stale_skills",
             "title": f"停用观察 {len(stale_moves)} 个超 90 天未用个人 Skill",
-            "impact": f"预计释放约 {from_stale:,} Tokens（移出目录，随时可还原）",
+            "impact": "仅供人工核对，可逆移出",
             "count": len(stale_moves),
-            "savable_tokens": from_stale,
+            "savable_tokens": None,
             "items": names[:8],
             "cli_preview": "python -B -X utf8 doctor.py disable " + " ".join(f"--name {n}" for n in names[:5]),
             "ai_prompt": (
@@ -167,12 +169,12 @@ def build_optimization_plan(audit: dict) -> dict:
     if long_rows:
         top_long = sorted(long_rows, key=lambda r: -int(r.get("savable_tokens") or r.get("desc_chars") or 0))
         actions.append({
-            "priority": "P1" if omitted_or_no_desc else "P2",
+            "priority": "P1" if overflow else "P2",
             "kind": "long_descriptions",
             "title": f"精简 {len(long_rows)} 个个人/项目 Skill 的超长说明",
-            "impact": f"保留触发词精简到 160 字内，预计省约 {from_long:,} Tokens",
+            "impact": "仅影响展示简介的客户端，实际收益未测量",
             "count": len(long_rows),
-            "savable_tokens": from_long,
+            "savable_tokens": None,
             "items": [f"{r['name']}（{r.get('desc_chars', 0)} 字）" for r in top_long[:8]],
             "cli_preview": "",
             "ai_prompt": (
@@ -220,32 +222,22 @@ def build_optimization_plan(audit: dict) -> dict:
             ),
         })
 
-    # Recompute exact summary sentence for 3-second comprehension
     parts = []
-    if omitted_or_no_desc:
-        parts.append("当前目录已超限（模型看不到完整说明）")
-    if total_savable > 0:
-        parts.append(f"预计可释放约 {total_savable:,} Tokens 目录占用")
+    if overflow:
+        parts.append("最近一次 Codex 记录有目录预算告警")
     if dup_pairs:
-        parts.append(f"可安全收起 {len(dup_pairs)} 份重复副本")
+        parts.append(f"{len(dup_pairs)} 份同文档候选需核对")
     if file_issue_rows:
-        parts.append(f"有 {len(file_issue_rows)} 项个人 Skill 异常待修")
-    if not parts:
-        value_summary = "当前 Skill 配置清爽，无急需优化的目录瓶颈；如需验证真实效果可按推荐卷型小规模跑分。"
-    else:
-        value_summary = "；".join(parts) + "。"
-
+        parts.append(f"{len(file_issue_rows)} 个个人或项目条目有待核对的格式或引用")
+    parts.append("实际可回收量未知，不能由未显示简介或无记录推断")
     return {
         "read_only": True,
-        "value_summary": value_summary,
+        "value_summary": "。".join(parts) + "。",
         "token_savings": {
-            "from_unused_plugins": from_plugins,
-            "from_stale_skills": from_stale,
-            "from_duplicates": from_dups,
-            "from_long_descriptions": from_long,
-            "total": total_savable,
+            "known": False, "total": 0,
+            "hypothetical_description_delta": full_text_delta,
         },
-        "current_codex_tokens": budget.get("estimated_full_tokens", 0),
+        "current_codex_tokens": vis.get("used_tokens"),
         "budget_tokens": budget.get("budget_tokens"),
         "actions": actions,
     }
@@ -283,6 +275,10 @@ def plan_disable(audit: dict, *, paths=None, names=None, duplicates: bool = Fals
             return
         seen_sources.add(key)
         group = row.get("group", "")
+        if row.get("single_file") or row.get("managed") or src_file.name != "SKILL.md":
+            skipped.append(dict(name=row["name"], path=str(src_file), group=group,
+                                reason="非独立 Skill 目录，请通过对应客户端管理。"))
+            return
         if group != "个人":
             skipped.append({
                 "name": row.get("name", ""),
@@ -310,38 +306,26 @@ def plan_disable(audit: dict, *, paths=None, names=None, duplicates: bool = Fals
 
     if duplicates:
         for row, keeper in find_removable_duplicates(rows):
-            consider(row, f"与 {keeper['path']} 完全重复（SHA-256 相同）")
+            consider(row, f"与 {keeper['path']} 入口文档相同，请核对路径和策略")
 
+    for name in sorted(wanted_names):
+        matches = [r for r in rows if name in {r["name"].casefold(),
+                                              (r.get("declared_name") or "").casefold()}]
+        if len(matches) != 1:
+            skipped.append(dict(name=name, path="", group="",
+                                reason="同名条目较多，请按路径指定。" if matches else "没有找到名称。"))
+        else:
+            consider(matches[0], "按名称指定停用")
     for row in rows:
-        src_file = Path(row["path"])
-        src_dir = src_file.parent
-        row_keys = {_norm_cmp(src_file), _norm_cmp(src_dir)}
-        if wanted_paths and (row_keys & wanted_paths):
+        f = Path(row["path"])
+        if wanted_paths & {_norm_cmp(f), _norm_cmp(f.parent)}:
             consider(row, "按路径指定停用")
-        elif wanted_names and (
-            row.get("name", "").casefold() in wanted_names
-            or row.get("declared_name", "").casefold() in wanted_names
-        ):
-            consider(row, "按名称指定停用")
-
-    # Report unmatched selectors clearly
-    matched_names = {
-        x["name"].casefold() for x in selected
-    } | {x["name"].casefold() for x in skipped}
-    for req_name in (names or ()):
-        if req_name.casefold() not in matched_names:
-            skipped.append({
-                "name": req_name,
-                "path": "",
-                "group": "",
-                "reason": "未在本次体检结果中找到该名称。",
-            })
 
     return {
         "dry_run": True,
         "moves": selected,
         "skipped": skipped,
-        "recoverable_tokens": sum(m["est_tokens"] for m in selected),
+        "recoverable_tokens": None,
     }
 
 

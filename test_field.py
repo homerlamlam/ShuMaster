@@ -17,7 +17,7 @@ class FieldTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.root = Path(folder.name)
+        self.root = Path(folder.name).resolve()
         self.form = papers.read("video-quick")
         self.keys = self.form["chosen"]
         self.target = "video-polish-qa"

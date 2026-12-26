@@ -161,7 +161,7 @@ class TopicTests(unittest.TestCase):
             tasks[:3], ["video-silence-remover", "video-sequence", "video-reframe"]
         )
         with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
+            root = Path(folder).resolve()
             for arm in ("on", "off"):
                 (root / arm).mkdir()
                 a.save(

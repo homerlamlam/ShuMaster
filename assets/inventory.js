@@ -79,12 +79,12 @@ function paged(host, items, render, pager = null) {
 }
 
 function advice(r) {
+  if (!current) return '旧版数据，请重新扫描后再决定。'
   if (r.disable_path) return '移入停用目录观察两周，随时可以移回。'
   if (r.group === '插件') return '随插件 ' + r.plugin + ' 整体管理，勿单独删除。'
   if (r.group === '项目') return '随项目管理，请先核对团队规范。'
   if (r.group === '系统') return '客户端内置。'
   if (duplicate(r)) return '有同名或重复文件，请先核对来源。'
-  if (r.suggestion === '需先修可见性') return '先精简目录，让模型看到说明后再评估。'
   if (r.suggestion === '建议保留') return r.recent ? '近 30 天有使用记录。' : '近 90 天内有记录。'
   if (r.suggestion === '需核实') return '只有待核实线索，请先确认。'
   return '证据不足，建议继续观察。'
@@ -95,18 +95,21 @@ function skillDetail(node,r) {
   const steps = add(body,'div','','steps')
   steps.setAttribute('aria-label','三步状态')
   const visibility = r.visibility === '去简介可见' ? '只见名称' : r.visibility || '未知'
-  add(steps,'span','已安装')
+  add(steps,'span','已发现')
   add(steps,'span','模型' + (visibility === '未知' ? '可见性未知' : visibility))
-  add(steps,'span',r.reads ? '已读取或调用' : r.signals ? '待核实' : '无记录')
+  add(steps,'span',r.reads ? '已读取或调用' : r.signals ? '待核实' : r.history_status === 'unknown' ? '历史未知' : '未匹配')
   const dl = add(body,'dl','','kv')
   function row(label, text) {
     add(dl,'dt',label)
     return add(dl,'dd',text)
   }
+  if (r.visibility_by_client) row('清单',Object.entries(r.visibility_by_client).map(([c,v]) => c + ' · ' + v).join(' / '))
+  if (r.configured_enabled != null) row('Codex 配置',r.configured_enabled ? '启用' : '已停用')
+  if (r.agy_sources?.length) row('Antigravity',r.agy_sources.join(' / '))
   const tip = row('建议',advice(r))
   if (r.disable_path) add(tip,'code',r.disable_path)
   if (r.est_tokens && r.clients?.some(c => c === 'Codex' || c === '共享')) {
-    const sizeText = '目录约 ' + count(r.est_tokens) + ' Tokens' + (r.body_tokens ? ' · 正文约 ' + count(r.body_tokens) + ' Tokens（' + count(r.lines || 0) + ' 行）' : '')
+    const sizeText = '按全文估算约 ' + count(r.est_tokens) + ' Tokens' + (r.body_tokens ? ' · 正文约 ' + count(r.body_tokens) + ' Tokens（' + count(r.lines || 0) + ' 行）' : '')
     row('占用', sizeText)
   } else if (r.body_tokens) {
     row('体积', '正文约 ' + count(r.body_tokens) + ' Tokens（' + count(r.lines || 0) + ' 行）')
@@ -161,11 +164,11 @@ function skillRow(parent, r) {
   const info = add(summary,'span','','row-text')
   add(info,'b',r.name)
   if (r.intro && r.intro !== r.name) add(info,'span',r.intro,'desc')
-  const activity = r.recent ? '近 30 天 ' + r.recent + ' 个会话' : r.reads ? '累计 ' + r.reads + ' 次' : r.signals ? '仅有线索' : '无记录'
+  const activity = r.recent ? '近 30 天 ' + r.recent + ' 个会话' : r.reads ? '累计 ' + r.reads + ' 次' : r.signals ? '仅有线索' : r.history_status === 'unknown' ? '历史未知' : '未匹配'
   const meta = add(summary,'span',activity,'meta')
   if (r.last) meta.title = '最近记录 ' + r.last
   const suggestion = r.suggestion || r.action || ''
-  const tone = problem(r) || visibilityIssue(r) || stale(r) || suggestion === '需核实' ? 'warn' : suggestion === '建议保留' ? 'good' : ''
+  const tone = problem(r) || stale(r) || suggestion === '需核实' ? 'warn' : suggestion === '建议保留' ? 'good' : ''
   const tag = problem(r) ? (fileIssue(r) ? '文件异常' : '同名或重复') : labels.get(suggestion) || suggestion
   add(summary,'span',tag,'pill ' + tone)
   add(summary,'i','','chevron')
@@ -267,7 +270,7 @@ function overlapGroup(parent, group) {
   else copyButton(head, () => '帮我对比这些可能重叠的 Skill，先给保留建议，由我确认后再处理。' + group.members.map(r => r.name).join('、'))
   const members = add(card,'div','','row')
   for (const item of group.members) {
-    const label = item.recent ? '近 30 天' : item.reads ? '曾使用' : '无记录'
+    const label = item.recent ? '近 30 天' : item.reads ? '曾使用' : item.history_status === 'unknown' ? '历史未知' : '未匹配'
     add(members,'span',item.name + ' · ' + label,'pill' + (item.reads ? ' good' : ''))
   }
   if (group.shared_terms?.length) add(card,'p','相同词汇 · ' + group.shared_terms.join('、'),'muted')
@@ -286,21 +289,9 @@ function priority() {
       return lines.join('\n')
     }, '复制全套优化方案', 'btn primary sm')
     if (optimization.value_summary) add(card, 'p', optimization.value_summary, 'opt-lead')
-    const chips = add(card, 'div', '', 'row opt-chips')
-    const parts = [
-      ['未用插件', optSavings.from_unused_plugins],
-      ['重复副本', optSavings.from_duplicates],
-      ['长期未用', optSavings.from_stale_skills],
-      ['超长说明', optSavings.from_long_descriptions],
-    ]
-    for (const [label, val] of parts) {
-      if (val > 0) add(chips, 'span', label + ' -' + count(val) + ' Tokens', 'pill good')
-    }
   }
-  if (limited) section('visibility','目录超限',hidden ? hidden + ' 项' : '', '先恢复模型可见性','eye','bad',box => {
-    add(box,'p','仅显示名称 ' + (stats.no_desc || 0) + ' 项，截断 ' + (stats.truncated || 0) + ' 项。先核对目录容量，再判断是否保留。')
-    if (hidden) button(box,'查看受影响项',() => openList('truncated'))
-    if (!canClean) copyButton(box,() => '请先建议如何精简 Skill 目录、恢复用途说明，等我确认后再执行。')
+  if (limited) section('visibility','Codex 预算告警',codex.omitted_count == null ? '数量未知' : codex.omitted_count + ' 项', '按会话记录核对','eye','bad',box => {
+    add(box,'p','会话报告预算不足。仅显示名称可能是默认策略，未匹配的文件也不能直接归为被截断。')
   })
   if (problemRows.length) section('problem','文件异常与冲突',problemRows.length,describe(problemRows),'file','bad',box => {
     copyButton(box,() => '请检查下列 Skill 的格式、引用和同名冲突，先列修复建议，未经确认请勿改动。' +
@@ -312,14 +303,15 @@ function priority() {
       add(box,'p','未找到使用记录，请先确认日志范围。需要停用时请按插件整体管理。','muted')
       paged(box,unusedPlugins,pluginCandidate)
     })
-  if (staleRows.length) section('stale','长期未用',staleRows.length,'超过 90 天无记录，可停用观察','clock','warn',box => paged(box,staleRows,skillRow))
-  if (overlaps.length) section('overlap','功能重叠',overlaps.length + ' 组',describe(overlaps[0].members),'layer','purple',box => {
+  if (staleRows.length) section('stale','长期无记录',staleRows.length,'超过 90 天无记录，可停用观察','clock','warn',box => paged(box,staleRows,skillRow))
+  if (overlaps.length) section('overlap','功能重叠',(stats.overlap_groups || overlaps.length) + ' 组',describe(overlaps[0].members),'layer','purple',box => {
+    if (stats.overlap_groups > overlaps.length) add(box,'p','展示前 ' + overlaps.length + ' 组。相似词不代表功能可互换。')
     const actionable = overlaps.filter(g => !overlapScope(g))
     if (actionable.length) copyButton(box,() => '请逐组比较疑似重叠的 Skill，先列保留建议，等我确认后再处理。\n' +
-      actionable.map((g,i) => (i + 1) + '. ' + g.members.map(r => r.name).join('、')).join('\n'), '复制全部待核对组')
+      actionable.map((g,i) => (i + 1) + '. ' + g.members.map(r => r.name).join('、')).join('\n'), '复制已展示的待核对组')
     for (const group of overlaps) overlapGroup(box,group)
   })
-  if (longRows.length) section('longdesc','说明偏长',longRows.length,'精简说明可减少目录占用','lines','plain',box => {
+  if (longRows.length) section('longdesc','说明偏长',longRows.length,'仅在显示说明时影响目录','lines','plain',box => {
     const editable = longRows.filter(r => r.group === '个人' || r.group === '项目')
     if (editable.length) {
       copyButton(box, () => '请帮我把以下 Skill 的 YAML description 精简到 160 字以内，保留核心用途与触发场景词，改前先逐条给我看 diff，确认后再保存：\n' +
@@ -333,14 +325,13 @@ function priority() {
       bloatedRows.slice(0, 12).map(r => '- ' + r.name + '（约 ' + count(r.body_tokens || 0) + ' Tokens）：' + r.path).join('\n'), '复制让 AI 拆分正文')
     paged(box, bloatedRows, skillRow)
   })
-  if (estimated && (capacity != null || limited)) {
-    const excess = capacity == null ? 0 : estimated - capacity
-    section('budget','目录容量',excess > 0 ? '预估超出 ' + count(excess) : '', '按名称与说明估算','budget',excess > 0 ? 'warn' : 'plain',box => {
-      add(box,'p','预计占用 ' + count(estimated) + ' Tokens' + (capacity != null ? '，上限 ' + count(capacity) : '') + '。')
-      if (candidates.length) {
-        add(box,'p','下列插件暂无使用记录，整体停用预计可释放 ' + count(budget.recovery_plan.recoverable_tokens) + ' Tokens。','muted')
-        paged(box,candidates,pluginCandidate)
-      }
+  if (estimated || hostTokens != null || hostChars != null || capacity != null || capacityChars != null || limited) {
+    section('budget','目录容量','Codex','分开查看用量、共享预算和估算','budget','plain',box => {
+      const used = hostTokens != null ? count(hostTokens) + ' Tokens' : hostChars != null ? count(hostChars) + ' 字符' : '未知'
+      const cap = capacity != null ? count(capacity) + ' Tokens' : capacityChars != null ? count(capacityChars) + ' 字符' : '未知'
+      add(box,'p','本机目录用量 ' + used + '。多来源共享预算 ' + cap + '。两者范围不同，无法确定整体占用率。')
+      if (estimated) add(box,'p','候选名称和全文估算约 ' + count(estimated) + ' Tokens，仅用于比较文本体量。')
+      if (stats.no_desc) button(box,'查看 Codex 仅显示名称的条目',() => openList('truncated'))
       for (const item of budget.top_skills || []) {
         const entry = add(box,'div','','between candidate')
         add(entry,'b',item.name)
@@ -349,7 +340,7 @@ function priority() {
     })
   }
   if (limited && canClean) copyButton(host,cleanupPrompt,'复制整理清单','btn clean-alt')
-  if (!sections.size || (sections.size === 1 && sections.has('budget') && estimated <= capacity)) {
+  if (!sections.size) {
     const box = document.createDocumentFragment()
     empty(box,total ? '暂无急需处理项' : '尚未发现可体检的 Skill',
       total ? '近 30 天有记录的 Skill 共 ' + stats.recent + ' 个。' : '可在原对话核对安装目录或指定项目路径。',
@@ -373,7 +364,7 @@ function showPlugins() {
     if (!members.has(r.plugin)) members.set(r.plugin,[])
     members.get(r.plugin).push(r)
   }
-  add(host,'p','按目录占用排序。请按插件整体管理，勿单独删除内部文件。','muted plugin-tip')
+  add(host,'p','按候选文本估值排序。请按插件整体管理，勿单独删除内部文件。','muted plugin-tip')
   for (const [name, item] of entries) {
     const node = add(host,'details','','plugin-row')
     node.dataset.plugin = name
@@ -383,17 +374,17 @@ function showPlugins() {
     add(label,'b',name)
     add(label,'span',item.count + ' 个 Skill · 近 30 天 ' + item.recent + ' 个 · 累计 ' + item.used + ' 个' + (item.last ? ' · 最近 ' + item.last : ''),'desc')
     add(s,'span','约 ' + count(item.est_tokens) + ' Tokens','meta')
-    add(s,'span',item.used ? '有记录' : '无记录',item.used ? 'pill good' : 'pill')
+    add(s,'span',item.used ? '有记录' : item.leads ? '仅线索' : item.unknown ? '历史未知' : '未匹配',item.used ? 'pill good' : 'pill')
     add(s,'i','','chevron')
     lazy(node,el => paged(add(el,'div','','detail plugin-body'),members.get(name) || [],skillRow))
   }
 }
 
-const noRecord = r => !r.sessions && !r.signals
+const noRecord = r => r.history_status ? r.history_status === 'no_trace' : !r.sessions && !r.signals
 const filters = {
-  attention, recent:r => r.recent, unused:noRecord, none:noRecord, truncated:visibilityIssue,
+  attention, recent:r => r.recent, unused:noRecord, none:noRecord, truncated:nameOnly, unknown:r => r.history_status === 'unknown',
   disable:stale, issues:fileIssue, longdesc:longDescription, copies:duplicate,
-  desktop:r => r.desktop, visible:r => r.visibility === '可见', read:r => r.reads
+  desktop:r => r.desktop, visible:r => r.visibility === '可见' || nameOnly(r), read:r => r.reads
 }
 let quick = 'all', group = '全部'
 let searchTerms

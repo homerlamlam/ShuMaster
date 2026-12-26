@@ -130,6 +130,7 @@ class OfflineTests(unittest.TestCase):
                 ),
             ),
         ]
+        save(self.root / ".claude/skills/demo/SKILL.md", self.skill.read_text("utf8"))
         save(
             self.root / ".claude/projects/example/day.jsonl",
             json.dumps(events[0]) + "\n{",
@@ -172,6 +173,7 @@ class OfflineTests(unittest.TestCase):
                 ),
             ),
         ]
+        save(self.root / ".claude/skills/demo/SKILL.md", self.skill.read_text("utf8"))
         save(
             self.root / ".claude/projects/example/day.jsonl",
             "\n".join(map(json.dumps, events)),

@@ -10,7 +10,7 @@ from pathlib import Path
 from statistics import mean, median
 from advanced import read, save
 from local_io import atomic_path
-from report_values import ARMS, NETWORK_TASKS, csv_value, skill_records, topic_scores, verified_cases
+from report_values import ARMS, NETWORK_TASKS, activations, csv_value, skill_records, topic_scores, verified_cases
 from results_page import render as render
 
 
@@ -47,14 +47,31 @@ def read_names(ev, trace):
     return ",".join(sorted(names))
 
 
-def token_metrics(run, agy):
+def evidence_counts(group):
+    # Older Antigravity evidence pooled both events into confirmed.
+    mixed = any(x.get("mixed_evidence") for x in group)
+    return dict(
+        reads=None if mixed else sum(bool(x["reads"]) for x in group),
+        activations=None if mixed else sum(bool(activations(x)) for x in group),
+        recorded=sum(bool(skill_records(x)) for x in group),
+    )
+
+
+def token_metrics(run, agy, *, gemini=False):
     data = {}
     for key in ("input_tokens", "cached_input_tokens", "output_tokens"):
         values = [u[key] for u in run["usage"]]
         data[key] = None if None in values else sum(values)
-    cache = data["cached_input_tokens"]
+    # Old Gemini records merged the unclassified remainder into output.
+    legacy = gemini and any("unclassified_tokens" not in u for u in run["usage"])
+    if legacy:
+        data["output_tokens"] = None
+    data["unclassified_tokens"] = (
+        None if legacy else sum(u.get("unclassified_tokens", 0) for u in run["usage"])
+    )
+    cache, inp, out = (data[k] for k in ("cached_input_tokens", "input_tokens", "output_tokens"))
     data["uncached_plus_output"] = (
-        None if agy or cache is None else run["total"] - cache
+        None if agy or None in (cache, inp, out) else inp - cache + out
     )
     return data
 
@@ -104,8 +121,11 @@ def collect(root, arm, k, probe=None):
             "skill_count",
         )
     }
-    data.update(token_metrics(run, ev.get("agy_mask_checked")))
+    agy = ev.get("agy_mask_checked")
+    data.update(token_metrics(run, agy, gemini=ev.get("method") == "skills list --all before and after"))
     data["reads"] = read_names(ev, root / "trace" / arm / (k + ".jsonl"))
+    if agy and data["reads"] and ev.get("evidence_version") != 2:
+        data["mixed_evidence"] = True
     data["injected"] = str(ev["injected"]) if ev["injected"] else ""
     data.update(
         passed=grade["passed"],
@@ -192,6 +212,7 @@ def build(root):
                 "input_tokens",
                 "cached_input_tokens",
                 "output_tokens",
+                "unclassified_tokens",
                 "uncached_plus_output",
                 "passed",
                 "tests",
@@ -200,7 +221,7 @@ def build(root):
         m.update({key: mean(x[key] for x in group) for key in ("score", "continuous")})
         m.update(
             median_seconds=median(x["seconds"] for x in group),
-            reads=sum(bool(x["reads"]) for x in group),
+            **evidence_counts(group),
             full=sum(x["passed"] == x["tests"] for x in group),
         )
         metrics[a] = m

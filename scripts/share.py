@@ -28,7 +28,7 @@ def draw(data, out):
     label = rows[0]["on"]
     evidence = [skill_records(row["on"]) for row in rows]
     used = Counter(name for items in evidence for name in items)
-    recorded = sum(bool(items) for items in evidence)
+    any_recorded = sum(bool(items) for items in evidence)
     paired = m["continuous"]
     diff = paired["delta"]
     delta = delta_label(diff)
@@ -42,6 +42,7 @@ def draw(data, out):
     }.get(client, client)
     model = label["model"].replace("gpt-", "GPT-").replace("-astra", " Astra")
     skill = data.get("skill")
+    recorded = used[skill] if skill else any_recorded
 
     # Unified ShuMaster editorial palette
     paper, card_bg, card_line = "#f5f6f8", "#ffffff", "#dfe4ec"
@@ -89,7 +90,7 @@ def draw(data, out):
     if skill:
         mode = "整卷指定同一项 Skill" if skill in used else "未检测到指定项的读取或注入记录"
         ordered = [skill] + [name for name in ordered if name != skill]
-    if sum(used.values()) > recorded:
+    if sum(used.values()) > any_recorded:
         mode += " · 同一题可记录多项 Skill"
     records = [
         (list(lines(("指定 · " if name == skill else "") + name, 30, inner - 240)), used[name])
@@ -223,7 +224,7 @@ def draw(data, out):
             outline=card_line,
             width=2,
         )
-        text(margin + 36, card_y + 34, "Skill 读取或激活记录", 36, navy)
+        text(margin + 36, card_y + 34, "指定项读取或激活记录" if skill else "Skill 读取或激活记录", 36, navy)
         pill(
             width - margin - 36,
             card_y + 32,

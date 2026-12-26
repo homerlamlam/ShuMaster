@@ -19,9 +19,9 @@ __ICONS__
         <summary class="link" aria-label="名词说明"><svg class="icon"><use href="#i-info"/></svg><span>名词说明</span></summary>
         <div class="popover-body sheet">
           <dl class="kv">
-            <dt>体检评级</dt><dd>从 A 到 D，反映可见性、文件异常和整理建议。没有记录不会单独扣分。</dd>
+            <dt>体检状态</dt><dd>提示检查范围、会话告警及待核对项。历史未知不代表从未使用。</dd>
             <dt>可见性</dt><dd>最近的会话清单里，模型能否看到 Skill 及其用途。</dd>
-            <dt>目录容量</dt><dd>按名称和说明估算的 Token 数，可能与客户端实际计量不同。</dd>
+            <dt>目录容量</dt><dd>本机目录用量和多来源共享预算分别列出，全文估算只用于比较文本体量。</dd>
             <dt>停用观察</dt><dd>个人 Skill 可移出目录两周，随时恢复。插件需整体管理。</dd>
           </dl>
         </div>
@@ -35,7 +35,7 @@ __ICONS__
       <div class="hero-content">
         <div class="hero-title">
           <h1 id="verdict"></h1>
-          <button id="grade-badge" class="grade-badge" aria-controls="diagnostics" aria-expanded="false" title="查看五维轮廓与体检状态" hidden><b id="grade-letter"></b><span id="grade-sub"></span><i class="chevron"></i></button>
+          <button id="grade-badge" class="grade-badge" aria-controls="diagnostics" aria-expanded="false" title="查看体检状态" hidden><b id="grade-letter"></b><span id="grade-sub"></span><i class="chevron"></i></button>
         </div>
         <p id="summary"></p>
         <div id="batch-clean"></div>
@@ -77,15 +77,16 @@ __ICONS__
             <div id="groups" class="segment" role="group" aria-label="按来源筛选"></div>
             <select id="usage" aria-label="按状态筛选">
               <option value="">全部状态</option>
-              <option value="truncated">说明被隐藏或截断</option>
-              <option value="visible">说明完整可见</option>
+              <option value="truncated">Codex 仅显示名称</option>
+              <option value="visible">最近清单已列出</option>
               <option value="read">有使用记录</option>
               <option value="disable">可停用观察</option>
               <option value="issues">文件异常</option>
               <option value="longdesc">说明偏长</option>
               <option value="copies">同名或重复</option>
               <option value="desktop">最近 Codex 对话可见</option>
-              <option value="none">无记录</option>
+              <option value="none">已扫描无匹配</option>
+              <option value="unknown">历史未知</option>
             </select>
           </div>
         </details>

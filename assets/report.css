@@ -51,7 +51,7 @@
 .sun {--fill:#ffc239}
 .coral {--fill:#ee7858}
 .gray {--fill:#dce1e9}
-.diag-radar {position:relative;display:grid;place-items:center}
+.diag-radar {position:relative;display:grid;align-content:center;justify-content:center;gap:5px;padding:8px;font-size:12px;color:var(--ink)}
 .diag-radar svg {display:block;width:min(100%,207px);height:100%;max-height:155px}
 .diag-radar text {font-size:11.5px;fill:#535e70;font-weight:540}
 #workspace {margin:28px 0 22px;overflow-anchor:none}
