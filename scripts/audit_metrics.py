@@ -73,7 +73,7 @@ def attribute(audit, today):
     hits, leads, unresolved = defaultdict(list), Counter(), Counter()
     for event in audit.events:
         client, _, date, target, kind, *extra = event
-        key = audit.alias.get(target)
+        key = audit.path_key(target) if "/" in target else None
         if key is None:
             if "/" in target:
                 old = audit.versions.get(logical(target), ())

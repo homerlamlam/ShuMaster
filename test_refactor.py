@@ -54,6 +54,10 @@ class OfflineTests(unittest.TestCase):
             self.assertIn(f"缺少 {missing} 字段", info["issues"])
 
     def test_mixed_case_skill_path_and_malformed_session(self):
+        alternate = self.skill.with_name("Skill.md")
+        if not alternate.exists():
+            save(alternate, "Different file on a case-sensitive volume")
+        same_file = alternate.samefile(self.skill)
         self.session(
             "broken", {"type": "response_item", "payload": None, "text": "SKILL.md"}
         )
@@ -65,7 +69,7 @@ class OfflineTests(unittest.TestCase):
                     type="function_call",
                     call_id="one",
                     arguments=json.dumps(
-                        {"cmd": f'cat "{self.skill.with_name("Skill.md")}"'}
+                        {"cmd": f'cat "{alternate}"'}
                     ),
                 ),
             ),
@@ -79,7 +83,8 @@ class OfflineTests(unittest.TestCase):
             ),
         )
         result = health.Audit(self.root).run()
-        self.assertEqual(result["summary"]["used"], 1)
+        self.assertEqual(result["summary"]["used"], int(same_file))
+        self.assertEqual(result["history"]["unresolved_events"], int(not same_file))
         self.assertEqual(result["history"]["errors"], 1)
 
     def test_catalog_and_warning_from_separate_threads_do_not_mix(self):

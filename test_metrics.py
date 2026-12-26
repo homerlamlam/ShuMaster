@@ -24,6 +24,31 @@ class MetricsTests(unittest.TestCase):
         p.write_text(f"---\nname: {declared or name}\ndescription: {desc}\n---\n{body}", "utf8")
         return p
 
+    def test_mixed_case_alias_needs_file_identity(self):
+        from unittest.mock import patch
+
+        self.audit.alias = {"/work/skills/demo/SKILL.md": "demo"}
+        with patch.object(Path, "samefile", return_value=True) as same:
+            self.assertEqual(self.audit.path_key("/work/skills/DEMO/Skill.md"), "demo")
+            same.assert_called_once()
+            same.reset_mock()
+            self.assertIsNone(self.audit.path_key("/unrelated/Skill.md"))
+            same.assert_not_called()
+        with patch.object(Path, "samefile", return_value=False):
+            self.assertIsNone(self.audit.path_key("/work/skills/Demo/SKILL.md"))
+        with patch.object(Path, "samefile", side_effect=PermissionError):
+            self.assertIsNone(self.audit.path_key("/work/skills/Demo/SKILL.md"))
+
+    def test_system_entries_with_matching_documents_stay_distinct(self):
+        for root in ("vendor-a", "vendor-b"):
+            self.audit.add(self.skill(root), "系统", "Codex")
+        self.assertEqual(len(self.audit.files), 2)
+        for root in ("antigravity-cli", "antigravity"):
+            path = self.skill(f".gemini/{root}/builtin/skills")
+            path.with_name("tool.py").write_text(root, encoding="utf8")
+        report = health.Audit(self.home).run()
+        self.assertEqual(report["summary"]["entries"], 2)
+
     def test_omission_is_not_overflow(self):
         f = self.skill(".agents/skills")
         self.audit.desktop = (self.today, [f])

@@ -180,6 +180,7 @@ class UpgradeTests(unittest.TestCase):
         res = health.Audit(self.root).run()
         rows = [r for r in res["rows"] if r["name"] == "shared-builtin"]
         self.assertEqual(len(rows), 1)
+        self.assertEqual(res["summary"]["resolved_files"], 2)
         self.assertEqual(res["summary"]["duplicate_groups"], 0)
         self.assertEqual(rows[0]["reads"], 0)
         self.assertEqual(rows[0]["signals"], 1)

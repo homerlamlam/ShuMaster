@@ -4,6 +4,7 @@ import datetime as dt
 import os
 import re
 import shlex
+import unicodedata
 import uuid
 from collections import Counter, defaultdict
 from contextlib import suppress
@@ -563,6 +564,7 @@ class Audit(ClientScannerMixin):
         self._cache_seen = set()
         self.files = {}
         self.alias = {}
+        self._folded_aliases = None
         self.desktop = (0, [])
         self.agy_desktop = ("", [])
         self.codex_vis = visibility_defaults()
@@ -580,25 +582,61 @@ class Audit(ClientScannerMixin):
         self.sources = defaultdict(set)
         self.seen = set()
         self.sources_by_thread = set()
-        self._system_dedup = {}
+        self._builtin_mirrors = {}
+
+    def path_key(self, target):
+        """Use filesystem identity for spelling variants on POSIX volumes."""
+        target = norm(target)
+        key = self.alias.get(target)
+        if key is not None or not target.startswith("/") or target.startswith("//"):
+            return key
+
+        def folded(path):
+            return unicodedata.normalize("NFC", path.casefold())
+
+        # Only stat variants of a known local path, never arbitrary log paths.
+        if self._folded_aliases is None:
+            self._folded_aliases = defaultdict(list)
+            for alias in self.alias:
+                self._folded_aliases[folded(alias)].append(alias)
+        for alias in self._folded_aliases.get(folded(target), ()):
+            with suppress(OSError, ValueError):
+                if Path(target).samefile(alias):
+                    return self.alias[alias]
+        return None
+
+    def _builtin_mirror(self, path, row, key):
+        # Only the matching CLI and desktop builtins are known mirror roots.
+        # An equal document says nothing about adjacent scripts or resources.
+        roots = (self.agy / "builtin/skills", self.agy.parent / "antigravity/builtin/skills")
+        if path.parent.parent not in roots or row.get("links"):
+            return None
+        try:
+            if list(path.parent.iterdir()) != [path]:
+                return None
+        except OSError:
+            self.errors += 1
+            return None
+        identity = (path.parent.name, row["hash"])
+        existing = self._builtin_mirrors.setdefault(identity, key)
+        return existing if existing != key else None
 
     def add(self, f, kind, client, plugin="", *, canonical=None, details=None):
         if f.name.lower() != "skill.md" and not (details or {}).get("single_file"):
             return
         try:
+            self._folded_aliases = None
             path = canonical or f.resolve()
             key = norm(path)
             if key not in self.files:
                 x = details if details is not None else profile(f)
-                if kind == "系统":
-                    dedup_key = (client, x["name"].casefold(), x["hash"])
-                    existing = self._system_dedup.get(dedup_key)
+                if kind == "系统" and client == "Antigravity":
+                    existing = self._builtin_mirror(f, x, key)
                     if existing is not None:
-                        alias = key if f == path else norm(f)
-                        self.alias[alias] = self.alias[key] = existing
+                        self.alias[norm(f)] = self.alias[key] = existing
                         self.sources[existing].add(client)
+                        self.files[existing]["builtin_mirror"] = True
                         return
-                    self._system_dedup[dedup_key] = key
                 x.update(group=kind, plugin=plugin, desktop=False)
                 self.files[key] = x
                 for name in {x["name"], x.get("declared_name")} - {"", None}:
@@ -631,9 +669,9 @@ class Audit(ClientScannerMixin):
         has_codex_snapshot = bool(self.desktop[1])
         has_agy_snapshot = bool(self.agy_desktop[1])
         snapshots = getattr(self, "agy_snapshots", {})
-        agy_keys = {source: {self.alias.get(norm(p)) for p in paths}
+        agy_keys = {source: {self.path_key(p) for p in paths}
                     for source, (_, paths) in snapshots.items()}
-        agy_visible_keys = {self.alias.get(norm(p)) for p in self.agy_desktop[1]}
+        agy_visible_keys = {self.path_key(p) for p in self.agy_desktop[1]}
         for keys in agy_keys.values():
             agy_visible_keys.update(keys)
         for k, r in self.files.items():
@@ -782,6 +820,7 @@ class Audit(ClientScannerMixin):
         cleanup_plan = build_cleanup_plan(rows, plugin_summary)
         total = dict(
             entries=len(rows),
+            resolved_files=len(rows) + sum(bool(x.get("builtin_mirror")) for x in rows),
             unique_names=len(byname),
             unique_declared_names=len({(r.get("declared_name") or r["name"]).casefold() for r in rows}),
             desktop=sum(x["desktop"] for x in rows),

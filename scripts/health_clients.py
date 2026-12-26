@@ -365,9 +365,12 @@ class ClientScannerMixin:
                 if (len(rel) >= 5 and ".." not in rel and logical(name) not in configured
                         and f.is_file()):
                     self.add(f, "插件", "Codex", rel[1])
-            key = self.alias.get(name)
+            key = self.path_key(name)
             if key:
                 self.files[key]["desktop"] = True
+                descriptions = self.codex_vis.get("description_by_path", {})
+                if name in descriptions:
+                    descriptions[norm(self.files[key]["path"])] = descriptions[name]
         claude = self.claude_dir / "plugins/installed_plugins.json"
         if claude.is_file():
             try:
@@ -420,7 +423,7 @@ class ClientScannerMixin:
                         if ("path" in rule) == ("name" in rule):
                             continue
                         if (rule.get("name") == (row.get("declared_name") or row["name"])
-                                or self.alias.get(norm(rule.get("path", ""))) == key):
+                                or self.path_key(rule.get("path", "")) == key):
                             enabled = rule["enabled"]
                     if state is not None:
                         row["plugin_configured_enabled"] = state

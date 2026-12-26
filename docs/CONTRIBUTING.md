@@ -84,7 +84,7 @@ python -B -X utf8 compare.py first-return.zip second-return.zip
 
 ## 统计约定
 
-- schema 2 的 entries 是按路径与内置镜像去重的发现条目。unique_names 统计目录名或单文件名，unique_declared_names 优先声明名。共享来源不等于任一端已启用。多版本插件按配置和候选缓存发现，修改时间无法证明当前运行版本。
+- schema 2 的 resolved_files 按解析后的文件路径去重。entries 在此基础上只合并 Antigravity CLI 和桌面端内置目录中同名、同文档且无其他文件和已识别跨目录引用的镜像。大小写不同的 POSIX 路径须经文件系统确认指向同一文件才能匹配。unique_names 统计目录名或单文件名，unique_declared_names 优先声明名。共享来源不等于任一端已启用。多版本插件按配置和候选缓存发现，修改时间无法证明当前运行版本。
 - listed 是至少一端清单匹配的条目数。visibility_by_client 保留各端状态。仅名称可能源于默认策略。overflow_confirmed 依据会话预算告警，只报告有证据的数量。没有客户端总用量时不计算百分比。token_savings.known 为 false 时 total 仅为兼容旧字段的占位数。
 - entries = used + leads + no_trace + usage_unknown。recent 是 used 的子集，计最近 30 个本地自然日有成功证据的条目。行内 recent 按客户端和会话去重，reads 是成功读取、显式激活或注入的事件数。无时间证据不进入近期，未来时间只作线索。覆盖缺口见 history.coverage、unsupported、unresolved_events。无法判断是否真正遵循 Skill。
 - 90 天只是复核门槛。仅对单一 Codex 范围、有当日可见证据、日志观察跨度足够且近 90 天相邻观察间隔不超过 7 天、无错误和未归属事件的情形提供观察建议。7 天是保守的样本密度门槛，不能证明日志完整。共享、项目、系统和非独立目录不自动移出。文档一致不能证明依赖相同。
