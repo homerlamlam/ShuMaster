@@ -170,8 +170,9 @@ function coverageSummary() {
   const panel = $('radar')
   add(panel,'b','历史覆盖')
   for (const [name, c] of Object.entries(data.clients || {})) {
-    const n = (c.errors || 0) + (c.unsupported || 0) + (history.coverage?.[name]?.unresolved || 0)
-    add(panel,'span',name + ' · ' + (n ? '部分缺失' : c.scanned ? c.scanned + ' 份' : '未获得'))
+    const coverage = history.coverage?.[name]
+    const partial = coverage?.state === 'partial' || c.errors || c.unsupported || coverage?.unresolved
+    add(panel,'span',name + ' · ' + (partial ? '部分缺失' : c.scanned ? c.scanned + ' 份' : '未获得'))
   }
 }
 

@@ -51,7 +51,7 @@ git diff --cached --check
 python -B -X utf8 -c "import doctor, run30; doctor.verify(); run30.verify_files(); print('VERIFY_OK')"
 ```
 
-可选浏览器离线回归使用合成报告，覆盖窄屏至桌面布局、键盘操作、剪贴板受限、清单筛选和导入导出。
+浏览器离线回归使用合成报告，覆盖窄屏至桌面布局、键盘操作、剪贴板受限、历史覆盖、预算告警、清单筛选和导入导出。CI 在 Ubuntu 和 Python 3.12 下用 Chrome 运行。本地安装 Playwright 后可指定已安装的 Chrome 或 Edge。
 
 ```bash
 python -B -X utf8 method/audit_web.py --channel msedge

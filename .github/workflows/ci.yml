@@ -54,6 +54,11 @@ jobs:
               print(tools, file=stream)
       - name: Run full unit tests
         run: python -B -X utf8 -m unittest discover -v
+      - name: Check synthetic offline reports in Chrome
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        run: |
+          python -m pip install --only-binary=:all: playwright
+          python -B -X utf8 method/audit_web.py --channel chrome
       - name: Check Ruff (informational)
         continue-on-error: true
         run: |

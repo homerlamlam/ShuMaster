@@ -15,23 +15,30 @@ import health
 BASE = Path(__file__).resolve().parents[1]
 
 
-def inventory(folder):
+def inventory(folder, *, with_logs=True, name_only=False, warning=False, discovery_errors=0):
     audit = health.Audit(folder)
+    audit.errors = discovery_errors
+    today = date.today().isoformat()
     for i, (name, desc) in enumerate([
         ("sheets", "核对汇总表与明细数据"),
         ("slides", "根据素材制作演示文稿"),
         ("video", "生成视频剪辑清单"),
         ("notes", "整理会议纪要"),
     ]):
-        path = folder / name / "SKILL.md"
-        path.parent.mkdir(exist_ok=True)
+        path = folder / ".codex" / "skills" / name / "SKILL.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"---\nname: {name}\ndescription: {desc}\n---", "utf8")
-        audit.add(path, "个人", "Codex")
-        if i != 3:
-            today = date.today().isoformat()
+        if name_only and i == 0:
+            audit.desktop = (today, [path])
+            audit.codex_vis.update(omit_descriptions=True, used_tokens=20, budget_tokens=5440)
+        if with_logs and i != 3:
+            audit.stats["Codex"]["scanned"] += 1
+            audit.client_dates["Codex"].append(today)
             evidence = "待核实线索" if i == 2 else "读取成功"
-            audit.events.append(("Codex", name, today, health.norm(path), evidence))
-    data = audit.summarize()
+            audit.events.append(("Codex", name, today, health.norm(path.resolve()), evidence))
+    if warning:
+        audit.codex_vis.update(warning="Exceeded skills context budget.", omitted_count=1)
+    data = audit.run()
     for row in data["rows"]:
         row["path"] = "demo/" + row["name"] + "/SKILL.md"
     return data
@@ -63,11 +70,12 @@ class WebTests(unittest.TestCase):
             "document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"
         ), f"Overflow at {page.viewport_size}")
 
-    def report(self, transform):
+    def report(self, transform=None, **options):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            data = inventory(folder)
-            transform(data)
+            data = inventory(folder, **options)
+            if transform:
+                transform(data)
             dashboard.build(folder, data)
             return (folder / "index.html").read_text("utf8")
 
@@ -82,8 +90,11 @@ class WebTests(unittest.TestCase):
         self.fits(page)
         page.locator("#grade-badge").click()
         self.assertTrue(page.locator("#diagnostics").is_visible())
-        self.assertTrue(page.locator("#radar svg").is_visible())
+        self.assertTrue(page.locator("#radar").is_visible())
+        self.assertIn("Codex · 3 份", page.locator("#radar").inner_text())
+        self.assertIn("Claude Code · 未获得", page.locator("#radar").inner_text())
         page.locator("#grade-badge").click()
+        self.assertFalse(page.locator("#radar").is_visible())
         page.keyboard.press("/")
         self.assertEqual(page.evaluate("document.activeElement.id"), "query")
         page.locator("#query").fill("not-a-skill")
@@ -155,15 +166,39 @@ class WebTests(unittest.TestCase):
         self.assertEqual(empty.locator("#bench-dims button:enabled").count(), 0)
         self.fits(empty)
 
-        def hidden(data):
-            data["rows"][0]["visibility"] = "被截断"
-            data["summary"]["truncated"] = 1
-        page = self.page(self.report(hidden), 320)
-        self.assertEqual(page.locator("#grade-letter").inner_text(), "D")
-        page.locator("#batch-clean button").first.click()
+        page = self.page(self.report(name_only=True), 320)
+        self.assertEqual(page.locator("#sec-visibility").count(), 0)
+        self.assertNotIn("预算告警", page.locator("#grade-badge").inner_text())
+        page.locator("#sec-budget summary").click()
+        page.locator("#sec-budget button").click()
+        self.assertIn("sheets", page.locator("#list").inner_text())
         self.assertEqual(page.locator("#list .skill-row").count(), 1)
         self.assertEqual(page.locator("#usage").input_value(), "truncated")
         self.fits(page)
+
+    def test_explicit_budget_warning_opens_session_evidence(self):
+        page = self.page(self.report(name_only=True, warning=True), 320)
+        self.assertEqual(page.locator("#grade-sub").inner_text(), "预算告警")
+        page.locator("#batch-clean button").first.click()
+        self.assertTrue(page.locator("#sec-visibility[open]").is_visible())
+        self.assertIn("1 项", page.locator("#sec-visibility .quantity").inner_text())
+        self.fits(page)
+
+    def test_discovery_error_marks_partial_coverage_even_when_logs_are_read(self):
+        page = self.page(self.report(discovery_errors=1), 390)
+        page.locator("#grade-badge").click()
+        self.assertIn("Codex · 部分缺失", page.locator("#radar").inner_text())
+
+    def test_missing_history_is_excluded_from_no_record_filter(self):
+        page = self.page(self.report(with_logs=False), 390)
+        self.assertEqual(page.locator("#grade-sub").inner_text(), "覆盖有限")
+        page.locator("#tab-all").click()
+        page.locator("[data-q='unused']").click()
+        self.assertEqual(page.locator("#list .skill-row").count(), 0)
+        page.locator("#reset").click()
+        page.locator("#more-filters summary").click()
+        page.locator("#usage").select_option("unknown")
+        self.assertEqual(page.locator("#list .skill-row").count(), 4)
 
     @unittest.skipUnless((BASE / "research/domains.html").is_file(), "full checkout only")
     def test_library_browser(self):
@@ -305,6 +340,7 @@ class WebTests(unittest.TestCase):
             self.assertIn("sheets", page.locator("#list").inner_text())
             page.locator("#query").fill("")
             page.locator("#quick-filters button[data-q='unused']").click()
+            self.assertEqual(page.locator("#list .skill-row").count(), 1)
             self.assertIn("notes", page.locator("#list").inner_text())
             # No horizontal overflow
             no_overflow = page.evaluate(
