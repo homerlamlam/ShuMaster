@@ -34,9 +34,9 @@ if __package__:
         result_ok,
         stamp,
     )
-    from .health_sessions import claude_session, gemini_session, log_files, project_index, scoped_events
-    from .local_profile import folder_profiles, profile
-    from .platform_utils import scan_path
+    from .health_sessions import claude_session, collect_json_sessions, gemini_session, log_files, project_index
+    from .local_profile import claude_installs, folder_profiles, profile
+    from .platform_utils import scan_path, workspace_roots
     from .scan_cache import ScanCache, file_key
 else:
     from health_agy import (
@@ -65,9 +65,9 @@ else:
         result_ok,
         stamp,
     )
-    from health_sessions import claude_session, gemini_session, log_files, project_index, scoped_events
-    from local_profile import folder_profiles, profile
-    from platform_utils import scan_path
+    from health_sessions import claude_session, collect_json_sessions, gemini_session, log_files, project_index
+    from local_profile import claude_installs, folder_profiles, profile
+    from platform_utils import scan_path, workspace_roots
     from scan_cache import ScanCache, file_key
 
 __all__ = [
@@ -114,18 +114,6 @@ WORKSPACE_SKILL_DIRS = (
 )
 
 
-def workspace_roots(ws):
-    """Scan only the supplied root unless a repository bounds the ancestor walk."""
-    yield ws
-    parents = []
-    for base in (ws, *ws.parents):
-        if base != ws:
-            parents.append(base)
-        if (base / ".git").exists() or (base / ".jj").exists():
-            yield from parents
-            break
-
-
 def _scan_subdir(path):
     """Don't recurse into parked skill trees or junctions (including Python 3.11)."""
     if path.name.lower().endswith("-disabled") or path.is_symlink():
@@ -137,6 +125,21 @@ def _scan_subdir(path):
 
 
 class ClientScannerMixin:
+    def _roots(self, ws):
+        try:
+            yield from workspace_roots(ws)
+        except OSError:
+            self.errors += 1  # Unknown repository boundary. Do not try ancestors.
+
+    def _available(self, path, mode=stat.S_ISREG):
+        try:
+            return mode(scan_path(path).stat().st_mode)
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        except OSError:
+            self.errors += 1
+            return False
+
     def _get_cache(self):
         cache = getattr(self, "_cache", None)
         if cache is None:
@@ -157,11 +160,11 @@ class ClientScannerMixin:
         cache = self._get_cache()
         seen_keys = self._seen_cache_keys()
         latest = None
+        identified_calls = {}
         all_paths = []
         for folder in ("sessions", "archived_sessions"):
             root_dir = self.cod / folder
-            if root_dir.is_dir():
-                all_paths.extend(log_files(root_dir, "**/*.jsonl*", stats))
+            all_paths.extend(log_files(root_dir, "**/*.jsonl*", stats))
         # Prefer live data when both roots contain a copy of the same thread.
         all_paths.sort(key=lambda p: (p.is_relative_to(self.cod / "archived_sessions"), str(p)))
 
@@ -219,14 +222,29 @@ class ClientScannerMixin:
                 self.client_dates["Codex"].append(day)
             for call in rec.get("calls") or ():
                 self.calls.add(tuple(call))
-            for event in rec.get("events") or ():
-                self.events.append((*event, rec["cwd"]) if rec.get("cwd") and len(event) == 5 else tuple(event))
+            cwd = rec["cwd"] if isinstance(rec.get("cwd"), str) else ""
+            if cwd:
+                self.client_cwds["Codex"].add(cwd)
+            ids = rec.get("event_ids") or ()
+            for i, event in enumerate(rec.get("events") or ()):
+                current = (*event, cwd) if cwd and len(event) == 5 else tuple(event)
+                cid = ids[i] if i < len(ids) else None
+                if (isinstance(cid, str) and cid) or type(cid) is int:
+                    identity = sid, cid, event[3]
+                    if identity in identified_calls:
+                        stats["duplicate_calls"] = stats.get("duplicate_calls", 0) + 1
+                        pos = identified_calls[identity]
+                        if self.events[pos][4].endswith("线索") and not current[4].endswith("线索"):
+                            self.events[pos] = current
+                        continue
+                    identified_calls[identity] = len(self.events)
+                self.events.append(current)
             if not rec.get("has_signal"):
                 continue
             # A newer warning without a catalog cannot describe an older thread.
             vis = _deserialize_vis(rec["visibility"])
-            vis["cwd"] = rec.get("cwd", "")
-            if self.workspace and vis["cwd"] and norm(vis["cwd"]) != norm(self.workspace):
+            vis["cwd"] = cwd
+            if self.workspace and norm(cwd) != norm(self.workspace):
                 continue
             paths_list = [Path(p) for p in rec.get("paths") or ()]
             rank = bool(paths_list), vis["timestamp"], str(thread)
@@ -248,7 +266,7 @@ class ClientScannerMixin:
             self.errors += 1
 
     def _add_agy_plugins(self, base, kind):
-        if not base.is_dir():
+        if not self._available(base, stat.S_ISDIR):
             return
         try:
             root = base.resolve()
@@ -329,8 +347,9 @@ class ClientScannerMixin:
         self._extra_locations(self.home, "个人", xdg / "opencode/skills", ag / "config")
         for ext in (self.gem / "extensions").glob("*/skills"):
             self._add_folder(ext, "插件", "Gemini CLI", ext.parent.name)
-        if ws is not None and ws.is_dir():
-            for root in workspace_roots(ws):
+        if ws is not None and self._available(ws, stat.S_ISDIR):
+            self.project_roots = list(self._roots(ws))
+            for root in self.project_roots:
                 for rel, client in WORKSPACE_SKILL_DIRS:
                     self._add_folder(root / rel, "项目", client)
                 self._extra_locations(root, "项目", root / ".opencode/skills", root / ".agents")
@@ -357,15 +376,14 @@ class ClientScannerMixin:
         if getattr(self, "scan_system_roots", False) and os.name == "posix":
             self._add_folder(Path("/etc/codex/skills"), "系统", "Codex")
         cache = self.cod / "plugins/cache"
-        self._codex_settings(cache)
-        configured = set(self.versions)
+        configured = self._codex_settings(cache)
         prefix = norm(cache) + "/"
         for f in self.desktop[1]:
             name = norm(f)
             if name.startswith(prefix) and f.is_relative_to(cache):
                 rel = f.relative_to(cache).parts
-                if (len(rel) >= 5 and ".." not in rel and logical(name) not in configured
-                        and f.is_file()):
+                if (len(rel) >= 5 and ".." not in rel and norm(cache.joinpath(*rel[:2])) not in configured
+                        and self._available(f)):
                     self.add(f, "插件", "Codex", rel[1])
             key = self.path_key(name)
             if key:
@@ -374,29 +392,28 @@ class ClientScannerMixin:
                 if name in descriptions:
                     descriptions[norm(self.files[key]["path"])] = descriptions[name]
         claude = self.claude_dir / "plugins/installed_plugins.json"
-        if claude.is_file():
+        if self._available(claude):
             try:
-                for k, specs in json.loads(claude.read_bytes())["plugins"].items():
-                    for spec in specs:
-                        p = Path(spec["installPath"])
-                        if p.is_relative_to(claude.parent) and ".." not in p.parts:
-                            if (p / "SKILL.md").is_file():
-                                self.add(p / "SKILL.md", "插件", "Claude Code", k.split("@")[0])
-                            self._add_folder(
-                                p / "skills", "插件", "Claude Code", k.split("@")[0]
-                            )
+                for entry in claude_installs(claude):
+                    if entry is None:
+                        self.errors += 1
+                        continue
+                    folder, name = entry
+                    if self._available(folder / "SKILL.md"):
+                        self.add(folder / "SKILL.md", "插件", "Claude Code", name)
+                    self._add_folder(folder / "skills", "插件", "Claude Code", name)
             except (*LOG_ERRORS, OSError):
                 self.errors += 1
 
     def _codex_settings(self, cache):
-        if (self.cod / "config.toml").is_file():
+        states = {}
+        if self._available(self.cod / "config.toml"):
             import tomllib
 
             try:
                 with (self.cod / "config.toml").open("rb") as f:
                     config = tomllib.load(f)
                 plugins = config.get("plugins", {})
-                states = {}
                 for pid, opts in plugins.items():
                     name, _, registry = pid.partition("@")
                     if not isinstance(opts, dict) or not isinstance(opts.get("enabled"), bool) or not re.fullmatch(
@@ -433,6 +450,7 @@ class ClientScannerMixin:
                         row["configured_enabled"] = state if enabled is None else enabled and state is not False
             except (*LOG_ERRORS, OSError):
                 self.errors += 1
+        return states
 
     def _extra_locations(self, root, kind, opencode, ag_config):
         for vendor in (".roo", ".agents"):
@@ -440,7 +458,7 @@ class ClientScannerMixin:
                 if _scan_subdir(mode):
                     self._add_folder(mode, kind, "Roo Code")
         # Only OpenCode supports these layouts. Don't recurse through directory links.
-        if opencode.is_dir():
+        if self._available(opencode, stat.S_ISDIR):
             for folder, dirs, names in os.walk(opencode):
                 base = Path(folder)
                 dirs[:] = [n for n in dirs if _scan_subdir(base / n)]
@@ -456,12 +474,19 @@ class ClientScannerMixin:
                 elif base.parent != opencode and "SKILL.md" in names:
                     self.add(base / "SKILL.md", kind, "OpenCode")
         manifest = ag_config / "skills.json"
-        if manifest.is_file():
+        if self._available(manifest):
             try:
                 # A project manifest must not redirect a local audit outside that project.
                 base = root if kind == "项目" else ag_config
                 data = json.loads(manifest.read_bytes())
-                for item in data.get("entries", []):
+                entries = data.get("entries", [])
+                if not isinstance(entries, list):
+                    raise ValueError("Invalid entries")
+            except (*LOG_ERRORS, OSError):
+                self.errors += 1
+                return
+            for item in entries:
+                try:
                     raw = item["path"]
                     if not isinstance(raw, str) or Path(raw).anchor or ".." in Path(raw).parts:
                         self.errors += 1
@@ -490,8 +515,8 @@ class ClientScannerMixin:
                             continue
                         if file.is_file() and file.resolve().is_relative_to(root.resolve()):
                             self.add(file, kind, "Antigravity")
-            except (*LOG_ERRORS, OSError, RuntimeError):
-                self.errors += 1
+                except (*LOG_ERRORS, OSError, RuntimeError):
+                    self.errors += 1
 
     def _record(self, path, stats, parser):
         if bench(path):
@@ -529,39 +554,10 @@ class ClientScannerMixin:
         claude, gemini, agy = "Claude Code", "Gemini CLI", "Antigravity"
         for client in (claude, gemini, agy):
             self.stats[client].setdefault("unsupported", 0)
-        cl = log_files(self.claude_dir / "projects", "**/*.jsonl*", self.stats[claude])
-        # macOS sandbox-exec keeps runtime state in a separate cache.
-        gem_files = []
-        for root in (self.gem / "tmp", self.gem_home / ".cache/.gemini/tmp"):
-            for pattern in ("*/chats/*.json*", "*/chats/*/*.json*"):
-                gem_files.extend(log_files(root, pattern, self.stats[gemini]))
-        # A JSONL migration can leave its old JSON behind, even after a rewind.
-        gem_files.sort(key=lambda p: (p.suffix != ".jsonl", str(p)))
-        calls, jsonl_ids = set(), set()
-        projects = project_index(workspace_roots(self.workspace)) if self.workspace else {}
-        for client, paths, parser in ((claude, sorted(cl), claude_session),
-                                      (gemini, gem_files, gemini_session)):
-            stats = self.stats[client]
-            for path in paths:
-                rec = self._record(path, stats, parser)
-                if not rec:
-                    continue
-                if client == gemini:
-                    if path.suffix == ".jsonl":
-                        jsonl_ids.add(rec["sid"])
-                    elif rec["sid"] in jsonl_ids:
-                        stats["duplicates"] = stats.get("duplicates", 0) + 1
-                        continue
-                stats["scanned"] += 1
-                if rec["first"]:
-                    self.client_dates[client].append(rec["first"])
-                for sid, cid, day, target, kind, cwd in scoped_events(rec, projects):
-                    key = client, sid, cid
-                    if key in calls:
-                        stats["duplicate_calls"] = stats.get("duplicate_calls", 0) + 1
-                        continue
-                    calls.add(key)
-                    self.events.append((client, sid, day, target, kind, cwd))
+        roots = self.project_roots
+        if not roots and self.workspace:
+            roots = self._roots(self.workspace)
+        collect_json_sessions(self, project_index(roots))
 
         stats = self.stats[agy]
         self.agy_snapshots = {}

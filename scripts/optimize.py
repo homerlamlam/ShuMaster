@@ -1,6 +1,7 @@
 """Read-only optimization planning and strictly reversible local disable/restore."""
 
 import datetime as dt
+import hashlib
 import os
 import shutil
 import uuid
@@ -9,8 +10,10 @@ from pathlib import Path
 
 if __package__:
     from .local_io import read_json, write_json
+    from .local_profile import MAX_BYTES
 else:
     from local_io import read_json, write_json
+    from local_profile import MAX_BYTES
 
 BASE = Path(__file__).resolve().parents[1]
 UNDO_FILE = "undo-log.json"
@@ -54,12 +57,21 @@ def find_removable_duplicates(rows: list[dict]) -> list[tuple[dict, dict]]:
     for row in rows:
         if (row.get("group") != "个人" or not row.get("hash") or row.get("plugin")
                 or row.get("single_file") or row.get("links") or row.get("managed")
+                or row.get("configured_enabled") is False
                 or not row.get("clients") or len(row["clients"]) != 1):
             continue
         path = Path(row["path"])
+        # Roo Code mode directories are independent invocation scopes.
+        if path.parent.parent.name.casefold().startswith("skills-"):
+            continue
         try:
             if (path.name != "SKILL.md" or path.resolve(strict=True) != path.absolute()
-                    or list(path.parent.iterdir()) != [path]):
+                    or not path.is_file() or list(path.parent.iterdir()) != [path]):
+                continue
+            # Saved scans may outlive either copy. Only group unchanged files.
+            with path.open("rb") as stream:
+                raw = stream.read(MAX_BYTES + 1)
+            if len(raw) > MAX_BYTES or hashlib.sha256(raw).hexdigest() != row["hash"]:
                 continue
         except (OSError, RuntimeError):
             continue
@@ -78,6 +90,11 @@ def find_removable_duplicates(rows: list[dict]) -> list[tuple[dict, dict]]:
 
 def build_optimization_plan(audit: dict) -> dict:
     """Build prioritized, quantified, strictly read-only optimization actions."""
+    if audit.get("schema", 1) != 2 and ("history" in audit or "optimization" in audit):
+        return dict(
+            read_only=True, value_summary="旧版统计口径，请重新体检后再评估。",
+            token_savings=dict(known=False, total=0), actions=[],
+        )
     rows = audit.get("rows") or []
     cleanup = audit.get("cleanup_plan") or {}
     unused_plugins = cleanup.get("unused_plugins") or []
@@ -154,7 +171,7 @@ def build_optimization_plan(audit: dict) -> dict:
         actions.append({
             "priority": "P1",
             "kind": "stale_skills",
-            "title": f"停用观察 {len(stale_moves)} 个超 90 天未用个人 Skill",
+            "title": f"核对 {len(stale_moves)} 个超 90 天无记录的个人 Skill",
             "impact": "仅供人工核对，可逆移出",
             "count": len(stale_moves),
             "savable_tokens": None,
@@ -304,7 +321,9 @@ def plan_disable(audit: dict, *, paths=None, names=None, duplicates: bool = Fals
             "reason": reason,
         })
 
-    if duplicates:
+    if duplicates and audit.get("schema", 1) != 2:
+        skipped.append(dict(name="", path="", group="", reason="请重新体检后再判断副本。"))
+    elif duplicates:
         for row, keeper in find_removable_duplicates(rows):
             consider(row, f"与 {keeper['path']} 入口文档相同，请核对路径和策略")
 

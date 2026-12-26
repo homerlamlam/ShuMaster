@@ -76,19 +76,27 @@ def summary(folder, audit=None):
 
         audit = read_json(folder / "audit.json")
     import platform_utils
-    cp = audit.get("cleanup_plan") or {}
+    current = audit.get("schema") == 2
+    cp = (audit.get("cleanup_plan") or {}) if current else {}
     opt = audit.get("optimization") or {}
+    if not current:
+        from optimize import build_optimization_plan
+
+        opt = build_optimization_plan(audit)
     opt_actions = [
         {k: a[k] for k in ("priority", "kind", "title", "impact", "count", "savable_tokens") if k in a}
         for a in (opt.get("actions") or [])[:3]
     ]
+    headlines = audit.get("headline", [])
+    if not current:
+        headlines = [h for h in headlines if h.get("kind") == "recent"]
     return dict(
         schema=audit.get("schema", 1),
         history=audit["history"],
         summary=audit["summary"],
-        headline=audit.get("headline", []),
+        headline=headlines,
         visibility=audit.get("visibility", {}),
-        budget=audit.get("budget", {}),
+        budget=audit.get("budget", {}) if current else {},
         overlap_groups=audit["summary"].get("overlap_groups", len(audit.get("overlap_groups", []))),
         issues=audit.get("summary", {}).get("issues", 0),
         cleanup_plan_counts=dict(

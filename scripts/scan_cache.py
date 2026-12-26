@@ -1,7 +1,9 @@
 """Persistent incremental scan cache keyed by normalized path, size and mtime_ns."""
 
+import json
 import os
 import time
+import zlib
 from pathlib import Path
 
 if __package__:
@@ -11,12 +13,22 @@ else:
     import platform_utils
     from local_io import read_json, write_json
 
-CACHE_VERSION = 3
+CACHE_VERSION = 4
 
 
 def local_calendar():
     """Cached event days use the local zone, including its daylight rules."""
     return [os.getenv("TZ"), *time.tzname, time.timezone, time.altzone, time.daylight]
+
+
+def _identity(info):
+    # A file replaced by sync/rotation may preserve both size and mtime.
+    return [getattr(info, key, None) for key in ("st_dev", "st_ino", "st_ctime_ns")]
+
+
+def _checksum(data):
+    """Detect damaged JSON entries before trusting their internal fields."""
+    return zlib.crc32(json.dumps(data, sort_keys=True).encode("ascii"))
 
 
 def _active_wal(path):
@@ -65,7 +77,9 @@ class ScanCache:
             isinstance(rec, dict)
             and rec.get("size") == info.st_size
             and rec.get("mtime_ns") == info.st_mtime_ns
+            and rec.get("identity") == _identity(info)
             and isinstance(rec.get("data"), dict)
+            and rec.get("checksum") == _checksum(rec["data"])
         ):
             return rec["data"]
         return None
@@ -76,6 +90,8 @@ class ScanCache:
         self.entries[_key(path)] = {
             "size": st.st_size,
             "mtime_ns": st.st_mtime_ns,
+            "identity": _identity(st),
+            "checksum": _checksum(data),
             "data": data,
         }
         self.dirty = True

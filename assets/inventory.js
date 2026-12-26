@@ -145,7 +145,8 @@ function skillDetail(node,r) {
   const btnRow = add(body, 'div', '', 'detail-actions')
   copyButton(btnRow, () => {
     const name = r.declared_name || r.name
-    const key = r.plugin && r.namesakes > 1 ? r.plugin + ':' + name : name
+    const key = r.benchmark_key
+    if (!key) return '请先核对目标客户端中 Skill「' + name + '」的唯一调用名，再确认定向跑分方案。'
     const bm = r.bench_match || {}
     const hint = bm.forms?.length ? '优先推荐卷型：' + bm.forms.join('、') + '。' : '请先判断是否适合用本机离线客观题跑分。'
     return '我想针对 Skill「' + name + '」做薯大师定向跑分（--skill ' + key + '）。' + hint + '请先核对同名项与适配度，告诉我题数、配置和预计用量，确认后再开跑。'
@@ -167,7 +168,7 @@ function skillRow(parent, r) {
   const activity = r.recent ? '近 30 天 ' + r.recent + ' 个会话' : r.reads ? '累计 ' + r.reads + ' 次' : r.signals ? '仅有线索' : r.history_status === 'unknown' ? '历史未知' : '未匹配'
   const meta = add(summary,'span',activity,'meta')
   if (r.last) meta.title = '最近记录 ' + r.last
-  const suggestion = r.suggestion || r.action || ''
+  const suggestion = current ? r.suggestion || r.action || '' : '旧版口径'
   const tone = problem(r) || stale(r) || suggestion === '需核实' ? 'warn' : suggestion === '建议保留' ? 'good' : ''
   const tag = problem(r) ? (fileIssue(r) ? '文件异常' : '同名或重复') : labels.get(suggestion) || suggestion
   add(summary,'span',tag,'pill ' + tone)
@@ -270,7 +271,7 @@ function overlapGroup(parent, group) {
   else copyButton(head, () => '帮我对比这些可能重叠的 Skill，先给保留建议，由我确认后再处理。' + group.members.map(r => r.name).join('、'))
   const members = add(card,'div','','row')
   for (const item of group.members) {
-    const label = item.recent ? '近 30 天' : item.reads ? '曾使用' : item.history_status === 'unknown' ? '历史未知' : '未匹配'
+    const label = item.recent ? '近 30 天' : item.reads ? '曾使用' : item.history_status === 'lead' ? '仅有线索' : item.history_status === 'no_trace' ? '未匹配' : '历史未知'
     add(members,'span',item.name + ' · ' + label,'pill' + (item.reads ? ' good' : ''))
   }
   if (group.shared_terms?.length) add(card,'p','相同词汇 · ' + group.shared_terms.join('、'),'muted')
@@ -380,7 +381,7 @@ function showPlugins() {
   }
 }
 
-const noRecord = r => r.history_status ? r.history_status === 'no_trace' : !r.sessions && !r.signals
+const noRecord = r => r.history_status === 'no_trace'
 const filters = {
   attention, recent:r => r.recent, unused:noRecord, none:noRecord, truncated:nameOnly, unknown:r => r.history_status === 'unknown',
   disable:stale, issues:fileIssue, longdesc:longDescription, copies:duplicate,

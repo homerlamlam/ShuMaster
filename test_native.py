@@ -1,10 +1,107 @@
 """Offline regression checks, no account or agent required."""
 
+import io
+import json
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 import run30
 from run30 import native as n
+import skill_evidence
+
+
+class CodexReadTests(unittest.TestCase):
+    @staticmethod
+    def event(command, **kwargs):
+        item = {"type": "command_execution", "command": command, "exit_code": 0, **kwargs}
+        return {"type": "item.completed", "item": item}
+
+    def test_mentions_backups_and_unsuccessful_reads(self):
+        for event in [
+            self.event("cat /tmp/demo/SKILL.md.bak"),
+            self.event("cat '/tmp/demo/SKILL.md'.bak"),
+            self.event("echo cat /tmp/demo/SKILL.md"),
+            self.event("echo /bin/bash -lc 'cat /tmp/demo/SKILL.md'"),
+            self.event("printf '%s' 'cat /tmp/demo/SKILL.md'"),
+            self.event("false && cat /tmp/demo/SKILL.md || true"),
+            self.event("cat /tmp/demo/SKILL.md", exit_code=1),
+            self.event("cat /tmp/demo/SKILL.md", status="failed"),
+            self.event("cat /tmp/demo/SKILL.md", aggregated_output="cat: /tmp/demo/SKILL.md: Permission denied"),
+            self.event('pwsh -Command "Write-Output Get-Content C:/tmp/demo/SKILL.md"'),
+        ]:
+            with self.subTest(event=event):
+                self.assertEqual(skill_evidence.read_paths([event]), [])
+
+    def test_direct_wrapped_and_placeholder_reads(self):
+        for command, expected in [
+            ("cat /tmp/demo/SKILL.md", "/tmp/demo/SKILL.md"),
+            ("/bin/bash -lc 'cat /tmp/demo/SKILL.md'", "/tmp/demo/SKILL.md"),
+            ('cat "/tmp/$skill/SKILL.md"', "/tmp/$skill/SKILL.md"),
+            (r'''"C:\Program Files\PowerShell\7\pwsh.exe" -NoProfile -Command "Get-Content -Raw 'C:\My Repo\Demo\SKILL.md'"''',
+             "C:/My Repo/Demo/SKILL.md"),
+            (r"""C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -Command 'Get-Content -LiteralPath "C:\skills\Demo\SKILL.md"'""",
+             "C:/skills/Demo/SKILL.md"),
+        ]:
+            with self.subTest(command=command):
+                event = self.event(command)
+                self.assertEqual(skill_evidence.read_paths([event, event]), [expected])
+
+    def test_off_arm_rejects_reads_but_not_printed_examples(self):
+        def check(command):
+            with patch.object(skill_evidence, "session_path", return_value=Path("synthetic")), \
+                 patch.object(skill_evidence, "_context", return_value=("No skills", [])):
+                return skill_evidence.inspect_session(
+                    Path("synthetic"), "off", [{"type":"thread.started", "thread_id": "test"}, self.event(command)]
+                )
+        self.assertEqual(check("echo cat /tmp/demo/SKILL.md")["read_paths"], [])
+        for command in ("cat /tmp/demo/SKILL.md", "cat /tmp/demo/SKILL.md; true", "echo hi; cat /tmp/demo/SKILL.md"):
+            with self.assertRaisesRegex(ValueError, "control"):
+                check(command)
+
+    def test_trial_trace_keeps_failure_flags_not_output(self):
+        lines = [
+            {"type":"thread.started", "thread_id":"test"},
+            self.event("cat /a/SKILL.md", error={"message":"private failure"}),
+            self.event("cat /b/SKILL.md", status="failed"),
+            self.event("cat /c/SKILL.md", aggregated_output="cat: /c/SKILL.md: Permission denied"),
+            self.event("cat /d/SKILL.md", status="completed", aggregated_output="private data"),
+        ]
+        with patch.object(Path, "open", return_value=io.StringIO("\n".join(map(json.dumps, lines)))):
+            events = run30.a.trial_events(Path("synthetic.jsonl"))
+        self.assertNotIn("private", str(events))
+        self.assertNotIn("aggregated_output", str(events))
+        self.assertEqual(skill_evidence.read_paths(events), ["/d/SKILL.md"])
+
+    def test_compact_and_absolute_inventory_is_verified_even_in_control(self):
+        root = Path.cwd().resolve()
+        expected = {root / "demo" / "SKILL.md"}
+        prefix = "- \x60r0\x60 = \x60" + root.as_posix() + "\x60\n### Available skills\n"
+
+        def inspect(arm, text):
+            with patch.object(skill_evidence, "session_path", return_value=Path("synthetic")), \
+                 patch.object(skill_evidence, "frozen_paths", return_value=expected), \
+                 patch.object(skill_evidence, "_context", return_value=(prefix + text, [])):
+                return skill_evidence.inspect_session(root, arm, [{"type":"thread.started", "thread_id":"test"}])
+
+        for entry in ["- demo [r0]", "- pack:demo [r0]: details",
+                      "- demo: (file: " + root.as_posix() + "/demo/SKILL.md)",
+                      "(file: r0/demo/SKILL.md)"]:
+            with self.subTest(entry=entry):
+                with self.assertRaises(ValueError):
+                    inspect("off", entry)
+                self.assertEqual(inspect("on", entry)["count"], 1)
+        for entry in ["- demo [r1]", "- .. [r0]", "- demo [r0]\n- demo [r0]",
+                      "- demo: (file: r0/../demo/SKILL.md)", "- demo [r0] unexpected"]:
+            for arm in ("on", "off"):
+                with self.subTest(entry=entry, arm=arm), self.assertRaises(ValueError):
+                    inspect(arm, entry)
+
+    def test_nested_name_in_example_is_not_another_injection(self):
+        text = "<skill>\n<name>real</name>\n<path>/real/SKILL.md</path>\nExample <name>nested</name></skill>"
+        lines = [dict(type="response_item", payload=dict(type="message", role=role, content=[{"text": body}]))
+                 for role, body in [("developer", "catalog"), ("user", text)]]
+        with patch.object(Path, "open", return_value=io.StringIO("\n".join(map(json.dumps, lines)))):
+            self.assertEqual(skill_evidence._context(Path("synthetic"))[1], ["real"])
 
 
 class NativeTests(unittest.TestCase):
@@ -86,6 +183,12 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(ev["injected"], ["demo"])
         self.assertEqual(u["input_tokens"], 17)
         self.assertEqual(u["cached_input_tokens"], 8)
+        for invalid in (dict(cache_creation_input_tokens=-1), dict(input_tokens=True)):
+            with self.subTest(invalid=invalid), self.assertRaises(RuntimeError):
+                bad = dict(e[-1], usage={**e[-1]["usage"], **invalid})
+                n.parse("claude", "on", [*e[:-1], bad])
+        failed = dict(type="user", message=dict(content=[dict(type="tool_result", tool_use_id="1", is_error=True)]))
+        self.assertEqual(n.parse("claude", "on", [*e[:2], failed, e[-1]])[0]["injected"], [])
         with self.assertRaises(RuntimeError):
             n.parse("claude", "off", e)
         e[0].update(skills=[], tools=[])
@@ -147,6 +250,96 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(counts, dict(reads=1, activations=2, recorded=2))
         legacy = run30.report30.evidence_counts([dict(reads="demo", injected="", mixed_evidence=True)])
         self.assertEqual(legacy, dict(reads=None, activations=None, recorded=1))
+
+    def test_failed_or_incomplete_events_do_not_prove_skill_access(self):
+        call = dict(type="tool_use", tool_id="t", tool_name="activate_skill", parameters={"name": "demo"})
+        ok = dict(type="tool_result", tool_id="t", status="success")
+        for events in (
+            [call], [call, dict(ok, status="error")], [call, dict(ok, error="failed")],
+            [dict(call, parameters={}), ok], [ok, call],
+            [call, ok, dict(ok, status="error")],
+        ):
+            with self.subTest(events=events):
+                self.assertEqual(n.tools("gemini", events, "on"), (1, [], []))
+        with self.assertRaises(RuntimeError):
+            n.tools("gemini", [call, dict(call, tool_name="noop")], "off")
+
+    def test_shell_mentions_and_backups_do_not_count_as_reads(self):
+        ok = dict(type="tool_result", tool_id="t", status="success")
+        for command, expected in (
+            ("echo skills/demo/SKILL.md", []),
+            ("false && cat skills/demo/SKILL.md || true", []),
+            ("cat skills/demo/SKILL.md.bak", []),
+            ("cat skills/demo/SKILL.md", ["demo"]),
+        ):
+            call = dict(type="tool_use", tool_id="t", tool_name="run_shell_command", parameters={"command": command})
+            with self.subTest(command=command):
+                self.assertEqual(n.tools("gemini", [call, ok], "on")[2], expected)
+        read = dict(type="tool_use", tool_id="t", tool_name="read_file", parameters={"file_path": "demo/SKILL.md.bak"})
+        self.assertEqual(n.tools("gemini", [read, ok], "on")[2], [])
+        read["parameters"] = {"absolute_path": "C:/skills/demo/SKILL.md"}
+        self.assertEqual(n.tools("gemini", [read, ok], "on")[2], ["demo"])
+        with self.assertRaises(RuntimeError):
+            n.tools("gemini", [read], "off")
+
+    def test_old_rollout_windows_paths_are_portable(self):
+        ev = dict(read_paths=[r"C:\skills\demo\SKILL.md", "skills/other/SKILL.md.bak"])
+        self.assertEqual(run30.report30.read_names(ev, None), "demo")
+
+    def test_absent_cache_and_inconsistent_totals(self):
+        events = [
+            dict(type="init", session_id="g", model="gemini-pro"),
+            dict(type="result", status="success", stats=dict(input_tokens=100, output_tokens=40, total_tokens=170)),
+        ]
+        _, usage, _ = n.parse("gemini", "on", events, ["demo"])
+        self.assertIsNone(usage["cached_input_tokens"])
+        missing = run30.report30.token_metrics(dict(total=170, usage=[usage]), False, gemini=True)
+        self.assertIsNone(missing["uncached_plus_output"])
+        with self.assertRaises(ValueError):
+            run30.report30.token_metrics(dict(total=140, usage=[usage]), False, gemini=True)
+
+    def test_target_resolution_uses_unambiguous_catalog_identity(self):
+        for inventory, target, seen, expected in (
+            (["pack:demo"], "Demo", "pack:demo", True),
+            (["pack:demo"], "pack:demo", "demo", True),
+            (["pack:demo", "other:demo"], "pack:demo", "demo", False),
+            (["pack:demo"], "pack:demo", "other:demo", False),
+        ):
+            row = dict(on=dict(reads=seen, injected=""), off=dict(reads="", injected=""))
+            with self.subTest(target=target, seen=seen):
+                run30.report30.assignment(row, target, inventory)
+                self.assertEqual(target in run30.report30.skill_records(row["on"]), expected)
+
+    def test_report_rejects_missing_exit_bad_count_and_cross_client_evidence(self):
+        r = run30.report30
+        ev = dict(count=0, names=[], read_paths=[], injected=[], confirmed=[],
+                  native_inventory_verified=True, method="init.skills")
+        run = dict(exit_code=0, skill_count=0, usage=[dict(input_tokens=1, output_tokens=1, cached_input_tokens=0)],
+                   model="demo", effort="low", prompt_hash="h", seconds=1, start=1, end=2, total=2, commands=1)
+        for method, key in [("init.skills", "native_inventory_verified"),
+                            ("skills list --all before and after", "native_inventory_verified"),
+                            ("session paths + SHA256", "path_hashes_verified")]:
+            evidence = dict(count=0, names=[], read_paths=[], injected=[], method=method, **{key:True})
+            probe = dict(count=0, names=[])
+            grade = dict(passed=1, score=1, verifier="v", end=2)
+            with self.subTest(method=method), patch.object(r, "read", side_effect=[run, evidence, grade] * 2), \
+                 patch.object(r, "verified_cases", return_value=(None, {"id":"pass"})):
+                self.assertEqual(r.collect(Path("synthetic"), "off", "demo", probe)["score"], 100)
+                with self.assertRaises(ValueError):
+                    r.collect(Path("synthetic"), "off", "demo", dict(probe, **{key:False}))
+        for attempt, evidence, probe in (
+            (dict(run, exit_code=None), ev, ev),
+            (run, dict(ev, names=["bad"]), dict(ev, names=["bad"])),
+            (run, ev, dict(ev, method="skills list --all before and after")),
+            (run, dict(ev, confirmed=""), ev),
+            (run, dict(ev, native_inventory_verified="false"), ev),
+            (run, ev, dict(ev, injected=["demo"])),
+        ):
+            with self.subTest(attempt=attempt, evidence=evidence, probe=probe), (
+                patch.object(r, "read", side_effect=[attempt, evidence, dict(passed=1, score=1, verifier="v", end=2)])
+            ), patch.object(r, "verified_cases", return_value=(None, {"id":"pass"})):
+                with self.assertRaises(ValueError):
+                    r.collect(Path("synthetic"), "off", "demo", probe)
 
     def test_off_file_read(self):
         with self.assertRaises(RuntimeError):

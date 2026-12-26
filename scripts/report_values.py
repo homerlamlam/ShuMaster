@@ -79,9 +79,11 @@ def activations(item):
 
 
 def skill_records(item):
-    return sorted(activations(item) | {
+    names = activations(item) | {
         name.strip() for name in item["reads"].split(",") if name.strip()
-    })
+    }
+    aliases = item.get("skill_aliases") or {}
+    return sorted({aliases.get(name, name) for name in names})
 
 
 def topic_scores(rows, topics):

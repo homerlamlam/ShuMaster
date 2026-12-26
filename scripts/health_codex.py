@@ -3,6 +3,7 @@
 import json
 import posixpath
 import re
+import shlex
 from pathlib import Path
 
 if __package__:
@@ -16,6 +17,7 @@ if __package__:
         result_failed,
         result_ok,
         stamp,
+        utc_key,
     )
 else:
     from health_common import (
@@ -28,6 +30,7 @@ else:
         result_failed,
         result_ok,
         stamp,
+        utc_key,
     )
 
 CODEX_BUDGET_RE = re.compile(
@@ -58,7 +61,7 @@ def _shell_command(argv):
             if flag.lower() in ("-c", "-lc", "-command", "/c"):
                 return argv[i + 1]
     if runner in ("cat", "head", "more", "type", "get-content", "sed"):
-        return " ".join([runner, *argv[1:]])
+        return shlex.join([runner, *argv[1:]])
     return ""
 
 
@@ -88,6 +91,8 @@ class CodexSession:
         self.main = not meta.get("parent_thread_id")
         self.start = meta.get("subagent_history_start_ordinal")
         self.pending = {}
+        self.event_ids = []
+        self.by_call = {}
         self.available = {}
         self.roots = {}
         self.paths = []
@@ -142,10 +147,13 @@ class CodexSession:
         return True
 
     def catalog(self, text):
-        if re.search(r"(?m)^## (?:Cloud|Executor) skills\b", text) and "## Host skills" not in text:
-            return False
-        full = "Available skills" in text
-        if not full and "Host skills update" not in text:
+        # Alias names are local to each authority. Developer content can group
+        # multiple catalog sections, each reusing the same short root labels.
+        if re.search(r"(?m)^## (?:Cloud|Executor) skills\b", text):
+            sections = re.split(r"(?m)(?=^## (?:Host|Executor|Cloud) skills\b)", text)
+            text = "\n".join(s for s in sections if not s.startswith(("## Cloud skills", "## Executor skills")))
+        full = re.search(r"(?m)^(?:### )?Available skills:?[ \t]*\r?$", text)
+        if not full and not re.search(r"(?m)^(?:## )?Host skills update\b", text):
             return False
         if full:
             self.roots.clear()
@@ -177,6 +185,7 @@ class CodexSession:
             raw = raw.replace("\\", "/")
             if not ABSOLUTE.match(raw) or ".." in raw.split("/") or "\0" in raw:
                 continue
+            raw = posixpath.normpath(raw)
             key = norm(raw)
             self.available[key] = Path(raw)
             self.visibility["description_by_path"][key] = bool((desc or "").strip())
@@ -214,28 +223,64 @@ class CodexSession:
             return
         targets = set(actions(value, self.audit.home, cwd))
         if targets:
-            self.pending[cid] = day, targets, compound_command(value)
+            self.pending[cid] = day, targets, compound_command(value), bool(
+                re.match(r"(?i)^\s*cat\s", value)
+            )
 
     def response(self, item, cid, day):
-        started, targets, compound = self.pending.pop(cid)
-        out = contents(item.get("output"))
-        ok = result_ok(out)
-        if not ok and result_failed(out):
+        started, targets, compound, direct_cat = self.pending.pop(cid)
+        result = item.get("output")
+        structured = result if isinstance(result, dict) else {}
+        for fields in (item, structured):
+            if (fields.get("is_error") or fields.get("isError") or fields.get("error")
+                or fields.get("success") is False
+                or fields.get("status") in ("failed", "error", "aborted", "cancelled", "canceled")):
+                return
+        code = structured.get("exit_code", item.get("exit_code"))
+        out = contents(structured.get("output") if structured else result)
+        if (type(code) is int and code != 0) or result_failed(out):
             return
-        for target in targets:
+        ok = (type(code) is int and code == 0) or result_ok(out)
+        for target in sorted(targets):
             evidence = (self.sid, cid, target)
-            if evidence in self.audit.calls:
-                continue
-            self.audit.calls.add(evidence)
             confirmed = ok and not compound and (
-                len(targets) == 1
+                direct_cat or len(targets) == 1
                 or re.search(
                     r'(?i)\bname:\s*["\x27]?' + re.escape(Path(target).parent.name) + r"\b",
                     out,
                 )
             )
             kind = "读取成功" if confirmed else "读取线索"
-            self.audit.events.append(("Codex", self.sid, day or started, target, kind))
+            record = ("Codex", self.sid, day or started, target, kind)
+            index = self.by_call.get(evidence)
+            if index is not None:
+                if confirmed and self.audit.events[index][4] == "读取线索":
+                    self.audit.events[index] = record
+                continue
+            self.audit.calls.add(evidence)
+            self.by_call[evidence] = len(self.audit.events)
+            self.audit.events.append(record)
+            self.event_ids.append(cid)
+
+    def injections(self, content, when):
+        # Each selected Skill is one contextual user fragment. Its body can
+        # itself contain arbitrary XML examples, never extra selected Skills.
+        parts = content if isinstance(content, list) else [{"text": content}]
+        for part in parts:
+            text = contents([part]).strip()
+            match = SKILL_INJECTION.match(text)
+            if not match or not text.endswith("</skill>"):
+                continue
+            name, path = match.groups()
+            if path:
+                target = norm(path)
+                if not ABSOLUTE.match(target) or not target.lower().endswith("/skill.md"):
+                    continue
+                kind = "显式注入"
+            else:
+                target, kind = name, "注入线索"
+            self.event_ids.append(None)
+            self.audit.events.append(("Codex", self.sid, stamp(when), target, kind))
 
     def accept(self, event):
         kind = event.get("type")
@@ -254,19 +299,10 @@ class CodexSession:
                     return
                 cid = payload.get("call_id")
                 if event_type == "message" and payload.get("role") == "user":
-                    text = contents(payload.get("content")).lstrip()
-                    if text.startswith("<skill>") and text.rstrip().endswith("</skill>"):
-                        for name, path in SKILL_INJECTION.findall(text):
-                            target = norm(path)
-                            if target and ABSOLUTE.match(target) and target.lower().endswith("/skill.md"):
-                                self.audit.events.append(
-                                    ("Codex", self.sid, stamp(when), target, "显式注入")
-                                )
-                            elif not path:
-                                self.audit.events.append(
-                                    ("Codex", self.sid, stamp(when), name, "注入线索")
-                                )
-                elif event_type in ("custom_tool_call", "function_call") and cid:
+                    self.injections(payload.get("content"), when)
+                elif type(cid) not in (str, int) or cid == "":
+                    return
+                elif event_type in ("custom_tool_call", "function_call"):
                     self.request(payload, cid, stamp(when))
                 elif (
                     event_type in ("custom_tool_call_output", "function_call_output")
@@ -278,7 +314,10 @@ class CodexSession:
             return
         if signal:
             self.has_signal = True
-            self.visibility["timestamp"] = max(str(when), self.visibility["timestamp"])
+            if kind == "response_item":
+                self.visibility["timestamp"] = utc_key(when)
+            elif not self.paths:
+                self.visibility["timestamp"] = max(utc_key(when), self.visibility["timestamp"])
 
     def parse(self, stream, stats):
         for line in stream:
@@ -303,6 +342,10 @@ class CodexSession:
                 self.accept(json.loads(line))
             except LOG_ERRORS:
                 stats["errors"] += 1
+        # A truncated or still-open log can contain only the request. Preserve
+        # that signal without claiming a completed read or a clean history.
+        for cid in list(self.pending):
+            self.response({}, cid, "")
 
 
 class _CodexCollector:
@@ -333,12 +376,17 @@ def _parse_codex_file(path, home):
     try:
         with path.open("rb", buffering=128 * 1024) as stream:
             first = stream.readline()
-            meta = json.loads(first).get("payload", {})
+            header = json.loads(first)
+            meta = header.get("payload", {})
+            if header.get("type") != "session_meta" and not (
+                header.get("type") is None and (meta.get("id") or meta.get("session_id"))
+            ):
+                return {"ok": True, "unsupported": True}
             if bench(meta.get("cwd", "")):
                 return {"ok": True, "excluded": True}
             thread = meta.get("id") or path.stem
             sid = str(meta.get("session_id") or thread)
-            day = stamp(meta.get("timestamp"))
+            day = stamp(meta.get("timestamp")) or stamp(header.get("timestamp"))
             sink = _CodexCollector(home)
             local_stats = {"errors": 0}
             session = CodexSession(sink, meta, sid)
@@ -351,6 +399,7 @@ def _parse_codex_file(path, home):
                 "sid": sid,
                 "day": day,
                 "events": [list(e) for e in sink.events],
+                "event_ids": session.event_ids,
                 "calls": [list(c) for c in sink.calls],
                 "has_signal": session.has_signal,
                 "visibility": _serialize_vis(session.visibility),

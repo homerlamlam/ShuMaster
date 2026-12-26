@@ -127,7 +127,7 @@ function grade() {
   if (!current) return ['i','旧版口径']
   if (limited) return ['!','预算告警']
   if (problemRows.length || canClean) return ['!','待核对']
-  if (stats.usage_unknown || stats.visibility_unknown || history.errors || history.unsupported) return ['i','覆盖有限']
+  if (stats.usage_unknown || stats.visibility_unknown || history.errors || history.unsupported || history.unresolved_events) return ['i','覆盖有限']
   return ['✓','已检查']
 }
 
@@ -170,7 +170,7 @@ function coverageSummary() {
   const panel = $('radar')
   add(panel,'b','历史覆盖')
   for (const [name, c] of Object.entries(data.clients || {})) {
-    const n = (c.errors || 0) + (c.unsupported || 0)
+    const n = (c.errors || 0) + (c.unsupported || 0) + (history.coverage?.[name]?.unresolved || 0)
     add(panel,'span',name + ' · ' + (n ? '部分缺失' : c.scanned ? c.scanned + ' 份' : '未获得'))
   }
 }

@@ -140,7 +140,7 @@ class HistoryTests(unittest.TestCase):
             f"Get-Content -LiteralPath '{path}' | Out-String",
             f"""tools.exec_command({{cmd: "Get-Content -LiteralPath '{path}'"}})""",
             f'Get-Content("{path}")',
-            f"Get-Content {path}; Write-Host done",
+            f"Get-Content '{path}'; Write-Host done",
             f"cat '{path}'",
             f"type '{path}'",
             f"readFileSync('{path}', 'utf8')",

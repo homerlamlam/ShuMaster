@@ -42,6 +42,7 @@
 
 ```bash
 git status --short
+python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade
 python -B -X utf8 -m unittest discover
 git diff --cached --stat
 python -B -X utf8 scripts/rebuild_manifest.py
@@ -87,6 +88,7 @@ python -B -X utf8 compare.py first-return.zip second-return.zip
 - schema 2 的 resolved_files 按解析后的文件路径去重。entries 在此基础上只合并 Antigravity CLI 和桌面端内置目录中同名、同文档且无其他文件和已识别跨目录引用的镜像。大小写不同的 POSIX 路径须经文件系统确认指向同一文件才能匹配。unique_names 统计目录名或单文件名，unique_declared_names 优先声明名。共享来源不等于任一端已启用。多版本插件按配置和候选缓存发现，修改时间无法证明当前运行版本。
 - listed 是至少一端清单匹配的条目数。visibility_by_client 保留各端状态。仅名称可能源于默认策略。overflow_confirmed 依据会话预算告警，只报告有证据的数量。没有客户端总用量时不计算百分比。token_savings.known 为 false 时 total 仅为兼容旧字段的占位数。
 - entries = used + leads + no_trace + usage_unknown。recent 是 used 的子集，计最近 30 个本地自然日有成功证据的条目。行内 recent 按客户端和会话去重，reads 是成功读取、显式激活或注入的事件数。无时间证据不进入近期，未来时间只作线索。覆盖缺口见 history.coverage、unsupported、unresolved_events。无法判断是否真正遵循 Skill。
-- 本地时区设置与解析版本进入缓存校验。扫描根、工作区、时区或统计版本变化时暂停增减对比。分享版移除 scope 和会话 cwd。
+- 本地时区设置与解析版本进入缓存校验。扫描根、工作区、项目根列表 scope.project_roots、时区或统计版本变化时暂停增减对比。任一次目录发现有错误时，检查 history.discovery_errors，避免把漏扫当成删除。补录的旧使用记录单列为 newly_observed。分享版移除 scope 和会话 cwd。
+- 旧版报告缺少证据时不沿用节省估算和操作命令。移动重复项前重新核对文件内容与启用状态，排除 Roo 模式专用目录。同名目标有歧义时不生成跑分参数。
 - 90 天只是复核门槛。仅对单一 Codex 范围、有当日可见证据、日志观察跨度足够且近 90 天相邻观察间隔不超过 7 天、无错误和未归属事件的情形提供观察建议。7 天是保守的样本密度门槛，不能证明日志完整。共享、项目、系统和非独立目录不自动移出。文档一致不能证明依赖相同。
 - 跑分按题等权，差值为开启减关闭。正式作答总量不含探针和失败重试。读取文件、激活和二者并集分别看，旧记录不强拆。兼容性验收以固定客户端版本的实际样本为准。

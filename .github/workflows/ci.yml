@@ -32,7 +32,7 @@ jobs:
       - name: Check temporary path normalization
         run: python -B -X utf8 -c "import tempfile, pathlib; p = pathlib.Path(tempfile.gettempdir()); print('temp path alias', p != p.resolve())"
       - name: Run static audit tests with the standard library
-        run: python -B -X utf8 -S -m unittest test_discovery test_parsers test_metrics test_health test_upgrade
+        run: python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade
       - name: Install test-only scoring and image libraries
         run: |
           python -m pip install --only-binary=:all: numpy scipy pillow openpyxl pytest imageio-ffmpeg

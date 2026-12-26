@@ -189,7 +189,7 @@ def main(argv=None):
         else:
             audit = health.Audit(use_cache=not args.no_cache).run()
             scan_id = None
-        plan = audit.get("optimization") or optimize.build_optimization_plan(audit)
+        plan = optimize.build_optimization_plan(audit)
         result = dict(scan_id=scan_id, **plan)
     elif args.action == "disable":
         import health, optimize

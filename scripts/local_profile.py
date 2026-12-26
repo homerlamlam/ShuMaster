@@ -2,10 +2,12 @@
 
 import datetime as dt
 import hashlib
+import json
 import os
 import re
 import stat
 from itertools import islice
+from pathlib import Path
 
 if __package__:
     from .platform_utils import scan_path
@@ -162,9 +164,10 @@ def profile(f, cli=(), *, info=None, single_file=False):
         quality_tips.append(
             "说明缺少明确触发场景词（如「用于…/何时使用」），可核对适用范围"
         )
-    if declared_name and declared_name.casefold() != f.parent.name.casefold():
+    source_name = f.stem if single_file else f.parent.name
+    if declared_name and declared_name.casefold() != source_name.casefold():
         quality_tips.append(
-            f"声明名 {declared_name} 与目录名 {f.parent.name} 不一致，显式调用时易混淆"
+            f"声明名 {declared_name} 与{'文件名' if single_file else '目录名'} {source_name} 不一致，显式调用时易混淆"
         )
     if lines > 500 or body_tokens > 4500:
         quality_tips.append(
@@ -172,7 +175,7 @@ def profile(f, cli=(), *, info=None, single_file=False):
         )
 
     return dict(
-        name=f.stem if single_file else f.parent.name,
+        name=source_name,
         single_file=single_file,
         declared_name=declared_name,
         cli=f in cli,
@@ -192,6 +195,24 @@ def profile(f, cli=(), *, info=None, single_file=False):
         quality_tips=quality_tips,
         savable_tokens=savable_tokens,
     )
+
+def claude_installs(manifest):
+    """Yield valid local plugin roots and signal errors per installation, not per file."""
+    root = manifest.parent
+    for plugin, specs in json.loads(manifest.read_bytes())["plugins"].items():
+        if not isinstance(specs, list):
+            yield None
+            continue
+        for spec in specs:
+            try:
+                folder = Path(spec["installPath"])
+                if not folder.is_relative_to(root) or ".." in folder.parts:
+                    continue
+                if folder.resolve().is_relative_to(root.resolve()):
+                    yield folder, plugin.split("@")[0]
+            except (ValueError, KeyError, TypeError, OSError, RuntimeError):
+                yield None
+
 
 def _redirected(info):
     return stat.S_ISLNK(info.st_mode) or (

@@ -31,6 +31,22 @@ def scan_path(path) -> Path:
     return Path("\\\\?\\" + raw)
 
 
+def workspace_roots(ws):
+    """Scan only the supplied root unless a repository bounds the ancestor walk."""
+    yield ws
+    parents = []
+    for base in (ws, *ws.parents):
+        if base != ws:
+            parents.append(base)
+        for marker in (".git", ".jj"):
+            try:
+                (base / marker).stat()
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            yield from parents
+            return
+
+
 def user_cache_dir() -> Path:
     if is_windows():
         return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "ShuMaster"
@@ -139,12 +155,21 @@ def detect_ecosystem(home=None) -> list[str]:
         ("Amp", (xdg / "amp",)),
         ("Goose", (xdg / "goose",)),
     ]
-    found = [label for label, paths in checks if any(p.exists() for p in paths)]
+    def available(path):
+        try:
+            return scan_path(path).is_dir()
+        except OSError:
+            return False
+
+    found = [label for label, paths in checks if any(available(p) for p in paths)]
     if home is None:
         cli_map = {"codex": "Codex", "claude": "Claude Code", "gemini": "Gemini CLI", "agy": "Antigravity"}
         for cli, label in cli_map.items():
-            if label not in found and client_path(cli):
-                found.append(label)
+            try:
+                if label not in found and client_path(cli):
+                    found.append(label)
+            except OSError:
+                continue
     return found
 
 

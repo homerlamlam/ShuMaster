@@ -64,6 +64,17 @@ class TestAgy(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             ag.parse(raw, "m", "off")
 
+    def test_failed_pending_and_backup_access(self):
+        for state, path in (("RUNNING", "demo/SKILL.md"), ("ERROR", "demo/SKILL.md"), ("DONE", "demo/SKILL.md.bak")):
+            data = self.events()
+            data[1]["step_update"].update(state=state, tool_info=dict(parameters=dict(Path=path)))
+            raw = b"\n".join(json.dumps(e).encode() for e in data)
+            with self.subTest(state=state):
+                self.assertEqual(ag.parse(raw, "m", "on")[0]["confirmed"], [])
+                if state != "DONE":
+                    with self.assertRaises(RuntimeError):
+                        ag.parse(raw, "m", "off")
+
     def test_cache_and_totals(self):
         u = dict(
             input_tokens=16993,

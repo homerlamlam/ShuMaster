@@ -2,7 +2,7 @@
 
 import json, os, re, subprocess as sp, time, uuid
 from pathlib import Path
-from native import Native, require, config_env, which
+from native import Native, require, config_env, skill_file_name, which
 import platform_utils
 
 BUILTINS = {
@@ -252,15 +252,11 @@ def parse(raw, model, arm, effort="default"):
         require(step["conversation_id"] == thread, "Mixed agy traces")
         if first is None and step.get("usage", {}).get("input_tokens"):
             first = step["usage"]["input_tokens"]
-        if step.get("step_type") != "tool" or step.get("state") not in (
-            "DONE",
-            "ERROR",
-        ):
+        if step.get("step_type") != "tool":
             continue
-        tool = step.get("tool_info", {})
+        tool = step.get("tool_info") or {}
         name = step.get("tool_name", tool.get("name", ""))
         args = tool.get("parameters") or {}
-        calls.append((name, args, step["state"]))
         text = " ".join(
             str(v)
             for k, v in args.items()
@@ -280,9 +276,15 @@ def parse(raw, model, arm, effort="default"):
             skillfile or name in ("activate_skill", "skill", "use_skill")
         ):
             raise RuntimeError("Skill file access in agy control")
-        if step["state"] == "DONE" and not tool.get("error"):
+        if step.get("state") not in ("DONE", "ERROR"):
+            continue
+        calls.append((name, args, step["state"]))
+        if step["state"] == "DONE" and not tool.get("error") and not step.get("error"):
             if skillfile and name in ("read_file", "view_file"):
-                reads.update(re.findall(r"(?i)([\w.-]+)/SKILL\.md\b", text))
+                for key, value in args.items():
+                    if key.lower() in ("path", "absolutepath", "targetfile", "file_path", "filepath"):
+                        if target := skill_file_name(value):
+                            reads.add(target)
             if name in ("activate_skill", "skill", "use_skill") and safe(
                 args.get("name")
             ):

@@ -4,6 +4,7 @@ from pathlib import Path
 import os, sys, re, json, time, subprocess as sp, hashlib
 import advanced as a
 import platform_utils
+from health_common import actions, compound_command
 
 
 def require(ok, msg):
@@ -143,9 +144,31 @@ def jsonevents(raw):
     return events
 
 
+def skill_file_name(path):
+    """Only accept a final SKILL.md path component, not a backup or prose."""
+    if not isinstance(path, str):
+        return None
+    match = re.search(r"(?i)(?:^|/)([\w.:-]+)/SKILL\.md\Z", path.replace("\\", "/"))
+    if match and match[1] not in (".", ".."):
+        return match[1]
+    return None
+
+
 def tools(agent, events, arm):
     calls = {}
-    successful = set()
+    results = {}
+
+    def request(token, name, args):
+        require(isinstance(token, str) and token and isinstance(args, dict),
+                "Missing tool request ID or parameters")
+        require(token not in calls or calls[token] == (name, args), "Conflicting tool call ID")
+        calls[token] = name, args
+
+    def result(token, ok):
+        # Never attach an earlier result or a contradictory failure to a later request.
+        if token in calls:
+            results[token] = results.get(token, True) and ok
+
     for e in events:
         if agent == "claude":
             for item in (
@@ -156,28 +179,37 @@ def tools(agent, events, arm):
                 if not isinstance(item, dict):
                     continue
                 if item.get("type") == "tool_use":
-                    calls[item["id"]] = (item["name"], item["input"])
-                if item.get("type") == "tool_result" and not item.get("is_error"):
-                    successful.add(item["tool_use_id"])
+                    request(item.get("id"), item["name"], item["input"])
+                if item.get("type") == "tool_result":
+                    result(item.get("tool_use_id"), not item.get("is_error") and not item.get("error"))
         elif e["type"] == "tool_use":
-            calls[e["tool_id"]] = (e["tool_name"], e.get("parameters", {}))
-        elif e["type"] == "tool_result" and e.get("status") == "success":
-            successful.add(e["tool_id"])
+            request(e.get("tool_id"), e["tool_name"], e.get("parameters", {}))
+        elif e["type"] == "tool_result":
+            result(e.get("tool_id"), e.get("status") == "success" and not e.get("error"))
     injected = set()
     reads = set()
     for t, (name, args) in calls.items():
         if name in ("Skill", "activate_skill"):
             require(arm == "on", "Skill activation attempted in control")
-            if t in successful:
-                injected.add(args.get("skill") or args.get("name") or "unknown")
+            target = args.get("skill") or args.get("name")
+            if results.get(t) and isinstance(target, str) and target.strip():
+                injected.add(target.strip())
         if name in ("Read", "read_file", "Bash", "run_shell_command", "PowerShell"):
             value = str(
-                args.get("file_path") or args.get("path") or args.get("command") or ""
+                args.get("file_path") or args.get("absolute_path") or args.get("path")
+                or args.get("command") or ""
             ).replace(chr(92), "/")
             if re.search(r"(?i)\bskill\.md\b", value):
                 require(arm == "on", "Skill file access attempted in control")
-                if t in successful:
-                    reads.update(re.findall(r"(?i)([\w.:-]+)/SKILL\.md\b", value))
+                if not results.get(t):
+                    continue
+                if name in ("Read", "read_file"):
+                    paths = [value]
+                elif not compound_command(value):
+                    paths = actions(value, Path("."), ".")
+                else:
+                    continue
+                reads.update(target for path in paths if (target := skill_file_name(path)))
     return len(calls), sorted(injected), sorted(reads)
 
 
@@ -214,8 +246,11 @@ def parse(agent, arm, events, names=None):
         require(len(models) == 1, "Cannot establish one Claude response model")
         model = next(iter(models))
         u = last["usage"]
-        cache = u.get("cache_read_input_tokens", 0)
-        inp = u["input_tokens"] + cache + u.get("cache_creation_input_tokens", 0)
+        cache = u.get("cache_read_input_tokens")
+        parts = (u.get("input_tokens"), u.get("cache_read_input_tokens", 0),
+                 u.get("cache_creation_input_tokens", 0), u.get("output_tokens"))
+        require(all(type(v) is int and v >= 0 for v in parts), "Invalid Claude token usage")
+        inp = sum(parts[:3])
         out = u["output_tokens"]
         total = inp + out
     else:
@@ -224,7 +259,7 @@ def parse(agent, arm, events, names=None):
             "Gemini session or catalog missing",
         )
         u = last["stats"]
-        cache = u.get("cached", 0)
+        cache = u.get("cached")
         inp = u["input_tokens"]
         out, total = u["output_tokens"], u["total_tokens"]
         # Gemini's candidate tokens need not exhaust the total minus prompt.
@@ -243,8 +278,9 @@ def parse(agent, arm, events, names=None):
             )
             model = init["model"]
     require(
-        model and all(type(v) is int for v in (inp, out, total, cache))
-        and inp > 0 and total > inp and out >= 0 and 0 <= cache <= inp,
+        model and all(type(v) is int for v in (inp, out, total))
+        and inp > 0 and total > inp and out >= 0
+        and (cache is None or (type(cache) is int and 0 <= cache <= inp)),
         "Missing model or token usage",
     )
     require(arm != "off" or not names, "Control inventory not empty")

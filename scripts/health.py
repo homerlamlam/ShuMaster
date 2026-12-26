@@ -11,7 +11,15 @@ from contextlib import suppress
 from pathlib import Path
 
 import dashboard
-from audit_metrics import apply_profile_rules, attribute, coverage, label_plugins, supported_sources
+from audit_metrics import (
+    applicable_clients,
+    apply_profile_rules,
+    attribute,
+    coverage,
+    has_history,
+    label_plugins,
+    supported_sources,
+)
 from health_clients import (
     AGY_SKILL_RE,
     CODEX_BUDGET_RE,
@@ -243,7 +251,8 @@ def summarize_plugins(rows):
             ),
         )
         ps["count"] += 1
-        ps["reviewable"] &= (r["observed_90d"] and r["history_status"] == "no_trace"
+        ps["reviewable"] &= (r["observed_90d"] and r["old_enough"]
+                              and r["history_status"] == "no_trace"
                               and r["visibility"] == "可见" and r["namesakes"] == 1
                               and r["copies"] == 1 and not _file_issues(r))
         ps["est_tokens"] += r["est_tokens"]
@@ -269,7 +278,9 @@ def build_budget(rows, plugin_summary, visibility_info):
     estimate = sum(r["est_tokens"] for r in codex_rows)
     by_client = Counter()
     for r in rows:
-        for client in r["clients"]:
+        for client in r.get("applicable_clients", r["clients"]):
+            if client == "Codex" and r.get("configured_enabled") is False:
+                continue
             by_client[client] += r["est_tokens"]
     plugin_summary = summarize_plugins(codex_rows)
     plugins = set(plugin_summary)
@@ -432,20 +443,25 @@ def _row_brief(row):
 
 def diff_audits(old_audit, new_audit):
     old_scope, new_scope = old_audit.get("scope"), new_audit.get("scope")
-    if old_scope != new_scope or old_audit.get("schema") != new_audit.get("schema"):
+    incomplete = any(a.get("history", {}).get("discovery_errors") for a in (old_audit, new_audit))
+    if incomplete or old_scope != new_scope or old_audit.get("schema") != new_audit.get("schema"):
         return dict(available=True, comparable=False, added=[], removed=[], delta={},
                     newly_used=[], became_disable_candidates=[], visibility_change={},
-                    reason="扫描根目录、工作区、时区或统计版本不同，不能推断安装或移除。")
+                    reason=("扫描目录存在异常，不能推断安装或移除。" if incomplete else
+                            "扫描根目录、工作区、时区或统计版本不同，不能推断安装或移除。"))
     old_map = {_row_diff_key(r): r for r in old_audit.get("rows", [])}
     new_map = {_row_diff_key(r): r for r in new_audit.get("rows", [])}
     added = [_row_brief(new_map[k]) for k in sorted(new_map.keys() - old_map.keys(), key=str)]
     removed = [_row_brief(old_map[k]) for k in sorted(old_map.keys() - new_map.keys(), key=str)]
-    newly_used = []
+    newly_used, newly_observed = [], []
     became_disable = []
     for k in sorted(old_map.keys() & new_map.keys(), key=str):
         o_row, n_row = old_map[k], new_map[k]
         if o_row.get("reads", 0) == 0 and n_row.get("reads", 0) > 0:
-            newly_used.append(
+            # Undated or previously recorded activity can surface during a backfill.
+            old_date = old_audit.get("date")
+            backfill = old_scope and (not old_date or (n_row.get("last") or "") <= old_date)
+            (newly_observed if backfill else newly_used).append(
                 dict(
                     name=n_row.get("name", ""),
                     group=n_row.get("group", ""),
@@ -502,6 +518,7 @@ def diff_audits(old_audit, new_audit):
             new_used_tokens=new_cv.get("used_tokens"),
         ),
         newly_used=newly_used,
+        newly_observed=newly_observed,
         became_disable_candidates=became_disable,
     )
 
@@ -577,12 +594,15 @@ class Audit(ClientScannerMixin):
         self.calls = set()
         self.dates = []
         self.client_dates = defaultdict(list)
+        self.client_cwds = defaultdict(set)
+        self.project_roots = []
         self.stats = {
             k: dict(scanned=0, excluded=0, errors=0)
             for k in ["Codex", "Claude Code", "Gemini CLI", "Antigravity"]
         }
         self.errors = 0
         self.byname = defaultdict(set)
+        self.name_origins = defaultdict(set)
         self.versions = defaultdict(set)
         self.sources = defaultdict(set)
         self.seen = set()
@@ -644,10 +664,17 @@ class Audit(ClientScannerMixin):
                         return
                 x.update(group=kind, plugin=plugin, desktop=False)
                 self.files[key] = x
-                for name in {x["name"], x.get("declared_name")} - {"", None}:
-                    self.byname[name.casefold()].add(key)
-                    if plugin:
-                        self.byname[(plugin + ":" + name).casefold()].add(key)
+            # A symlink or junction can expose one file under a different name
+            # and scope. Register the spelling only against that discovery root.
+            row = self.files[key]
+            names = {f.stem if row.get("single_file") else f.parent.name,
+                     row.get("declared_name")} - {"", None}
+            if plugin:
+                names.update({plugin + ":" + name for name in names})
+            for name in names:
+                label = name.casefold()
+                self.byname[label].add(key)
+                self.name_origins[key, label].add((client, kind, f))
             alias = key if f == path else norm(f)
             self.alias[alias] = self.alias[key] = key
             if "/plugins/cache/" in alias:
@@ -662,6 +689,7 @@ class Audit(ClientScannerMixin):
         now = dt.date.today()
         today = now.isoformat()
         recent = (now - dt.timedelta(days=29)).isoformat()
+        stale_cutoff = (now - dt.timedelta(days=STALE_DAYS)).isoformat()
         hits, leads, unresolved = attribute(self, today)
         def namesakes(r):
             return (self.byname[r["name"].casefold()] |
@@ -687,16 +715,18 @@ class Audit(ClientScannerMixin):
             source_coverage = observed.get(source, {})
             row_earliest = (source_coverage.get("first") if source_coverage.get("state") == "observed_90d"
                             and source == "Codex" and stamp(self.desktop[0]) == today
-                            and not self.codex_vis["warning"] and r.get("configured_enabled") is not False
+                            and not self.codex_vis["warning"] and not self.codex_vis["omitted_count"]
+                            and r.get("configured_enabled") is not False
                             and all(ev[2] for ev in events) else None)
-            relevant = supported_sources(clients)
-            covered = any(observed[c]["state"] in ("observed", "observed_90d")
-                          for c in relevant if c in observed)
+            relevant = applicable_clients(self, r, clients)
+            covered = has_history(self, r, relevant, observed)
             usage = ("confirmed" if events else "lead" if leads[k] else
                      "no_trace" if covered else "unknown")
             r.update(
                 history_status=usage,
                 observed_90d=bool(row_earliest),
+                applicable_clients=sorted(relevant),
+                old_enough=bool(r.get("mtime") and r["mtime"] <= stale_cutoff),
                 agy_sources=[name for name, keys in agy_keys.items() if k in keys],
                 clients=clients,
                 agy_visible=(k in agy_visible_keys),
@@ -853,6 +883,7 @@ class Audit(ClientScannerMixin):
             schema=2,
             scope=dict(workspace=str(self.workspace) if self.workspace else None,
                        calendar=local_calendar(),
+                       project_roots=[str(root) for root in self.project_roots],
                        roots=[str(p) for p in (self.home, self.cod, self.gem, self.claude_dir, self.xdg)]),
             date=today,
             rows=rows,
@@ -865,6 +896,7 @@ class Audit(ClientScannerMixin):
             headline=headline,
             clients=self.stats,
             history=dict(
+                discovery_errors=self.errors,
                 coverage=observed,
                 unresolved_events=sum(unresolved.values()),
                 unsupported=sum(v.get("unsupported", 0) for v in self.stats.values()),

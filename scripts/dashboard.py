@@ -5,9 +5,11 @@ import re
 from pathlib import Path
 
 if __package__:
+    from . import skill_choice
     from .local_io import atomic_path, read_json, record_chunks, write_json
     from .public_forms import selector
 else:
+    import skill_choice
     from local_io import atomic_path, read_json, record_chunks, write_json
     from public_forms import selector
 
@@ -65,7 +67,7 @@ def combined_previews():
 
 # Keep full evidence and reversible shell commands only in audit.json.
 ROW_FIELDS = (
-    "name", "declared_name", "group", "plugin", "clients", "path", "description",
+    "name", "declared_name", "group", "plugin", "plugin_id", "clients", "path", "description",
     "intro", "issues", "issue_codes", "reads", "sessions", "recent", "signals", "last", "desktop",
     "visibility", "visibility_by_client", "history_status", "agy_sources", "suggestion", "action", "evidence", "copies", "namesakes",
     "est_tokens", "shadow_peers", "body_tokens", "lines", "savable_tokens",
@@ -73,7 +75,7 @@ ROW_FIELDS = (
 )
 
 
-def report_rows(rows):
+def report_rows(rows, *, current=True):
     for source in rows:
         row = {k: source[k] for k in ROW_FIELDS if source.get(k)}
         if source.get("configured_enabled") is not None:
@@ -87,8 +89,23 @@ def report_rows(rows):
         for key in ("copies", "namesakes"):
             if row.get(key) == 1:
                 row.pop(key)
-        if directory := (source.get("disable_guide") or {}).get("disable_path"):
-            row["disable_path"] = directory
+        if current:
+            if directory := (source.get("disable_guide") or {}).get("disable_path"):
+                row["disable_path"] = directory
+            clients = source.get("clients", [])
+            name = source.get("declared_name") or source["name"]
+            if "Codex" in clients or "共享" in clients:
+                # Codex preflight records the parent directory of SKILL.md.
+                name = source["name"]
+            if source.get("namesakes", 1) > 1:
+                plugin = source.get("plugin_id") or source.get("plugin")
+                # Only a client with qualified inventory names can use this key.
+                name = f"{plugin}:{name}" if plugin and clients == ["Claude Code"] else None
+            if skill_choice.valid(name):
+                row["benchmark_key"] = name
+        else:
+            row.pop("suggestion", None)
+            row.pop("action", None)
         yield row
 
 
@@ -98,8 +115,11 @@ def report_data(audit):
         "sanitized", "overlap_groups", "budget", "optimization",
     ) if key in audit}
     data["schema"] = audit.get("schema", 1)
-    data["rows"] = report_rows(audit["rows"])
-    data["unused_plugins"] = (audit.get("cleanup_plan") or {}).get("unused_plugins", [])
+    current = data["schema"] == 2
+    data["rows"] = report_rows(audit["rows"], current=current)
+    data["unused_plugins"] = (audit.get("cleanup_plan") or {}).get("unused_plugins", []) if current else []
+    if not current:
+        data.pop("optimization", None)
     data["forms"] = list(selector())
     return data
 

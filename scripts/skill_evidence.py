@@ -6,8 +6,12 @@ import re
 from pathlib import Path
 
 if __package__:
+    from .health_common import actions, compound_command, result_failed
+    from .health_codex import ABSOLUTE, COMPACT_ENTRY, SKILL_INJECTION
     from .local_io import file_hash, read_json
 else:
+    from health_common import actions, compound_command, result_failed
+    from health_codex import ABSOLUTE, COMPACT_ENTRY, SKILL_INJECTION
     from local_io import file_hash, read_json
 
 
@@ -52,8 +56,13 @@ def _context(path):
                     developer.append(text)
                 else:
                     saw_user = True
-                    if text.startswith("<skill>"):
-                        injected.extend(re.findall(r"<name>([^<]+)</name>", text))
+                    fragment = text.strip()
+                    if fragment.startswith("<skill>"):
+                        header = SKILL_INJECTION.match(fragment)
+                        if not header or not fragment.endswith("</skill>"):
+                            raise ValueError("Malformed Skill injection")
+                        # The body can itself teach XML via nested <name> examples.
+                        injected.append(header[1])
     context = "\n".join(developer)
     if not context or not saw_user:
         raise ValueError("Incomplete trace")
@@ -70,21 +79,47 @@ def session_path(thread):
     return paths[0]
 
 
+def _catalog(context):
+    """Accept legacy, absolute and compact locators. Never drop a bad row."""
+    roots = {}
+    catalog = []
+    for line in context.splitlines():
+        line = line.strip().replace("\\", "/")
+        roots.update(re.findall(r"\x60(r\d+)\x60 = \x60([^\x60]+)\x60", line))
+        compact = COMPACT_ENTRY.fullmatch(line)
+        locator = re.search(r"(?i)\(file:\s*(.+/SKILL\.md)\)$", line)
+        if compact:
+            name, alias, _ = compact.groups()
+            if name in (".", "..") or not roots.get(alias):
+                raise ValueError("Skill inventory mismatch: invalid compact locator")
+            raw = f"{roots[alias]}/{name}/SKILL.md"
+        elif locator and line.lower().count("(file:") == 1:
+            raw = locator[1]
+            alias, _, part = raw.partition("/")
+            if re.fullmatch(r"r\d+", alias):
+                if not roots.get(alias) or part.startswith("/") or ABSOLUTE.match(part):
+                    raise ValueError("Skill inventory mismatch: unresolved root")
+                raw = f"{roots[alias]}/{part}"
+        elif "(file:" in line.lower() or re.search(r"^-\s+.*\s\[r\d+\]", line):
+            raise ValueError("Skill inventory mismatch: unreadable locator")
+        else:
+            continue
+        if not ABSOLUTE.match(raw) or ".." in raw.split("/") or "\0" in raw:
+            raise ValueError("Skill inventory mismatch: invalid path")
+        catalog.append(Path(raw))
+    if len(set(catalog)) != len(catalog):
+        raise ValueError("Skill inventory mismatch: duplicate paths")
+    return catalog
+
+
 def inspect_session(root, arm, events):
     if not events or not isinstance(events[0].get("thread_id"), str):
         raise ValueError("Missing session ID")
     thread = events[0]["thread_id"]
     context, injected = _context(session_path(thread))
-    roots = dict(re.findall(r"\x60(r\d+)\x60 = \x60([^\x60]+)\x60", context))
-    catalog = []
-    for alias, part in re.findall(r"\(file: (r\d+)/(.+?/SKILL.md)\)", context):
-        if alias not in roots:
-            raise ValueError("Skill inventory mismatch: unresolved root")
-        catalog.append(Path(roots[alias]) / part)
+    catalog = _catalog(context)
     expected = frozen_paths(root) if arm != "off" else set()
     actual = set(catalog)
-    if len(actual) != len(catalog) or context.count("(file: ") != len(catalog):
-        raise ValueError("Skill inventory mismatch: duplicate or unreadable paths")
     if actual != expected:
         remote = {p for p in expected if "openai-curated-remote" in p.parts}
         extra = actual - expected
@@ -98,7 +133,7 @@ def inspect_session(root, arm, events):
             f"Skill inventory mismatch {len(actual)} vs {len(expected)}: "
             f"missing {len(expected - actual)}, unexpected {len(extra)}"
         )
-    reads = read_paths(events)
+    reads = read_paths(events, control=arm == "off")
     if arm == "off" and (injected or reads):
         raise ValueError("Unexpected Skill access in control")
     return {
@@ -111,21 +146,59 @@ def inspect_session(root, arm, events):
     }
 
 
-def read_paths(events):
+_SHELL = re.compile(
+    r"""(?ix)^\s*["']?(?:(?:[a-z]:)?/(?:[^"'\r\n]*/)?)?(?:pwsh|powershell|cmd|bash|zsh|sh)(?:\.exe)?["']?
+        (?:\s+-(?:noprofile|nologo|noninteractive))*\s+(?:-command|-lc|-c|/c)\s+"""
+)
+
+
+def _command_payload(command):
+    # Codex records both direct calls and shell-wrapped command strings.
+    # Unwrap only a recognized executable, never eval a logged command.
+    text = command.replace("\\", "/").strip()
+    shell = _SHELL.match(text)
+    if shell:
+        text = text[shell.end():].strip()
+        if len(text) >= 2 and text[0] in ("'", '"') and text[0] == text[-1]:
+            quote = text[0]
+            text = text[1:-1].replace(quote * 2, quote)
+    return text
+
+
+def command_failed(item):
+    """Compress failure evidence into a flag, without retaining command output."""
+    return bool(
+        item.get("failed") or item.get("error")
+        or item.get("status") in ("failed", "error", "aborted", "cancelled", "canceled")
+        or result_failed(item.get("aggregated_output") or "")
+    )
+
+
+def read_paths(events, *, control=False):
     paths = set()
     for event in events:
         item = event.get("item", {})
         if (
-            event["type"] != "item.completed"
+            event.get("type") != "item.completed"
             or item.get("type") != "command_execution"
-            or item.get("exit_code") != 0
+            or not isinstance(item.get("command"), str)
         ):
             continue
-        cmd = item["command"].replace("\\", "/")
-        if re.search(
-            r"\b(Get-Content|cat|type|read_text|open|head|more)\b", cmd, re.IGNORECASE
-        ):
-            paths.update(
-                re.findall(r"(?i)(?:[a-z]:/|/|~/)[^'\x22\r\n;]*?/SKILL\.md\b", cmd)
-            )
+        cmd = _command_payload(item["command"])
+        if "skill.md" not in cmd.lower():
+            continue
+        # A compound command's exit status is insufficient proof of a read.
+        # In the control arm attempted access still invalidates the trial.
+        if not control and (type(item.get("exit_code")) is not int or item["exit_code"] != 0
+                            or command_failed(item) or compound_command(cmd)):
+            continue
+        commands = [cmd]
+        if control and compound_command(cmd):
+            commands = re.findall(r"""(?:[^;&|\r\n"']+|"[^"]*"|'[^']*')+""", cmd)
+        for command in commands:
+            for path in actions(command, Path("~"), "."):
+                # Keep original Windows spelling and $skill placeholders for the
+                # historic report reader, which uses the folder as the display name.
+                original = re.search(re.escape(path), command, re.IGNORECASE)
+                paths.add(original[0] if original else path)
     return sorted(paths)

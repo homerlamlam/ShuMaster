@@ -2,6 +2,7 @@
 
 import datetime as dt
 import hashlib
+import posixpath
 from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
 
@@ -25,7 +26,9 @@ def origin(row, clients):
         parts = path.split("/plugins/cache/", 1)[1].split("/")
         return " · ".join([*clients, *parts[:3]])
     # Use a stable discriminator without exposing the installation path in labels.
-    base = path.rsplit("/skills/", 1)[0] if "/skills/" in path else path.rsplit("/", 2)[0]
+    base = (
+        path.rsplit("/skills/", 1)[0] if "/skills/" in path else path.rsplit("/", 2)[0]
+    )
     suffix = hashlib.sha256(base.encode("utf8", "surrogatepass")).hexdigest()[:12]
     return " · ".join([*clients, suffix])
 
@@ -42,34 +45,76 @@ def label_plugins(rows):
             r["plugin"] = name + " · " + origin(r, r["clients"])
 
 
+def project_root(row, workspace):
+    directory = Path(row["path"]).parent
+    return next(
+        (
+            p.parent
+            for p in directory.parents
+            if p.name in (".agents", ".gemini", ".claude", ".codex")
+        ),
+        workspace,
+    )
+
+
+def in_project(cwd, root):
+    if not cwd or not root:
+        return False
+    path = PurePosixPath(posixpath.normpath(norm(cwd)))
+    return path.is_relative_to(norm(root))
+
+
+def applicable_clients(audit, row, sources):
+    """Shared discovery roots depend on the client's effective home."""
+    clients = supported_sources(sources) - {"共享"}
+    if (
+        "共享" in sources
+        and "Gemini CLI" not in sources
+        and audit.gem_home != audit.home
+        and row["group"] != "项目"
+        and not Path(row["path"]).is_relative_to(audit.gem_home / ".agents/skills")
+    ):
+        clients.discard("Gemini CLI")
+    return clients
+
+
+def has_history(audit, row, clients, observed):
+    covered = {
+        c
+        for c in clients
+        if c in observed and observed[c]["state"] in ("observed", "observed_90d")
+    }
+    if row["group"] != "项目":
+        return bool(covered)
+    root = project_root(row, audit.workspace)
+    return any(
+        in_project(cwd, root) for client in covered for cwd in audit.client_cwds[client]
+    )
+
+
 def resolve_name(audit, client, target, cwd):
-    candidates = []
-    for key in audit.byname.get(target.casefold(), ()):
-        row = audit.files[key]
-        sources = audit.sources[key]
-        if client not in supported_sources(sources):
-            continue
-        if client == "Gemini CLI" and "共享" in sources and audit.gem_home != audit.home:
-            if row["group"] != "项目" and not Path(row["path"]).is_relative_to(audit.gem_home):
+    candidates = {}
+    label = target.casefold()
+    for key in audit.byname.get(label, ()):
+        for source, group, path in audit.name_origins[key, label]:
+            entry = {"path": path, "group": group}
+            if client not in applicable_clients(audit, entry, {source}):
                 continue
-        # Project evidence must originate within this particular root.
-        project = row["group"] == "项目"
-        if project:
-            if not cwd:
-                return None
-            directory = Path(row["path"]).parent
-            root = next((p.parent for p in directory.parents
-                         if p.name in (".agents", ".gemini", ".claude", ".codex")), audit.workspace)
-            if not root or not PurePosixPath(norm(cwd)).is_relative_to(norm(root)):
-                continue
-        # Gemini gives workspace priority, then the shared alias in each tier.
-        rank = (int(project), int(row["group"] != "插件"),
-                int(".agents" in Path(row["path"]).parts)) if client == "Gemini CLI" else (0, 0, 0)
-        candidates.append((rank, key))
+            project = group == "项目"
+            if project:
+                if not cwd:
+                    return None
+                if not in_project(cwd, project_root(entry, audit.workspace)):
+                    continue
+            # Gemini gives workspace priority, then the shared alias in each tier.
+            rank = (project, group != "插件", ".agents" in path.parts)
+            if client != "Gemini CLI":
+                rank = (False, False, False)
+            candidates[key] = max(rank, candidates.get(key, ()))
     if not candidates:
         return None
-    top = max(rank for rank, _ in candidates)
-    matches = [key for rank, key in candidates if rank == top]
+    top = max(candidates.values())
+    matches = [key for key, rank in candidates.items() if rank == top]
     return matches[0] if len(matches) == 1 else None
 
 
@@ -102,21 +147,36 @@ def coverage(audit, today, unresolved, days):
     result = {}
     for client, stats in audit.stats.items():
         dates = sorted({d for d in audit.client_dates[client] if d and d <= today})
-        complete = not (stats["errors"] or stats.get("unsupported") or unresolved[client]
-                        or audit.errors)
+        complete = not (
+            stats["errors"]
+            or stats.get("unsupported")
+            or unresolved[client]
+            or audit.errors
+        )
         if not complete:
             state = "partial"
         elif not stats["scanned"]:
             state = "missing"
-        elif (dates and dates[0] <= cutoff.isoformat() and dates[-1] == today
-              and all((dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days <= 7
-                      for a, b in zip(dates, dates[1:], strict=False) if b >= cutoff.isoformat())):
+        elif (
+            dates
+            and dates[0] <= cutoff.isoformat()
+            and dates[-1] == today
+            and all(
+                (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days <= 7
+                for a, b in zip(dates, dates[1:], strict=False)
+                if b >= cutoff.isoformat()
+            )
+        ):
             state = "observed_90d"
         else:
             state = "observed"
-        result[client] = dict(state=state, first=dates[0] if dates else None,
-                              latest=dates[-1] if dates else None, days=len(dates),
-                              unresolved=unresolved[client])
+        result[client] = dict(
+            state=state,
+            first=dates[0] if dates else None,
+            latest=dates[-1] if dates else None,
+            days=len(dates),
+            unresolved=unresolved[client],
+        )
     return result
 
 
@@ -132,7 +192,12 @@ def apply_profile_rules(row, clients):
         allowed = {"missing_name"}
     else:
         return
-    optional = {"missing_name": "缺少 name 字段", "missing_description": "缺少 description 字段",
-                "missing_frontmatter": "缺少 YAML frontmatter"}
-    row["issues"] = [s for s in row["issues"] if s not in {optional[k] for k in allowed}]
+    optional = {
+        "missing_name": "缺少 name 字段",
+        "missing_description": "缺少 description 字段",
+        "missing_frontmatter": "缺少 YAML frontmatter",
+    }
+    row["issues"] = [
+        s for s in row["issues"] if s not in {optional[k] for k in allowed}
+    ]
     row["issue_codes"] = [s for s in row["issue_codes"] if s not in allowed]

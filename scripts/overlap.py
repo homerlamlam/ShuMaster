@@ -186,10 +186,19 @@ def find_overlap_groups(rows, threshold=0.45, *, limit=15):
         used = sum(bool(m["reads"]) for m in members)
         groups.append(
             dict(
-                members=[{field: m[field] for field in fields} for m in members],
+                members=[
+                    dict({field: m[field] for field in fields},
+                         history_status=m.get("history_status", "unknown"))
+                    for m in members
+                ],
                 max_similarity=round(scores[key], 2),
                 used_count=used,
-                unused_count=len(members) - used,
+                unused_count=sum(m.get("history_status") == "no_trace" for m in members),
+                lead_count=sum(m.get("history_status") == "lead" for m in members),
+                unknown_count=sum(
+                    not m["reads"] and m.get("history_status", "unknown") == "unknown"
+                    for m in members
+                ),
                 shared_terms=sorted(shared[key])[:5],
             )
         )

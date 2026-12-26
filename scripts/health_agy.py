@@ -9,10 +9,19 @@ if __package__:
 else:
     from health_common import LOG_ERRORS, bench, norm, stamp
 
-AGY_SKILL_RE = re.compile(r"(?m)^- [^\s(\n]+\s+\(([^)\n]+?[\\/]SKILL\.md)\):")
+AGY_SKILL_RE = re.compile(r"(?im)^- [^\s(\n]+[ \t]+\(([^\n]+?[\\/]SKILL\.md)\):")
 _SKILL_PATH_EXTRACT_RE = re.compile(
-    r"""(?i)(?:[a-z]:/|/|~/)[^'"\x00-\x1f\r\n;<>|]{1,380}?/skill\.md"""
+    r"""(?i)(?:[a-z]:/|/|~/)[^'"\x00-\x1f\r\n;<>|]{1,380}?/skill\.md(?![\w./-])"""
 )
+
+
+def _catalog_paths(block):
+    paths = {}
+    for raw in AGY_SKILL_RE.findall(block):
+        key = norm(raw)
+        if re.match(r"^(?:[a-z]:/|/)", key) and ".." not in key.split("/") and "\0" not in key:
+            paths.setdefault(key, raw)
+    return sorted(paths.values())
 
 
 def _parse_agy_db_file(path):
@@ -74,7 +83,7 @@ def _parse_agy_db_file(path):
                         if end_idx <= start_idx:
                             continue
                         block = txt[start_idx:end_idx]
-                        agy_paths = sorted(set(AGY_SKILL_RE.findall(block)))
+                        agy_paths = _catalog_paths(block)
                         if agy_paths:
                             break
             return {
@@ -111,7 +120,8 @@ def _strip_json_str(val):
 def _outcome(event):
     """Unknown response formats stay unconfirmed, even if an output exists."""
     status = str(event.get("status") or "").casefold()
-    if event.get("error") or event.get("is_error") or event.get("success") is False:
+    if (event.get("error") or event.get("is_error") or event.get("isError")
+            or event.get("success") is False):
         return False
     if status in ("failed", "error", "cancelled", "canceled", "denied", "aborted"):
         return False
@@ -129,6 +139,7 @@ def _parse_agy_transcript(path):
         read_events = []
         signals = set()
         pending = {}
+        finished = set()
         agy_paths = []
         errors = 0
         first = ""
@@ -177,6 +188,7 @@ def _parse_agy_transcript(path):
                             continue
                         args = tc.get("args") or {}
                         if not isinstance(args, dict):
+                            errors += 1
                             continue
                         target = _strip_json_str(
                             args.get("Path")
@@ -184,19 +196,30 @@ def _parse_agy_transcript(path):
                             or args.get("file_path")
                             or args.get("path")
                         )
-                        if target and norm(target).lower().endswith("/skill.md"):
+                        if not target:
+                            errors += 1
+                        elif norm(target).lower().endswith("/skill.md"):
                             key = norm(target)
-                            cid = tc.get("id") or tc.get("tool_call_id")
+                            cid = tc.get("id", tc.get("tool_call_id"))
+                            if type(cid) not in (str, int) or cid == "":
+                                cid = None
+                            if cid in finished:
+                                continue
                             result = _outcome(tc)
-                            if result is None and isinstance(cid, (str, int)) and cid:
-                                pending[cid] = key, day
+                            if result is None and cid is not None:
+                                pending.setdefault(cid, (key, day))
                             else:
+                                if cid is not None:
+                                    pending.pop(cid, None)
+                                    finished.add(cid)
                                 finish(key, day, result)
                 if etype in ("TOOL_RESPONSE", "TOOL_RESULT"):
-                    cid = event.get("tool_call_id") or event.get("call_id")
-                    if isinstance(cid, (str, int)) and cid in pending:
+                    cid = event.get("tool_call_id", event.get("call_id"))
+                    result = _outcome(event)
+                    if type(cid) in (str, int) and cid in pending and result is not None:
                         key, started = pending.pop(cid)
-                        finish(key, day or started, _outcome(event))
+                        finished.add(cid)
+                        finish(key, day or started, result)
                 if etype not in ("SYSTEM_MESSAGE", "SYSTEM", "SYSTEM_PROMPT"):
                     continue
                 content = event.get("content")
@@ -204,7 +227,7 @@ def _parse_agy_transcript(path):
                     start_idx = content.find("<skills>")
                     end_idx = content.find("</skills>", start_idx)
                     if end_idx > start_idx:
-                        agy_paths = sorted(set(AGY_SKILL_RE.findall(content[start_idx:end_idx])))
+                        agy_paths = _catalog_paths(content[start_idx:end_idx])
         signals.update(key for key, _ in pending.values())
         return {
             "ok": True,

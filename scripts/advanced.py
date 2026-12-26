@@ -10,7 +10,7 @@ from pathlib import Path
 import bench
 from local_io import read_json as read, write_json as save
 import platform_utils
-from skill_evidence import PluginFallback, file_hash, frozen_paths, inspect_session
+from skill_evidence import PluginFallback, command_failed, file_hash, frozen_paths, inspect_session
 
 
 def env_for(root, work):
@@ -155,6 +155,8 @@ def trial_events(path):
             elif kind == "item.completed":
                 item = event["item"]
                 fields = {key: item[key] for key in ("type", "command", "exit_code") if key in item}
+                if item.get("type") == "command_execution" and command_failed(item):
+                    fields["failed"] = True
                 if item.get("message"):
                     fields["message"] = item["message"][:250]
                 events.append({"type": kind, "item": fields})

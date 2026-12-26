@@ -24,8 +24,9 @@ def resolve(name, inventory):
     exact_ci = [x for x in inventory if x.casefold() == folded]
     if len(exact_ci) == 1:
         return exact_ci[0]
-    bare = name.partition(":")[2] if ":" in name else name
-    bare_folded = bare.casefold()
+    if ":" in name:
+        raise ValueError("Selected skill unavailable or ambiguous")
+    bare_folded = folded
     by_suffix = [
         x for x in inventory
         if (x.partition(":")[2] if ":" in x else x).casefold() == bare_folded
