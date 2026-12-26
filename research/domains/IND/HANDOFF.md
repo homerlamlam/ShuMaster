@@ -4,7 +4,7 @@
 
 ## 加载与验证
 
-在仓库根目录用 Windows CPython 3.13.8 子进程运行，当前机器用 C:\veighna_studio\python.exe。禁止以作答目录为工作目录或导入路径。开发目录与主仓库同级，换根时设置 IND_ROOT 指向含「题库说明」「领域开发」的父目录。
+在仓库根目录用 Python 3.12+ 子进程运行（可配置 `SHU_LOCAL_GRADING_PYTHON` 指定本地具备科学计算依赖的解释器）。禁止以作答目录为工作目录或导入路径。开发目录与主仓库同级，换根时设置 IND_ROOT 指向含「题库说明」「领域开发」的父目录。
 
 ```powershell
 python -B -X utf8 research/domains/IND/adapter.py

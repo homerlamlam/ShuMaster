@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import scripts  # noqa: F401
 import doctor
 import health
 import local_profile
@@ -455,6 +456,110 @@ class UpgradeTests(unittest.TestCase):
         self.assertNotIn("零触发提示", html_normal)
         self.assertNotIn("短卷波动提示", html_normal)
         self.assertNotIn("高分天花板提示", html_normal)
+
+    def test_shared_helpers_package_imports_and_compare_without_magic_216(self):
+        import compare
+        import rebuild_manifest
+        from scripts import health as pkg_health, report30 as pkg_report30, web_report as pkg_web
+
+        self.assertIsNotNone(pkg_health)
+        self.assertIsNotNone(pkg_report30)
+        self.assertIsNotNone(pkg_web)
+
+        self.assertEqual(papers.title("screen"), "极速体检")
+        self.assertEqual(papers.title("quick"), "快速跑分")
+        self.assertEqual(papers.title("pro"), "专业测评")
+        self.assertEqual(papers.title("dev"), "软件工程")
+        self.assertEqual(papers.title("missing", "兜底"), "兜底")
+
+        self.assertEqual(
+            local_profile.est_text_tokens("demo 中文说明") + 6,
+            health.row_est_tokens({"name": "demo", "description": "中文说明"}),
+        )
+
+        self.assertTrue(rebuild_manifest._is_non_runtime("test_upgrade.py"))
+        self.assertTrue(rebuild_manifest._is_non_runtime("README.md"))
+        self.assertTrue(rebuild_manifest._is_non_runtime("docs/CONTRIBUTING.md"))
+        self.assertFalse(rebuild_manifest._is_non_runtime("scripts/health.py"))
+        self.assertFalse(rebuild_manifest._is_non_runtime("forms/screen.json"))
+
+        # Legacy config without "counts" and skill_count=17 (not magic 216) must validate cleanly
+        paper = papers.read("screen")
+        cfg = dict(
+            id="legacy17", profile="screen", provider="codex", model="demo", effort="low",
+            skills="abcdef1234567890",
+            form=doctor.sha_file(papers.path("screen")),
+        )
+        rows = []
+        for i, task in enumerate(paper["chosen"]):
+            rec = dict(
+                model="demo", effort="low", prompt_hash=task, total=10, seconds=1.0,
+                start=i * 2, end=i * 2 + 1, verified=i * 2 + 2, uncached_plus_output=10,
+                verifier=doctor.sha_file(papers.BASE / "source" / task / "verifier/test_outputs.py"),
+            )
+            rows.append(dict(
+                task=task,
+                on=dict(rec, skill_count=17, score=100, continuous=100.0),
+                off=dict(rec, skill_count=0, score=100, continuous=100.0),
+            ))
+        side = dict(total=30, seconds=3.0, uncached_plus_output=30, score=100, continuous=100.0)
+        summary = dict(
+            on=side, off=side,
+            score={"delta": 0.0}, continuous={"delta": 0.0}, wall=5.0, with_grading=6.0,
+        )
+        out_row = compare.load_report(
+            dict(selection=paper, rows=rows, summary=summary, agent="codex"), cfg
+        )
+        self.assertEqual(out_row[5], 17)
+
+    def test_modular_health_split_issue_codes_and_explicit_codex_params(self):
+        import advanced
+        import health_agy
+        import health_clients
+        import health_codex
+        import health_common
+
+        self.assertIsNotNone(health_common)
+        self.assertIsNotNone(health_codex)
+        self.assertIsNotNone(health_agy)
+        hc_lines = Path(health_clients.__file__).read_text("utf8").count("\n") + 1
+        self.assertLess(hc_lines, 600)
+
+        long_skill = save(
+            self.root / ".agents/skills/long-one/SKILL.md",
+            "---\nname: long-one\ndescription: " + ("word " * 80) + "\n---\nSee scripts/missing.py\n",
+        )
+        prof = local_profile.profile(long_skill)
+        self.assertIn("long_description", prof["issue_codes"])
+        self.assertIn("broken_reference", prof["issue_codes"])
+
+        # Rewording Chinese display copy must NOT break long_description / file_issues classification
+        synthetic_audit = {
+            "rows": [
+                {
+                    "name": "reworded-skill",
+                    "group": "个人",
+                    "path": "/tmp/reworded/SKILL.md",
+                    "hash": "h1",
+                    "issues": ["说明文字太长了（360 字）"],
+                    "issue_codes": ["long_description"],
+                    "desc_chars": 200,
+                    "savable_tokens": 35,
+                    "est_tokens": 90,
+                }
+            ],
+            "summary": {},
+        }
+        plan = optimize.build_optimization_plan(synthetic_audit)
+        kinds = {a["kind"] for a in plan["actions"]}
+        self.assertIn("long_descriptions", kinds)
+        self.assertNotIn("file_issues", kinds)
+
+        orig_model, orig_effort = advanced.MODEL, advanced.EFFORT
+        cmd = advanced.command(["--demo"], model="gpt-explicit", effort="high")
+        self.assertIn("gpt-explicit", cmd)
+        self.assertIn('model_reasoning_effort="high"', cmd)
+        self.assertEqual((advanced.MODEL, advanced.EFFORT), (orig_model, orig_effort))
 
 
 if __name__ == "__main__":

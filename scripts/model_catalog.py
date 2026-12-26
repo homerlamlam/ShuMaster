@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import native
+import platform_utils
 
 CONFIG = Path(__file__).resolve().parents[1] / "assets/models.json"
 COMMANDS = {"codex": ["debug", "models"], "agy": ["models"]}
@@ -146,6 +147,6 @@ def discover(agent):
     result = subprocess.run(
         [*native.which(agent), *COMMANDS[agent]], stdin=subprocess.DEVNULL,
         capture_output=True, timeout=18, check=True,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        creationflags=platform_utils.no_window_flags(),
     )
     return parse(agent, result.stdout.decode("utf8"))

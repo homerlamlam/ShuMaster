@@ -1,16 +1,36 @@
 """Local third-party papers. Deliverables are read separately from trusted grading inputs."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
+
+if __package__:
+    from . import platform_utils
+else:
+    import platform_utils
 
 BASE = Path(__file__).resolve().parents[1]
 PACK = BASE.parent / "题库说明" / "逐题验收" / "pack9"
 INDEX = json.loads((BASE / "method/local_trials.json").read_bytes())
 TASKS = INDEX["tasks"]
+
+
+def grading_python():
+    for candidate in (os.environ.get("SHU_LOCAL_GRADING_PYTHON"), INDEX.get("python")):
+        if not candidate:
+            continue
+        p = Path(candidate)
+        if p.is_file():
+            return str(p)
+        resolved = shutil.which(candidate)
+        if resolved:
+            return resolved
+    return sys.executable
 
 
 def digest(path):
@@ -35,7 +55,8 @@ def validate(keys):
         actual = {p.relative_to(PACK).as_posix() for p in folder.rglob("*") if p.is_file()}
         if actual != set(item["inputs"]):
             raise ValueError("Input files changed: " + k)
-    if not Path(INDEX["python"]).is_file():
+    py_exe = grading_python()
+    if not Path(py_exe).is_file():
         raise RuntimeError("Local grading Python is unavailable")
     for rel, sha in expected.items():
         path = PACK / rel
@@ -83,10 +104,10 @@ def verify(key, work, dest, verifier):
             submitted = []
             result[3] = "未提交有效答案"
     if submitted:
-        cmd = [INDEX["python"], "-I", "-B", "-X", "utf8", str(PACK / "worker.py"),
+        cmd = [grading_python(), "-I", "-B", "-X", "utf8", str(PACK / "worker.py"),
                key, str(work.resolve())]
         run = subprocess.run(cmd, cwd=PACK, capture_output=True, timeout=850,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                             creationflags=platform_utils.no_window_flags())
         (dest / "log.txt").write_bytes(run.stdout + run.stderr)
         rows = [x[6:] for x in run.stdout.splitlines() if x.startswith(b"GRADE ")]
         if run.returncode or len(rows) != 1:

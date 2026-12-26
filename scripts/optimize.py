@@ -2,7 +2,6 @@
 
 import datetime as dt
 import os
-import re
 import shutil
 import uuid
 from collections import defaultdict
@@ -18,9 +17,19 @@ UNDO_FILE = "undo-log.json"
 
 
 def _is_long_desc(row: dict) -> bool:
+    codes = row.get("issue_codes")
+    if codes is not None and "long_description" in codes:
+        return True
     return any(str(i).startswith("简介偏长") for i in (row.get("issues") or ())) or int(
         row.get("desc_chars") or 0
     ) > 300
+
+
+def _has_file_issue(row: dict) -> bool:
+    codes = row.get("issue_codes")
+    if codes is not None:
+        return any(c != "long_description" for c in codes)
+    return any(not str(i).startswith("简介偏长") for i in (row.get("issues") or ()))
 
 
 def _is_bloated_body(row: dict) -> bool:
@@ -74,7 +83,6 @@ def build_optimization_plan(audit: dict) -> dict:
 
     dup_pairs = find_removable_duplicates(rows)
     dup_paths = {r["path"] for r, _ in dup_pairs}
-    stale_names = {m["name"] for m in stale_moves}
 
     long_rows = [
         r for r in rows
@@ -91,7 +99,7 @@ def build_optimization_plan(audit: dict) -> dict:
     file_issue_rows = [
         r for r in rows
         if r.get("group") in ("个人", "项目")
-        and any(not str(i).startswith("简介偏长") for i in (r.get("issues") or ()))
+        and _has_file_issue(r)
     ]
 
     from_plugins = sum(int(p.get("est_tokens") or 0) for p in unused_plugins)

@@ -1,31 +1,94 @@
-"""Client-specific skill discovery and offline session/log parsers."""
+"""Multi-ecosystem skill discovery and offline client log coordination."""
 
 import datetime as dt
 import json
-import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 if __package__:
+    from .health_agy import (
+        AGY_SKILL_RE,
+        _SKILL_PATH_EXTRACT_RE,
+        _parse_agy_db_file,
+        _parse_agy_transcript,
+    )
+    from .health_codex import (
+        CATALOG_ENTRY,
+        CODEX_BUDGET_RE,
+        CodexSession,
+        _deserialize_vis,
+        _parse_codex_file,
+        _serialize_vis,
+        visibility_defaults,
+    )
+    from .health_common import (
+        LOG_ERRORS,
+        actions,
+        bench,
+        contents,
+        logical,
+        norm,
+        read_only_open,
+        result_ok,
+        stamp,
+    )
     from .local_profile import folder_profiles
     from .scan_cache import ScanCache, file_key
 else:
+    from health_agy import (
+        AGY_SKILL_RE,
+        _SKILL_PATH_EXTRACT_RE,
+        _parse_agy_db_file,
+        _parse_agy_transcript,
+    )
+    from health_codex import (
+        CATALOG_ENTRY,
+        CODEX_BUDGET_RE,
+        CodexSession,
+        _deserialize_vis,
+        _parse_codex_file,
+        _serialize_vis,
+        visibility_defaults,
+    )
+    from health_common import (
+        LOG_ERRORS,
+        actions,
+        bench,
+        contents,
+        logical,
+        norm,
+        read_only_open,
+        result_ok,
+        stamp,
+    )
     from local_profile import folder_profiles
     from scan_cache import ScanCache, file_key
 
-CODEX_BUDGET_RE = re.compile(
-    r"(?i)Exceeded skills context budget\.?"
-    r"(?:.*?(all skill descriptions were removed))?"
-    r"(?:.*?(\d+)\s+additional skills were not included)?"
-)
-AGY_SKILL_RE = re.compile(r"(?m)^- [^\s(\n]+\s+\(([^)\n]+?[\\/]SKILL\.md)\):")
-_CODEX_RESPONSE_RE = re.compile(
-    rb"skill\.md|<skill>|Available skills|Host skills update", re.I
-)
-_SKILL_PATH_EXTRACT_RE = re.compile(
-    r"""(?i)(?:[a-z]:/|/|~/)[^'"\x00-\x1f\r\n;<>|]{1,380}?/skill\.md"""
-)
+__all__ = [
+    "AGY_SKILL_RE",
+    "CATALOG_ENTRY",
+    "CODEX_BUDGET_RE",
+    "ClientScannerMixin",
+    "CodexSession",
+    "LOG_ERRORS",
+    "WORKSPACE_SKILL_DIRS",
+    "_SKILL_PATH_EXTRACT_RE",
+    "_deserialize_vis",
+    "_parse_agy_db_file",
+    "_parse_agy_transcript",
+    "_parse_codex_file",
+    "_serialize_vis",
+    "actions",
+    "bench",
+    "contents",
+    "logical",
+    "norm",
+    "read_only_open",
+    "result_ok",
+    "stamp",
+    "visibility_defaults",
+]
 
 WORKSPACE_SKILL_DIRS = (
     (".agents/skills", "共享"),
@@ -43,506 +106,6 @@ WORKSPACE_SKILL_DIRS = (
     (".trae/skills", "Trae"),
     (".kiro/skills", "Kiro"),
 )
-
-
-def norm(x):
-    path = str(x).replace("\\", "/").casefold()
-    return re.sub("/+", "/", path) if "//" in path else path
-
-
-def bench(x):
-    v = "/" + norm(x).strip("/") + "/"
-    return bool(
-        re.search(
-            r"/(?:\.cli-native|pilot30|advanced-v2|official13|work27|review27|skill-ab|tri-replay|benchmark-research)/|/runs/[^/]+/(?:on|off)/|/skillbench30/runs/|/shumaster[^/]*/runs/|/shunative/runs/",
-            v,
-        )
-    )
-
-
-def stamp(x):
-    try:
-        return (
-            dt.datetime.fromisoformat(str(x).replace("Z", "+00:00"))
-            .astimezone()
-            .date()
-            .isoformat()
-        )
-    except (TypeError, ValueError, OverflowError, OSError):
-        return ""
-
-
-def contents(v):
-    if isinstance(v, list):
-        return "\n".join(
-            t.get("text", "")
-            for t in v
-            if isinstance(t, dict) and isinstance(t.get("text"), str)
-        )
-    return v if isinstance(v, str) else ""
-
-
-def logical(x):
-    # Same plugin across upgrades; keep its registry and plugin identity.
-    return re.sub(
-        r"(/plugins/cache/[^/]+/[^/]+)/[^/]+/skills/", r"\1/*/skills/", norm(x)
-    )
-
-
-def read_only_open(tail):
-    # Only count calls with a known read mode. Never evaluate recorded code.
-    return (
-        re.match(
-            r"""(?x)["']\s*
-        (?:,\s*(?:mode\s*=\s*)?["'](?:r[bt]?|[bt]r)["']\s*)?
-        (?:,\s*(?:encoding|errors|newline|buffering)\s*=\s*[^,)]+)*
-        ,?\s*\)""",
-            tail,
-        )
-        is not None
-    )
-
-
-def actions(cmd, home, cwd):
-    cmd = re.sub("/+", "/", str(cmd).replace(chr(92), "/"))
-    cmd = re.sub(
-        r"(?i)(?:\$env:USERPROFILE|\$HOME|~)(?=/)", lambda _: home.as_posix(), cmd
-    )
-    # Require an actual read operation, never a directory listing, path mention or file write.
-    for m in re.finditer(
-        r"""(?ix)\b(?:
-            (?:Get-Content|cat|type|head|more)\s+
-            (?:(?:-literalpath|-path|-raw|-encoding\s+\w+|-n\s+\d+)\s+)*
-            |(?:Get-Content|cat|readfileSync|readfile|open|path)\s*\(\s*[ru]?(?=["'])
-        )
-        (?P<quote>["'\x60]?)
-        (?P<path>[^"'\x60\r\n;|<>]{1,400}?/SKILL\.md)
-        (?=$|[\s"'\x60,);|&<>])""",
-        cmd,
-    ):
-        raw = m["path"].strip()
-        if "(" in raw or ")" in raw or "=" in raw:
-            continue
-        if m["quote"] and not cmd.startswith(m["quote"], m.end()):
-            continue
-        if re.search(
-            r"""(?i)\b(?:(?:echo|write-output|write-host)\s+["']?|print\s*\(\s*["'])[ \t]*$""",
-            cmd[max(0, m.start() - 80) : m.start()],
-        ):
-            continue
-        if re.match(r"(?i)open\b", m[0]) and not read_only_open(
-            cmd[m.end() : m.end() + 512]
-        ):
-            continue
-        if re.match(r"(?i)path\s*\(", m[0]) and not re.match(
-            r"""["']\s*\)\.read_(?:text|bytes)""", cmd[m.end() :]
-        ):
-            continue
-        p = Path(raw)
-        if not p.is_absolute():
-            p = Path(cwd) / p
-        yield norm(os.path.normpath(p))
-
-
-def result_ok(out):
-    head = out[:1800]
-    if re.search(
-        r"(?i)script failed|aborted by user|access is denied|cannot find path|permission denied|(?:exit code: |exit_code.{1,4}|exited with code )[1-9]",
-        head,
-    ):
-        return False
-    return bool(
-        re.search(r"(?i)(?:exit code: |exit_code.{1,4}|exited with code )0\b", head)
-        or (
-            "Script completed" in head
-            and re.search(r"(?i)\b(?:name|description)\s*:", head)
-        )
-    )
-
-
-LOG_ERRORS = (ValueError, TypeError, KeyError, AttributeError, RecursionError)
-CATALOG_ENTRY = re.compile(
-    r"(?m)^- ([^\s:\n]+(?::[^\s:\n]+)*|[^:\n]+?):[ \t]*([^\n]*?)"
-    r"\(file: (r\d+)/([^\n]+?/SKILL\.md)\)"
-)
-
-
-def visibility_defaults():
-    return dict(
-        timestamp="", omit_descriptions=None, budget_tokens=None,
-        used_tokens=None, used_chars=None, omitted_count=None, warning="",
-        descriptions_present=None, hidden_names=set(),
-    )
-
-
-class CodexSession:
-    """Keep catalog, budget and pending reads within a single thread."""
-
-    def __init__(self, audit, meta, sid):
-        self.audit = audit
-        self.sid = sid
-        self.cwd = meta.get("cwd", "")
-        self.main = not meta.get("parent_thread_id")
-        self.start = meta.get("subagent_history_start_ordinal")
-        self.pending = {}
-        self.available = {}
-        self.roots = {}
-        self.paths = []
-        self.visibility = visibility_defaults()
-        self.has_signal = False
-
-    def world(self, payload):
-        if not payload.get("full"):
-            return False
-        state = payload.get("state") or {}
-        host = state.get("host_skills") or {}
-        if not host.get("entries"):
-            host = state.get("skills") or {}
-        if not (host.get("entries") or host.get("instructionsSent")):
-            return False
-        vis = self.visibility
-        if isinstance(host.get("omitDescriptions"), bool):
-            vis["omit_descriptions"] = host["omitDescriptions"]
-        usage = host.get("usage") or {}
-        allocation = (state.get("cloud_skills") or {}).get("allocation") or {}
-        budget = allocation.get("totalBudget") or {}
-        for key, value in (("used_tokens", usage.get("tokens")),
-                           ("used_chars", usage.get("characters")),
-                           ("budget_tokens", budget.get("tokens"))):
-            if type(value) is int:
-                vis[key] = value
-        vis["hidden_names"] = {
-            str(k).casefold() for k, v in (host.get("entries") or {}).items()
-            if isinstance(v, dict) and v.get("shown") is False
-        }
-        return True
-
-    def warning(self, event, payload):
-        message = ((event.get("item") or {}).get("message") or payload.get("message")
-                   or (payload.get("item") or {}).get("message"))
-        match = CODEX_BUDGET_RE.search(message) if isinstance(message, str) else None
-        if not match:
-            return False
-        vis = self.visibility
-        vis["warning"] = message[:240]
-        if match[1]:
-            vis["omit_descriptions"] = True
-        if match[2]:
-            vis["omitted_count"] = int(match[2])
-        return True
-
-    def catalog(self, text):
-        if "(file: r" not in text:
-            return False
-        if "Available skills" in text:
-            self.roots.clear()
-            self.available.clear()
-        elif "Host skills update" not in text:
-            return False
-        self.roots.update(re.findall(r"\x60(r\d+)\x60 = \x60([^\x60]+)\x60", text))
-        for label, desc, alias, part in CATALOG_ENTRY.findall(text):
-            self.available[label, alias] = (part, bool(desc.strip()))
-        paths = [Path(self.roots[a]) / part
-                 for (_, a), (part, _) in self.available.items() if a in self.roots]
-        if not paths:
-            return False
-        self.paths = paths
-        self.visibility["descriptions_present"] = any(v[1] for v in self.available.values())
-        return True
-
-    def request(self, item, cid, day):
-        value = item.get("input", item.get("arguments", ""))
-        if item["type"] == "function_call" and isinstance(value, str):
-            try:
-                value = json.loads(value)
-            except ValueError:
-                pass
-        if isinstance(value, dict):
-            value = value.get("cmd", value.get("command", ""))
-        if not isinstance(value, str) or "skill.md" not in value.lower():
-            return
-        if bench(value) and ("/runs/" in norm(value) or "public-probe/" in norm(value)):
-            return
-        targets = set(actions(value, self.audit.home, self.cwd))
-        if targets:
-            self.pending[cid] = day, targets
-
-    def response(self, item, cid, day):
-        started, targets = self.pending.pop(cid)
-        out = contents(item.get("output"))
-        ok = result_ok(out)
-        if not ok and ("failed" in out[:150].lower() or "aborted" in out[:100].lower()):
-            return
-        for target in targets:
-            evidence = (self.sid, cid, target)
-            if evidence in self.audit.calls:
-                continue
-            self.audit.calls.add(evidence)
-            confirmed = ok and (len(targets) == 1 or re.search(
-                r'(?i)\bname:\s*["\x27]?' + re.escape(Path(target).parent.name) + r"\b", out
-            ))
-            kind = "读取成功" if confirmed else "读取线索"
-            self.audit.events.append(("Codex", self.sid, day or started, target, kind))
-
-    def accept(self, event):
-        kind = event.get("type")
-        payload = event.get("payload", {})
-        when = event.get("timestamp", "")
-        if self.main and kind == "world_state":
-            signal = self.world(payload)
-        elif self.main and kind in ("item.completed", "event_msg"):
-            signal = self.warning(event, payload)
-        elif kind == "response_item":
-            event_type = payload.get("type")
-            if event_type == "message" and payload.get("role") == "developer":
-                signal = self.main and self.catalog(contents(payload.get("content")))
-            else:
-                if self.start and event.get("ordinal", 0) < self.start:
-                    return
-                cid = payload.get("call_id")
-                if event_type == "message" and payload.get("role") == "user":
-                    text = contents(payload.get("content")).lstrip()
-                    if text.startswith("<skill>"):
-                        for name in re.findall(r"<name>([^<\n]+)</name>", text):
-                            self.audit.events.append(("Codex", self.sid, stamp(when), name, "显式注入"))
-                elif event_type in ("custom_tool_call", "function_call") and cid:
-                    self.request(payload, cid, stamp(when))
-                elif event_type in ("custom_tool_call_output", "function_call_output") and cid in self.pending:
-                    self.response(payload, cid, stamp(when))
-                return
-        else:
-            return
-        if signal:
-            self.has_signal = True
-            self.visibility["timestamp"] = max(str(when), self.visibility["timestamp"])
-
-    def parse(self, stream, stats):
-        for line in stream:
-            if b'"response_item"' in line:
-                if not (
-                    b"SKILL.md" in line
-                    or b"skill.md" in line
-                    or b"Skill.md" in line
-                    or b"<skill>" in line
-                    or b"Available skills" in line
-                    or b"Host skills update" in line
-                    or (self.pending and b'call_output"' in line)
-                    or ((b".md" in line or b".MD" in line) and _CODEX_RESPONSE_RE.search(line))
-                ):
-                    continue
-            elif b'"world_state"' not in line and b"Exceeded skills context budget" not in line:
-                continue
-            try:
-                self.accept(json.loads(line))
-            except LOG_ERRORS:
-                stats["errors"] += 1
-
-
-class _CodexCollector:
-    """Thread-safe sink for isolated single-file Codex parsing."""
-
-    def __init__(self, home):
-        self.home = home
-        self.events = []
-        self.calls = set()
-
-
-def _serialize_vis(vis):
-    return {
-        **vis,
-        "hidden_names": sorted(vis.get("hidden_names") or ()),
-    }
-
-
-def _deserialize_vis(vis):
-    return {
-        **visibility_defaults(),
-        **vis,
-        "hidden_names": set(vis.get("hidden_names") or ()),
-    }
-
-
-def _parse_codex_file(path, home):
-    try:
-        with path.open("rb", buffering=128 * 1024) as stream:
-            first = stream.readline()
-            meta = json.loads(first).get("payload", {})
-            if bench(meta.get("cwd", "")):
-                return {"ok": True, "excluded": True}
-            thread = meta.get("id") or path.stem
-            sid = str(meta.get("session_id") or thread)
-            day = stamp(meta.get("timestamp"))
-            sink = _CodexCollector(home)
-            local_stats = {"errors": 0}
-            session = CodexSession(sink, meta, sid)
-            session.parse(stream, local_stats)
-            return {
-                "ok": True,
-                "excluded": False,
-                "thread": str(thread),
-                "sid": sid,
-                "day": day,
-                "events": [list(e) for e in sink.events],
-                "calls": [list(c) for c in sink.calls],
-                "has_signal": session.has_signal,
-                "visibility": _serialize_vis(session.visibility),
-                "paths": [str(p) for p in session.paths],
-                "errors": local_stats["errors"],
-            }
-    except (*LOG_ERRORS, OSError):
-        return {"ok": False}
-
-
-def _parse_agy_db_file(path):
-    import sqlite3
-
-    try:
-        conv_mtime = dt.datetime.fromtimestamp(path.stat().st_mtime).isoformat()
-        conv_date = conv_mtime[:10]
-        # Read-only snapshot of local 1.5.x tool payloads. The schema is not a public API.
-        db = sqlite3.connect(
-            path.absolute().as_uri() + "?mode=ro&immutable=1", uri=True
-        )
-        try:
-            excluded = False
-            candidate_paths = set()
-            for tp, status, raw in db.execute(
-                "select step_type,status,step_payload from steps where step_type in (14,132)"
-            ):
-                if not isinstance(raw, bytes):
-                    continue
-                if re.search(
-                    rb"(?i)(?:[/\\]+runs[/\\]+[\w-]+[/\\]+(?:on|off)[/\\]+|[/\\]+\.cli-native[/\\]+|[/\\]+(?:on|off)[/\\]+probe-[\da-f]{8,})",
-                    raw,
-                ):
-                    excluded = True
-                    break
-                if (
-                    tp == 132
-                    and status == 3
-                    and b"read_file" in raw
-                    and b"skill.md" in raw.lower()
-                ):
-                    text = raw.decode("utf8", "ignore").replace("\\", "/")
-                    for match in _SKILL_PATH_EXTRACT_RE.findall(text):
-                        candidate_paths.add(norm(match))
-            if excluded:
-                return {"ok": True, "excluded": True}
-            agy_paths = []
-            has_gm = bool(
-                db.execute(
-                    "select 1 from sqlite_master where type='table' and name='gen_metadata'"
-                ).fetchone()
-            )
-            if has_gm:
-                for (raw,) in db.execute(
-                    "select data from gen_metadata order by idx desc limit 5"
-                ):
-                    if isinstance(raw, bytes) and b"<skills>" in raw:
-                        txt = raw.decode("utf8", "ignore")
-                        start_idx = txt.find("<skills>")
-                        end_idx = txt.find("</skills>", start_idx)
-                        block = txt[
-                            start_idx : end_idx if end_idx > start_idx else len(txt)
-                        ]
-                        agy_paths = list(AGY_SKILL_RE.findall(block))
-                        if agy_paths:
-                            break
-            return {
-                "ok": True,
-                "excluded": False,
-                "conv_id": path.stem,
-                "conv_mtime": conv_mtime,
-                "conv_date": conv_date,
-                "candidate_paths": sorted(candidate_paths),
-                "agy_paths": agy_paths,
-            }
-        finally:
-            db.close()
-    except (sqlite3.Error, OSError, ValueError, OverflowError):
-        return {"ok": False}
-
-
-def _strip_json_str(val):
-    if not isinstance(val, str):
-        return ""
-    s = val.strip()
-    if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
-        try:
-            decoded = json.loads(s)
-            if isinstance(decoded, str):
-                return decoded
-        except ValueError:
-            return s[1:-1]
-    return s
-
-
-def _parse_agy_transcript(path):
-    try:
-        conv_id = path.parents[2].name
-        conv_mtime = dt.datetime.fromtimestamp(path.stat().st_mtime).isoformat()
-        conv_date = conv_mtime[:10]
-        reads = set()
-        agy_paths = []
-        errors = 0
-        with path.open("rb", buffering=64 * 1024) as stream:
-            for line in stream:
-                if not line.strip():
-                    continue
-                if (
-                    b"skill.md" not in line.lower()
-                    and b"<skills>" not in line
-                ):
-                    continue
-                try:
-                    event = json.loads(line)
-                except LOG_ERRORS:
-                    errors += 1
-                    continue
-                if not isinstance(event, dict):
-                    continue
-                etype = event.get("type")
-                if etype == "USER_INPUT":
-                    content = str(event.get("content") or "")
-                    if bench(content):
-                        return {"ok": True, "excluded": True}
-                if etype == "PLANNER_RESPONSE":
-                    for tc in event.get("tool_calls") or ():
-                        if not isinstance(tc, dict):
-                            continue
-                        if tc.get("name") not in ("read_file", "view_file"):
-                            continue
-                        args = tc.get("args") or {}
-                        if not isinstance(args, dict):
-                            continue
-                        target = _strip_json_str(
-                            args.get("Path")
-                            or args.get("AbsolutePath")
-                            or args.get("file_path")
-                            or args.get("path")
-                        )
-                        if target and norm(target).endswith("/skill.md"):
-                            reads.add(norm(target))
-                content = event.get("content")
-                if not agy_paths and isinstance(content, str) and "<skills>" in content:
-                    start_idx = content.find("<skills>")
-                    end_idx = content.find("</skills>", start_idx)
-                    block = content[
-                        start_idx : end_idx if end_idx > start_idx else len(content)
-                    ]
-                    agy_paths = list(AGY_SKILL_RE.findall(block))
-        return {
-            "ok": True,
-            "excluded": False,
-            "conv_id": conv_id,
-            "conv_mtime": conv_mtime,
-            "conv_date": conv_date,
-            "reads": sorted(reads),
-            "agy_paths": agy_paths,
-            "errors": errors,
-        }
-    except (OSError, ValueError, OverflowError):
-        return {"ok": False}
 
 
 class ClientScannerMixin:
@@ -617,7 +180,7 @@ class ClientScannerMixin:
             self.sources_by_thread.add(sid)
             stats["scanned"] += 1
             stats["errors"] += rec.get("errors", 0)
-            day = rec.get("day", "")
+            day = rec["day"]
             if day:
                 self.dates.append(day)
                 self.client_dates["Codex"].append(day)
@@ -685,7 +248,11 @@ class ClientScannerMixin:
                 label = (
                     ""
                     if kind == "系统"
-                    else (raw_name.strip() if isinstance(raw_name, str) and raw_name.strip() else plugin_dir.name)
+                    else (
+                        raw_name.strip()
+                        if isinstance(raw_name, str) and raw_name.strip()
+                        else plugin_dir.name
+                    )
                 )
                 self._add_folder(skills_dir, kind, "Antigravity", label)
             except (OSError, ValueError, TypeError):
@@ -778,7 +345,9 @@ class ClientScannerMixin:
                     for spec in specs:
                         p = Path(spec["installPath"])
                         if p.is_relative_to(claude.parent) and ".." not in p.parts:
-                            self._add_folder(p / "skills", "插件", "Claude Code", k.split("@")[0])
+                            self._add_folder(
+                                p / "skills", "插件", "Claude Code", k.split("@")[0]
+                            )
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
                 self.errors += 1
 
@@ -791,7 +360,9 @@ class ClientScannerMixin:
             raise ValueError("Invalid Gemini session ID")
         first = ""
         for message in data.get("messages", []):
-            if not isinstance(message, dict) or not isinstance(message.get("toolCalls", []), list):
+            if not isinstance(message, dict) or not isinstance(
+                message.get("toolCalls", []), list
+            ):
                 stats["errors"] += 1
                 continue
             date = stamp(message.get("timestamp"))
@@ -801,7 +372,9 @@ class ClientScannerMixin:
                 if not isinstance(call, dict):
                     stats["errors"] += 1
                 elif call.get("status") in ("success", "completed"):
-                    self.tool("Gemini CLI", sid, date, call.get("name"), call.get("args"))
+                    self.tool(
+                        "Gemini CLI", sid, date, call.get("name"), call.get("args")
+                    )
         first = first or dt.date.fromtimestamp(path.stat().st_mtime).isoformat()
         self.client_dates["Gemini CLI"].append(first)
         return True
@@ -892,12 +465,16 @@ class ClientScannerMixin:
                     stats["scanned" if included else "excluded"] += 1
                     new_events = [list(e) for e in self.events[ev_start:]]
                     new_dates = self.client_dates[client][dt_start:]
-                    cache.put(path, st, {
-                        "excluded": not included,
-                        "events": new_events,
-                        "first": new_dates[0] if new_dates else "",
-                        "errors": stats["errors"] - err_start,
-                    })
+                    cache.put(
+                        path,
+                        st,
+                        {
+                            "excluded": not included,
+                            "events": new_events,
+                            "first": new_dates[0] if new_dates else "",
+                            "errors": stats["errors"] - err_start,
+                        },
+                    )
                 except (*LOG_ERRORS, OSError, OverflowError):
                     stats["errors"] += 1
 

@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE / "scripts"))
 import advanced as a
-import official as o
+import official as o  # noqa: F401
 import antigravity
 import skill_choice
 import local_trials
@@ -60,7 +60,9 @@ def stage_task(root, k):
         local_trials.stage(folder, k)
 
 
-def codex_context(ev):
+def codex_context(ev, requested_model=None, requested_effort=None):
+    req_m = a.MODEL if requested_model is None else requested_model
+    req_e = a.EFFORT if requested_effort is None else requested_effort
     with session_path(ev["thread"]).open(encoding="utf-8-sig") as stream:
         contexts = {
             (x["payload"]["model"], x["payload"].get("effort") or "default")
@@ -69,7 +71,7 @@ def codex_context(ev):
         }
     ((model, effort),) = contexts
     require(
-        a.MODEL in ("default", model) and a.EFFORT in ("default", effort),
+        req_m in ("default", model) and req_e in ("default", effort),
         "Unexpected Codex model/effort",
     )
     ev.update(model=model, effort=effort, method="session paths + SHA256")
@@ -82,15 +84,19 @@ def probes(root, runner, config, resume):
     else:
         if not resume:
             a.stage(root)
-        a.runtime_probes(root)
+        req_m = config.get("requested_model", "default")
+        req_e = config.get("effort", "default")
+        a.runtime_probes(root, model=req_m, effort=req_e)
         ev = {
-            arm: codex_context(a.read(root / "evidence" / ("probe" + arm + ".json")))
+            arm: codex_context(
+                a.read(root / "evidence" / ("probe" + arm + ".json")),
+                requested_model=req_m,
+                requested_effort=req_e,
+            )
             for arm in ("on", "off")
         }
         require(ev["on"]["effort"] == ev["off"]["effort"], "Unequal effort")
-        a.MODEL = ev["on"]["model"]
-        a.EFFORT = ev["on"]["effort"]
-        config["effort"] = a.EFFORT
+        config["effort"] = ev["on"]["effort"]
     require(ev["on"]["thread"] != ev["off"]["thread"], "Reused probe session")
     require(
         ev["on"]["model"] == ev["off"]["model"],
@@ -349,10 +355,14 @@ def trial(root, runner, cfg, arm, k):
             not (root / "trace" / arm / (k + ".jsonl")).exists(),
             "Incomplete previous trace. Preserve it and use a new id.",
         )
-        run = runner.solve(arm, k) if runner else a.solve(root, k, arm)
+        run = (
+            runner.solve(arm, k)
+            if runner
+            else a.solve(root, k, arm, model=cfg.get("model"), effort=cfg.get("effort"))
+        )
     ev = a.read(root / "evidence" / arm / file)
     if not runner:
-        codex_context(ev)
+        codex_context(ev, requested_model=cfg.get("model"), requested_effort=cfg.get("effort"))
     require(
         not run["exit_code"] and run["usage"] and run["total"] > 0,
         "Incomplete trial " + k,
@@ -602,8 +612,6 @@ def _run(args, root):
         "NUMEXPR_NUM_THREADS",
     ]:
         os.environ[k] = "1"
-    o.BANK = BASE / "cards"
-    a.MODEL, a.EFFORT = args.model, args.effort
     runner = (
         None
         if agent == "codex"

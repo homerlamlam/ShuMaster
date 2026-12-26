@@ -25,7 +25,7 @@ from health_clients import (
     visibility_defaults,
 )
 from local_io import read_json, write_json, write_records
-from local_profile import profile
+from local_profile import est_text_tokens, profile
 import optimize
 from overlap import find_overlap_groups
 from scan_cache import ScanCache
@@ -33,7 +33,6 @@ import skill_match
 
 BASE = Path(__file__).resolve().parents[1]
 STALE_DAYS = 90
-CJK_RE = re.compile(r"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]")
 USER_HOME_RE = re.compile(
     r"(?i)(?:[A-Za-z]:[/\\]Users[/\\]|/Users/|/home/)"
     r"[^/\\:|<>\x22\x27\x60\s]+(?:[ \t]+[^/\\:|<>\x22\x27\x60\s]+)*"
@@ -73,9 +72,7 @@ __all__ = [
 
 def row_est_tokens(row):
     text = f"{row['name']} {row.get('description', '')}"
-    cjk = len(CJK_RE.findall(text))
-    non_cjk = len(text) - cjk
-    return max(1, int(round(cjk * 1.5 + non_cjk / 4.0)) + 6)
+    return max(1, est_text_tokens(text) + 6)
 
 
 def estimate_catalog_tokens(rows):
@@ -167,6 +164,10 @@ def _is_long_desc_issue(text):
 
 
 def _file_issues(row):
+    codes = row.get("issue_codes")
+    if codes is not None:
+        if not any(c != "long_description" for c in codes):
+            return []
     return [iss for iss in (row.get("issues") or ()) if not _is_long_desc_issue(iss)]
 
 

@@ -1,4 +1,4 @@
-"""Shared allowlist for the CLI, web controller, reports and archive comparison."""
+"""Shared paper allowlist, titles, estimates, and dependency contracts for CLI and offline reports."""
 import json
 if __package__:
     from . import domain_bridge
@@ -10,6 +10,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 STANDARD = {"screen": 3, "quick": 23, "pro": 30}
+STANDARD_TITLES = {"screen": "极速体检", "quick": "快速跑分", "pro": "专业测评"}
 VIDEO = {"video-screen": 3, "video-quick": 10, "video-pro": 20, "video-all": 35}
 TOPICS = ("video-all", "sheets", "office", "code", "finance", "science", "design", "energy", "operations")
 FIELD_TASKS = json.loads((BASE / "method/field_tasks.json").read_bytes())
@@ -50,6 +51,15 @@ def read(key):
 
 SPECIAL = {k: read(k) for k in PROFILES if k not in STANDARD}
 COUNTS = {**STANDARD, **{k: len(v["chosen"]) for k, v in SPECIAL.items()}}
+
+
+def title(profile, default=""):
+    """Return the localized display title for any known benchmark profile."""
+    if profile in STANDARD_TITLES:
+        return STANDARD_TITLES[profile]
+    if profile in SPECIAL:
+        return SPECIAL[profile].get("title", profile)
+    return default if default != "" else (profile or "")
 
 
 def estimate(profile):

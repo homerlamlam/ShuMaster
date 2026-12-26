@@ -123,7 +123,7 @@ def render(out, rows, m, config, links=None):
     spec = papers.SPECIAL.get(profile, {})
     is_rich = profile in papers.LOCAL or profile in papers.DOMAINS
     if profile in papers.SPECIAL:
-        title = papers.SPECIAL[profile]["title"]
+        title = papers.title(profile)
         explain = (
             "本卷覆盖全部工作类型。"
             if profile == "all"

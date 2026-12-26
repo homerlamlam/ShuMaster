@@ -46,7 +46,10 @@ def check_summary(rows, summary):
 def load_report(data, cfg):
     rows = data["rows"]
     provider = cfg.get("provider", "codex")
-    count = cfg.get("counts", {}).get("on", 216)
+    fallback_count = rows[0].get("on", {}).get("skill_count") if rows else None
+    count = cfg.get("counts", {}).get("on", fallback_count)
+    if type(count) is not int or count <= 0:
+        raise ValueError("Invalid inventory count")
     profile = data["selection"].get("profile", "pro")
     if profile not in papers.PROFILES:
         raise ValueError("Invalid form")

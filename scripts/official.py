@@ -1,4 +1,4 @@
-"""Windows task prompt and local evaluation of the bundled SkillsBench verifiers."""
+"""Cross-platform local task prompt and pytest evaluation of bundled SkillsBench verifiers."""
 
 import json
 import os

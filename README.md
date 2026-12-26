@@ -63,12 +63,13 @@ https://github.com/homerlamlam/ShuMaster Please run a static Skill audit on my m
 |---|---|---:|---:|---:|---|
 | Quick Screen | `screen` | 3 × 2 | 9 min | 1.06M | No |
 | Quick Run | `quick` | 23 × 2 | 68 min | 8.22M | Yes (silence removal) |
-| Full Reference | `pro` | 30 × 2 | 100 min | 11.72M | Yes (silence removal) |
-| Domain Suites | `sheets` / `office` / `code` / `finance` / `science` / `design` / `energy` / `operations` | 2–6 × 2 | — | — | No |
-| Video Editing Tiers | `video-screen` / `video-quick` / `video-pro` / `video-all` | 3 / 10 / 20 / 35 × 2 | — | — | Yes |
-| Full Bank | `all` | 64 × 2 | — | — | Yes |
+| Full Reference | `pro` | 30 × 2 | 100 min | 11.72M | Yes (incl. 2 live-data tasks) |
+| Public 8-Domain Suites | `sci` / `med` / `sec` / `ind` / `fin` / `off` / `dev` / `mat` / `domains-all` | 6–29 / 115 × 2 | ~19–357 min* | ~2.16M–41.4M* | `med` & `domains-all` only (`fin` & `domains-all` incl. 2 live-data tasks) |
+| Deliverable Topic Suites | `sheets` / `office` / `code` / `finance` / `science` / `design` / `energy` / `operations` | 2–5 × 2 | ~6–16 min* | ~0.72M–1.80M* | No (`finance` incl. 2 live-data tasks) |
+| Video Editing Tiers | `video-screen` / `video-quick` / `video-pro` / `video-all` | 3 / 10 / 20 / 35 × 2 | ~9–109 min* | ~1.08M–12.6M* | Yes |
+| Legacy 64-Task Bank | `all` | 64 × 2 | ~198 min* | ~23.04M* | Yes (incl. 2 live-data tasks) |
 
-> Serial estimates come from four historical Astra rounds (including cached tokens; excluding environment setup, dual probes, and grading). Each suite is equal-weight scored (0–100) independently and never mixed across suites. Run `doctor.py papers` for the complete list.
+> Empirical estimates (`screen`/`quick`/`pro`) come from four historical Astra rounds; values marked `*` are scaled from historical per-task medians (including cached tokens; excluding setup, dual probes, and grading). Suites with 2 live-data supply/demand tasks automatically include an offline-only comparison sub-score. Each suite is equal-weight scored (0–100) independently and never mixed across suites. Run `doctor.py papers` for the complete list.
 
 ### Privacy & Safety Commitments
 

@@ -1,5 +1,5 @@
 {
-  "python": "C:\\veighna_studio\\python.exe",
+  "python": "python",
   "common": {
     "av.py": "db639a296a8801c037dee6cf743d37c410d684a9811b873a156593d3387c669c",
     "worker.py": "d4fde77eca4210c4d18efca9dea7f25f115a41a3a72ce4d0390713bc8ee71d6f",

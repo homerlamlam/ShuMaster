@@ -11,8 +11,8 @@ const total = rows.length
 const count = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 const visibilityIssue = r => r.visibility === '被截断' || r.visibility === '去简介可见'
 const longNote = issue => issue.startsWith('简介偏长')
-const fileIssue = r => (r.issues || []).some(issue => !longNote(issue))
-const longDescription = r => (r.issues || []).some(longNote)
+const fileIssue = r => Array.isArray(r.issue_codes) ? r.issue_codes.some(c => c !== 'long_description') : (r.issues || []).some(issue => !longNote(issue))
+const longDescription = r => Array.isArray(r.issue_codes) ? r.issue_codes.includes('long_description') : (r.issues || []).some(longNote)
 const duplicate = r => r.copies > 1 || r.namesakes > 1
 const problem = r => fileIssue(r) || duplicate(r)
 const stale = r => r.suggestion === '可停用观察'

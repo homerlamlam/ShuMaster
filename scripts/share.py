@@ -32,11 +32,7 @@ def draw(data, out):
     paired = m["continuous"]
     diff = paired["delta"]
     delta = delta_label(diff)
-    title = (
-        papers.SPECIAL[profile]["title"]
-        if profile in papers.SPECIAL
-        else {"screen": "极速体检", "quick": "快速跑分", "pro": "专业测评"}[profile]
-    )
+    title = papers.title(profile)
     client = data.get("agent", "")
     client = {
         "agy": "Antigravity",

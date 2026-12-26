@@ -66,7 +66,7 @@ def combined_previews():
 # Keep full evidence and reversible shell commands only in audit.json.
 ROW_FIELDS = (
     "name", "declared_name", "group", "plugin", "clients", "path", "description",
-    "intro", "issues", "reads", "sessions", "recent", "signals", "last", "desktop",
+    "intro", "issues", "issue_codes", "reads", "sessions", "recent", "signals", "last", "desktop",
     "visibility", "suggestion", "action", "evidence", "copies", "namesakes",
     "est_tokens", "shadow_peers", "body_tokens", "lines", "savable_tokens",
     "quality_tips", "bench_match",

@@ -25,10 +25,13 @@ TRIGGER_CUE_RE = re.compile(
 )
 
 
-def _est_text_tokens(text: str) -> int:
+def est_text_tokens(text: str) -> int:
     cjk = len(CJK_CHAR_RE.findall(text))
     non_cjk = len(text) - cjk
     return max(0, int(round(cjk * 1.5 + non_cjk / 4.0)))
+
+
+_est_text_tokens = est_text_tokens
 
 
 def _strip_doc_examples(desc: str) -> str:
@@ -81,11 +84,13 @@ def profile(f, cli=(), *, info=None):
         raise ValueError("Skill changed during scan")
     desc = content.decode("utf-8-sig", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
     issues = []
+    issue_codes = []
     quality_tips = []
     fm = re.match(r"\A---[ \t]*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|\Z)", desc)
     declared_name = ""
     if not fm:
         issues.append("缺少 YAML frontmatter")
+        issue_codes.append("missing_frontmatter")
         m = re.search(r"(?m)^description:[ \t]*([\s\S]*?)(?=\n(?:\S)|\Z)", desc)
         detail = " ".join(m[1].strip(' "|>\x27-').split()) if m else ""
     else:
@@ -93,14 +98,17 @@ def profile(f, cli=(), *, info=None):
         nm = re.search(r"(?m)^name:[ \t]*(.*)$", head)
         if not nm or not nm.group(1).strip(' "\'\t\r'):
             issues.append("缺少 name 字段")
+            issue_codes.append("missing_name")
         else:
             declared_name = nm.group(1).strip(' "\'\t\r')
         m = re.search(r"(?m)^description:[ \t]*([\s\S]*?)(?=\n(?:\S)|\Z)", head)
         detail = " ".join(m[1].strip(' "|>\x27-').split()) if m else ""
         if not detail:
             issues.append("缺少 description 字段")
+            issue_codes.append("missing_description")
         elif len(detail) > 300:
             issues.append(f"简介偏长（{len(detail)} 字），易占用目录预算")
+            issue_codes.append("long_description")
 
     scan_text = _strip_doc_examples(desc)
     links = sorted(set(re.findall(r"\.\./([\w-]+)/SKILL\.md", scan_text)))
@@ -117,6 +125,8 @@ def profile(f, cli=(), *, info=None):
         if not (f.parent / ref).exists():
             broken.append(f"引用文件不存在：{ref}")
     broken.sort()
+    if broken:
+        issue_codes.append("broken_reference")
     if len(broken) > 5:
         issues.extend(broken[:5])
         issues.append("其余缺失引用已省略")
@@ -160,6 +170,7 @@ def profile(f, cli=(), *, info=None):
         links=links,
         hash=hashlib.sha256(content).hexdigest(),
         issues=issues,
+        issue_codes=issue_codes,
         lines=lines,
         mtime=dt.date.fromtimestamp(info.st_mtime).isoformat(),
         desc_chars=len(detail),

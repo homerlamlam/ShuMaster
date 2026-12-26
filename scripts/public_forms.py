@@ -28,8 +28,12 @@ def _entry(key, label, count, group):
 
 
 def selector():
+    if __package__:
+        from . import papers
+    else:
+        import papers
     quick_titles = {
-        "screen": "极速体检",
+        "screen": papers.title("screen"),
         "sheets": "Excel 表格",
         "office": "文档与演示",
         "code": "编程与算法",

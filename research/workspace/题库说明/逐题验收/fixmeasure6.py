@@ -1,3 +1,0 @@
-from pathlib import Path as P
-s=P('measure6.py').read_text(encoding='utf-8-sig').replace("if 'motion-'in i","if i.startswith('reconstruct-motion-')").replace('guard(parts,expected)','guard(parts,expected,minimum)').replace("x['pillar_max']>0 and 0<=x['pillar_total']<=x['pillar_max']","x['pillar_max']==expected[x['pillar']] and minimum[x['pillar']]<=x['pillar_total']<=x['pillar_max']").replace('weights=collections.Counter()', 'weights=collections.Counter();minimum=collections.Counter()').replace("+=max(x['weight'],0)","+=max(x['weight'],0);minimum[x['pillar']]+=min(x['weight'],0)").replace(',weights)',',weights,minimum)')
-P('measure6b.py').write_text(s)

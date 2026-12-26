@@ -63,12 +63,13 @@ https://github.com/homerlamlam/ShuMaster 帮我做个 Skill 体检。
 |---|---|---:|---:|---:|---|
 | 极速体检 | `screen` | 3 × 2 | 9 分钟 | 106 万 | 否 |
 | 快速跑分 | `quick` | 23 × 2 | 68 分钟 | 822 万 | 是（含去静音题） |
-| 专业测评 | `pro` | 30 × 2 | 100 分钟 | 1,172 万 | 是（含去静音题） |
-| 专项卷 | `sheets` / `office` / `code` / `finance` / `science` / `design` / `energy` / `operations` | 2–6 × 2 | — | — | 否 |
-| 视频剪辑四档 | `video-screen` / `video-quick` / `video-pro` / `video-all` | 3 / 10 / 20 / 35 × 2 | — | — | 是 |
-| 全题库 | `all` | 64 × 2 | — | — | 是 |
+| 专业测评 | `pro` | 30 × 2 | 100 分钟 | 1,172 万 | 是（另含 2 道联网供需题） |
+| 公开八领域卷 | `sci` / `med` / `sec` / `ind` / `fin` / `off` / `dev` / `mat` / `domains-all` | 6–29 / 115 × 2 | 约 19–357 分钟* | 约 216 万–4,140 万* | 仅 `med` 与 `domains-all` 需要（`fin` 与 `domains-all` 含 2 道联网题） |
+| 交付物专项卷 | `sheets` / `office` / `code` / `finance` / `science` / `design` / `energy` / `operations` | 2–5 × 2 | 约 6–16 分钟* | 约 72 万–180 万* | 否（`finance` 含 2 道联网题） |
+| 视频剪辑四档 | `video-screen` / `video-quick` / `video-pro` / `video-all` | 3 / 10 / 20 / 35 × 2 | 约 9–109 分钟* | 约 108 万–1,260 万* | 是 |
+| 综合+视频全库 | `all` | 64 × 2 | 约 198 分钟* | 约 2,304 万* | 是（另含 2 道联网供需题） |
 
-> 表中串行数据来自四轮 Astra 历史记录，含缓存，不含安装、双探针与判分。不同卷型各自等权计分（0–100），不跨卷混排。完整卷型由 `doctor.py papers` 统一输出。
+> `screen`/`quick`/`pro` 来自四轮 Astra 实测记录，带 `*` 项按历史单题中位数等比推算（含缓存，不含安装、双探针与判分）。含 2 道联网供需题的卷型会在报告中自动附带纯离线对照分。不同卷型各自等权计分（0–100），不跨卷混排。完整卷型由 `doctor.py papers` 统一输出。
 
 ### 隐私与安全承诺
 

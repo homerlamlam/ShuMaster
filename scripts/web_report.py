@@ -144,7 +144,6 @@ def models(agent):
 def papers_info(include_experimental=False):
     import papers
 
-    standard = {"screen": "极速体检", "quick": "快速跑分", "pro": "专业测评"}
     keys = papers.PROFILES if include_experimental else papers.CORE_PROFILES
     result = {}
     for key in keys:
@@ -186,7 +185,7 @@ def papers_info(include_experimental=False):
         if has_net and "联网" not in scope:
             scope += "（含 2 道联网供需题，报告另附纯离线对照分）"
         result[key] = dict(
-            title=standard.get(key) or papers.SPECIAL[key].get("title", key),
+            title=papers.title(key),
             category=category,
             experimental=key in papers.EXPERIMENTAL,
             requires_external_assets=key in papers.DOMAINS or key in papers.LOCAL,

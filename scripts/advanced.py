@@ -1,4 +1,4 @@
-"""Native Codex execution, per-arm configuration and session evidence."""
+"""Codex CLI native runner, per-arm inventory isolation, and session evidence."""
 
 import json
 import os
@@ -75,7 +75,9 @@ MODEL = "gpt-6.3-astra"
 EFFORT = "medium"
 
 
-def command(flags):
+def command(flags, model=None, effort=None):
+    resolved_model = MODEL if model is None else model
+    resolved_effort = EFFORT if effort is None else effort
     return [
         platform_utils.client_path("codex"),
         "exec",
@@ -83,8 +85,8 @@ def command(flags):
         "--sandbox",
         "workspace-write",
         "--json",
-        *([] if MODEL=="default" else ["-m",MODEL]),
-        *([] if EFFORT=="default" else ["-c",'model_reasoning_effort="'+EFFORT+'"']),
+        *([] if resolved_model == "default" else ["-m", resolved_model]),
+        *([] if resolved_effort == "default" else ["-c", 'model_reasoning_effort="' + resolved_effort + '"']),
         *flags,
         "-",
     ]
@@ -104,12 +106,12 @@ def confirm_plugins(root, flags):
     raise ValueError("Skill inventory mismatch: remote plugins did not recover")
 
 
-def runtime_probes(root):
+def runtime_probes(root, model=None, effort=None):
     # Verify the actual CLI sessions, not only debug prompt-input.
     for arm, flags in read(root / "flags.json").items():
         for attempt in range(2):
             run = sp.run(
-                command(flags),
+                command(flags, model=model, effort=effort),
                 cwd=root / arm,
                 input=b"Reply only OK without tools.",
                 capture_output=True,
@@ -130,11 +132,11 @@ def runtime_probes(root):
         save(root / "evidence" / ("probe" + arm + ".json"), evidence)
 
 
-def solve(root, k, arm):
+def solve(root, k, arm, model=None, effort=None):
     rejected = root / "rejected" / arm / k
     if rejected.exists():
         raise ValueError("Incomplete previous retry. Preserve it and use a new id.")
-    return _attempt(root, k, arm, rejected)
+    return _attempt(root, k, arm, rejected, model=model, effort=effort)
 
 
 def trial_events(path):
@@ -159,11 +161,13 @@ def trial_events(path):
     return events
 
 
-def _attempt(root, k, arm, rejected):
+def _attempt(root, k, arm, rejected, model=None, effort=None):
+    resolved_model = MODEL if model is None else model
+    resolved_effort = EFFORT if effort is None else effort
     work = root / arm / k
     flags = read(root / "flags.json")[arm]
     pre = read(root / "preflight" / arm / (k + ".json"))
-    cmd = command(flags)
+    cmd = command(flags, model=resolved_model, effort=resolved_effort)
     _py, env = env_for(root, work)
     log = root / "trace" / arm
     log.mkdir(exist_ok=True, parents=True)
@@ -211,15 +215,15 @@ def _attempt(root, k, arm, rejected):
         for suffix in (".stderr", ".jsonl"):
             (log / (k + suffix)).rename(rejected / (k + suffix))
         prepare_work(root, arm, k)
-        return _attempt(root, k, arm, None)
+        return _attempt(root, k, arm, None, model=resolved_model, effort=resolved_effort)
     save(root / "evidence" / arm / (k + ".json"), evidence)
     steps = [x for x in items if x["type"] == "command_execution"]
     reads = evidence["read_paths"]
     result = {
         "k": k,
         "arm": arm,
-        "model": MODEL,
-        "effort": EFFORT,
+        "model": resolved_model,
+        "effort": resolved_effort,
         "skill_count": pre["count"],
         "injected": evidence["injected"],
         "read_paths": evidence["read_paths"],

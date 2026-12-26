@@ -1,14 +1,14 @@
-"""Discover local ShuMaster runs. No paths supplied by the HTTP client."""
+"""Discover local ShuMaster runs across registered and sibling workspaces."""
 import hashlib
 import os
 import re
 from datetime import datetime
 from pathlib import Path
 if __package__:
-    from . import platform_utils
+    from . import papers, platform_utils
     from .local_io import read_json, write_text
 else:
-    import platform_utils
+    import papers, platform_utils
     from local_io import read_json, write_text
 
 
@@ -143,7 +143,7 @@ def entry(root, active, names, current):
     identifier = "history-" + key(root)
     item = dict(id=identifier, job=job, date=when.strftime("%Y-%m-%d %H:%M:%S"),
                 source=str(root.parent.parent), status=status,
-                title=paper.get("title") or {"screen": "极速体检", "quick": "快速跑分", "pro": "专业测评"}.get(profile) or profile or "未记录卷型",
+                title=paper.get("title") or papers.title(profile, "") or "未记录卷型",
                 agent=result.get("agent") or cfg.get("provider", ""),
                 model=first.get("model") or cfg.get("model") or cfg.get("requested_model", ""),
                 effort=first.get("effort") or cfg.get("effort", ""),

@@ -6,6 +6,28 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+NON_RUNTIME_PREFIXES = (".github/", "docs/")
+NON_RUNTIME_FILES = frozenset({
+    ".gitattributes",
+    ".gitignore",
+    "AGENTS.md",
+    "LICENSE",
+    "README.md",
+    "README.zh-CN.md",
+    "SKILL.md",
+    "SkillBench-LICENSE",
+    "SkillsBench-LICENSE",
+    "THIRD_PARTY_LICENSES.md",
+    "pyproject.toml",
+})
+
+
+def _is_non_runtime(name: str) -> bool:
+    if name in NON_RUNTIME_FILES or name.startswith(NON_RUNTIME_PREFIXES):
+        return True
+    if "/" not in name and name.startswith("test_") and name.endswith(".py"):
+        return True
+    return False
 
 
 def git(*args):
@@ -22,7 +44,7 @@ def main():
         if not raw:
             continue
         metadata, name = raw.decode("utf-8").split("\t", 1)
-        if name == "manifest.json":
+        if name == "manifest.json" or _is_non_runtime(name):
             continue
         mode, _, stage = metadata.split()
         path = ROOT / name
@@ -39,7 +61,7 @@ def main():
             raise SystemExit(f"Review unexpected release file: {name}")
         with path.open("rb") as source:
             sums[name] = hashlib.file_digest(source, "sha256").hexdigest()
-    if not {"doctor.py", "run30.py", "README.md", "frozen.json"} <= sums.keys():
+    if not {"doctor.py", "run30.py", "compare.py", "frozen.json"} <= sums.keys():
         raise SystemExit("Incomplete checkout")
     data = json.dumps(sums, ensure_ascii=False, sort_keys=True, indent=2)
     (ROOT / "manifest.json").write_bytes((data + "\n").encode("utf-8"))

@@ -4,8 +4,12 @@ import ast
 import math
 from statistics import mean
 
+if __package__:
+    from .papers import NETWORK_TASKS
+else:
+    from papers import NETWORK_TASKS
+
 ARMS = ("off", "on")
-NETWORK_TASKS = frozenset(("shock-analysis-demand", "shock-analysis-supply"))
 
 
 def csv_value(value):

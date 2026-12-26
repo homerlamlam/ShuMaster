@@ -1,1 +1,21 @@
-* -text
+* text=auto eol=lf
+cards/** -text
+forms/** -text
+source/** -text
+frozen.json -text
+*.png binary
+*.gif binary
+*.webp binary
+*.jpg binary
+*.jpeg binary
+*.mp4 binary
+*.wav binary
+*.zip binary
+*.gz binary
+*.xlsx binary
+*.docx binary
+*.pptx binary
+*.pdf binary
+*.db binary
+*.ttc binary
+*.ttf binary

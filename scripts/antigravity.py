@@ -1,4 +1,4 @@
-"""Antigravity 1.5.x. Inventory evidence comes from probes, not an init.skills field."""
+"""Antigravity CLI (1.5+/1.6+) runner. Inventory evidence comes from probes, not init.skills."""
 
 import json, os, re, subprocess as sp, time, uuid
 from pathlib import Path
