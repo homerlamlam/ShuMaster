@@ -19,32 +19,40 @@
       <a class="btn" href="#exports"><svg class="icon"><use href="#i-down"/></svg>导出</a>
     </nav>
   </header>
-  <section class="compare sheet">
+  <section class="compare sheet" aria-labelledby="run-title">
     <div class="pair-hero">
-      <div>
-        <div class="run-label">{title} · {size} 题</div>
-        <h1>开启 Skill 后的平均分差</h1>
-        <div class="delta {tone}">{delta}<span> 分</span></div>
-        <div class="row outcomes">
-          <span><i></i>{win} 题上升</span><span><i></i>{tie} 题持平</span><span><i></i>{loss} 题下降</span>
-        </div>
-      </div>
-      <div class="scores">
-        <div class="between"><b>逐题等权连续分</b><small>满分 100</small></div>
-        {bars}
+      <div class="run-label between">
+        <h1 id="run-title">{title}<span>{size} 题</span></h1>
         <div class="meta-line">{run_meta}</div>
       </div>
+      <div class="change">
+        <h2>开启 Skill 后的平均分差</h2>
+        <div class="delta {tone}">{delta}<span> 分</span></div>
+        <div class="row outcomes">
+          <span><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>{win} 题上升</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>{tie} 题持平</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>{loss} 题下降</span>
+        </div>
+      </div>
+      <figure class="scores">
+        <figcaption class="between">逐题等权连续分<small>满分 100</small></figcaption>
+        {bars}
+        <div class="ruler" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+      </figure>
     </div>
     <div class="totals">
-      <div><small>Token 变化</small><b>{tok_pct}</b><p>{tokens}</p></div>
-      <div><small>累计作答时间</small><b>{on_time}</b><p>关闭时 {off_time}</p></div>
-      <div><small>Skill 读取或激活</small><b>{recorded} <em>/ {size} 题</em></b><p>{mode}</p></div>
+      <div><small><svg class="icon" aria-hidden="true"><use href="#i-layer"/></svg>Token 变化</small><b>{tok_pct}</b><p>{tokens}</p></div>
+      <div><small><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>累计作答时间</small><b>{on_time}</b><p>关闭时 {off_time}</p></div>
+      <div><small><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg>Skill 读取或激活</small><b>{recorded} <em>/ {size} 题</em></b><p>{mode}</p></div>
     </div>
   </section>
-  <p class="note-line">{explain}</p>{network}
+  <aside class="scope" aria-label="本次跑分说明">
+    <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+    <div><p class="note-line">{explain}</p>{network}</div>
+  </aside>
   {topics}
   <section class="block" aria-labelledby="tasks">
-    <div class="between section-title"><h2 id="tasks">{tasks_title}</h2><span id="task-count" class="muted" aria-live="polite">{size} 题</span></div>
+    <div class="row section-title"><h2 id="tasks">{tasks_title}</h2><span id="task-count" class="muted" aria-live="polite">{size} 题</span></div>
     <div class="sheet">
       <div class="toolbar">
         <label class="search"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="task-q" placeholder="搜索题名或 Skill" aria-label="搜索题名或 Skill"></label>
@@ -58,7 +66,7 @@
       </div>
       <div class="tbl-wrap tasks">
         <table>
-          <thead><tr><th>题目 <small>按分差绝对值排序</small></th><th>关闭</th><th>开启</th><th>连续分差</th><th>读取或注入记录</th></tr></thead>
+          <thead><tr><th>题目 <small>按分差绝对值排序</small></th><th>关闭</th><th>开启</th><th><span class="spread-key" aria-hidden="true"><span>−100</span><span>0</span><span>+100</span></span>连续分差</th><th>读取或注入记录</th></tr></thead>
           <tbody>{task_body}</tbody>
         </table>
         <div class="empty-state" id="no-tasks" hidden><h3>没有匹配的题目</h3><button class="btn" id="clear">清除筛选</button></div>
@@ -67,22 +75,23 @@
     {review_hint}
   </section>
   <section class="block" aria-labelledby="metrics">
-    <h2 id="metrics">成绩与用量</h2>
+    <div class="row section-title"><h2 id="metrics">成绩与用量</h2><small>差值按未舍入的数值计算</small></div>
     <div class="sheet metrics">
-      <div class="tbl-wrap"><table><thead><tr><th>同一套试题</th><th>关闭</th><th>开启</th></tr></thead><tbody>{core}</tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr><th>同一套试题</th><th>关闭</th><th>开启</th><th>开启 − 关闭</th></tr></thead><tbody>{core}</tbody></table></div>
       <details class="more-metrics info-row">
-        <summary>展开完整 Token 与耗时明细</summary>
-        <div class="tbl-wrap"><table><thead><tr><th>指标</th><th>关闭</th><th>开启</th></tr></thead><tbody>{detail}</tbody></table></div>
+        <summary><span>展开完整 Token 与耗时明细</span><span>收起完整 Token 与耗时明细</span></summary>
+        <div class="tbl-wrap"><table><thead><tr><th>指标</th><th>关闭</th><th>开启</th><th>开启 − 关闭</th></tr></thead><tbody>{detail}</tbody></table></div>
         <p>两组交错运行，最多 {workers} 路并发。首次启动到最后交卷 {wall} 分钟，到判分结束 {graded} 分钟。Token 仅含正式会话，缓存量不能直接换算为账单。{provider_note}</p>
-        <p>总 Token 变化 {tok_pct}{token_note} 分差按未舍入成绩计算。每组每题只跑一次，双侧符号检验 p = {sign_p}，仅作方向参考。</p>
+        <p>总 Token 变化 {tok_pct}{token_note} 每组每题只跑一次，双侧符号检验 p = {sign_p}，仅作方向参考。</p>
       </details>
     </div>
   </section>
   <nav id="exports" aria-label="导出报告">
+    <h2>导出报告</h2>
     <a class="btn primary" href="share.png"><svg class="icon"><use href="#i-open"/></svg>查看一图流</a>
-    <a class="btn" href="pairs.csv" download>逐题 CSV</a>
-    <a class="btn" href="selection.csv" download>选题指标 CSV</a>
-    <a class="btn" href="results.json">测试明细 JSON</a>
+    <a class="btn" href="pairs.csv" download><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>逐题 CSV</a>
+    <a class="btn" href="selection.csv" download><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>选题指标 CSV</a>
+    <a class="btn" href="results.json"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>测试明细 JSON</a>
   </nav>
   <footer><details class="info-row"><summary>如何解读与统计说明</summary>{method}</details></footer>
 </main>

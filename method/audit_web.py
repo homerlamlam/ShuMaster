@@ -123,6 +123,31 @@ class WebTests(unittest.TestCase):
         self.assertIn("帮我选", page.locator("#suggestion").inner_text())
         self.fits(page)
 
+    def test_share_keeps_evidence_without_local_actions_or_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            data = inventory(folder)
+            row = next(r for r in data["rows"] if r["name"] == "notes")
+            row.update(path="D:/private-demo/notes/SKILL.md",
+                       description="private-notes", suggestion="可停用观察")
+            (folder / "audit.json").write_text(json.dumps(data), "utf8")
+            report = health.export_sanitized(folder, home=folder)["report"].read_text("utf8")
+        for width in (320, 1260):
+            page = self.page(report, width)
+            self.assertIn("已脱敏", page.locator("body").inner_text())
+            self.assertFalse(page.get_by_text("复制整理清单", exact=True).count())
+            page.keyboard.press("/")
+            page.locator("#query").fill("notes")
+            page.locator("#list summary").first.focus()
+            page.keyboard.press("Enter")
+            detail = page.locator("#list .detail")
+            self.assertIn("90 天", detail.inner_text())
+            self.assertIn("路径已隐藏", detail.inner_text())
+            self.assertIn("Codex", detail.inner_text())
+            self.assertEqual(detail.locator("button").count(), 0)
+            self.assertFalse("private-" in report)
+            self.fits(page)
+
     def test_diagnostics_fit_inside_the_mobile_card(self):
         page = self.page(self.html, 320)
         page.locator("#grade-badge").click()
@@ -137,6 +162,32 @@ class WebTests(unittest.TestCase):
             self.fits(page)
         page.locator("#diagnostics button").first.click()
         self.assertTrue(page.locator("#panel-all").is_visible())
+
+    def test_mobile_history_and_filter_controls(self):
+        page = self.page(self.html, 390)
+        page.locator("#glossary summary").press("Enter")
+        self.assertTrue(page.locator("#glossary[open]").is_visible())
+        page.keyboard.press("Tab")
+        self.assertFalse(page.locator("#glossary[open]").count())
+        self.assertTrue(page.locator(".to-suite:focus").count())
+        toggle = page.locator("#coverage-toggle")
+        self.assertFalse(page.locator("#radar").is_visible())
+        toggle.click()
+        self.assertIn("Claude Code · 未获得", page.locator("#radar").inner_text())
+        self.assertEqual(page.locator("#grade-badge").get_attribute("aria-expanded"), "true")
+        page.locator("#grade-badge").click()
+        self.assertEqual(toggle.get_attribute("aria-expanded"), "false")
+        page.locator("#tab-all").click()
+        page.locator("#more-filters summary").click()
+        page.locator("#usage").select_option("read")
+        for width in (320, 390, 768, 1280):
+            page.set_viewport_size({"width": width, "height": 900})
+            self.fits(page)
+            self.assertTrue(page.locator("#reset").evaluate(
+                "b => b.clientWidth >= 4 * parseFloat(getComputedStyle(b).fontSize)"
+            ), f"Clear button squeezed at {width}px")
+        page.locator("#reset").click()
+        self.assertEqual(page.locator("#list .skill-row").count(), 4)
 
     def test_large_inventory_and_unsafe_input_stays_text(self):
         def many(data):
@@ -228,6 +279,14 @@ class WebTests(unittest.TestCase):
         for filename in ("index.html", "domains.html"):
             page = self.page((BASE / "research" / filename).read_text("utf8"), 320)
             self.assertEqual(page.locator("#topics button").count(), 68)
+            self.assertEqual(page.locator("#chart .blocks i").count(), 68)
+            column = page.locator("#chart button").first
+            column.click()
+            self.assertEqual(column.get_attribute("aria-pressed"), "true")
+            self.assertEqual(page.locator("#domain").input_value(), column.get_attribute("value"))
+            self.assertEqual(page.locator("#topics button").count(), column.locator("i").count())
+            column.click()
+            self.assertEqual(page.locator("#topics button").count(), 68)
             page.locator("#q").fill("MAT-07")
             self.assertEqual(page.locator("#topics button").count(), 1)
             self.assertIn("MAT-07", page.locator("#eyebrow").inner_text())
@@ -268,6 +327,9 @@ class WebTests(unittest.TestCase):
         page.locator("#save:enabled").wait_for()
         self.assertIn("跳过 2 条", page.locator("#msg").inner_text())
         self.assertEqual(page.locator("#result tr").count(), 137)
+        self.assertEqual(page.locator("#result tr:visible").count(), 3)
+        page.locator("#measured").uncheck()
+        self.assertEqual(page.locator("#result tr:visible").count(), 137)
         self.assertEqual(page.locator("#result td").nth(7).inner_text(), "62.50")
         self.fits(page)
         with page.expect_download() as received:
@@ -319,6 +381,52 @@ class WebTests(unittest.TestCase):
         self.assertEqual(page.locator("#list details").count(), 1)
         self.assertIn("demo-1174", page.locator("#list").inner_text())
         self.assertFalse(page.locator("#pager button").count())
+
+    def test_check_details_follow_search_keyboard_and_score_filters(self):
+        import results_page
+        from report30 import normalize
+
+        tasks = []
+        for i in range(2):
+            key = "test_index_speedup" if i == 0 else "test_" + "非常长的检查名" * 16
+            identity = dict(model="demo", effort="default", prompt_hash="pair", verifier="fixture")
+            off = dict(cases={key: "pass", "test_control": "pass"}, passed=2, reads="", **identity)
+            on = dict(cases={key: "failure", "test_control": "pass"}, passed=1, reads="demo", **identity)
+            task = dict(task="parallel-tfidf-search" if i == 0 else "other", off=off, on=on)
+            normalize(task)
+            tasks.append(task)
+        rows = results_page.tasks_table(tasks, {}, {}, False)
+        assets = BASE / "assets"
+        style = "".join((assets / name).read_text("utf8") for name in ("theme.css", "results.css"))
+        script = (assets / "results.js").read_text("utf8")
+        html = f"""<style>{style}</style><input id="task-q"><div id="task-filters">
+            <button data-f="up">上升</button><button data-f="all">全部</button></div>
+            <div id="task-count"></div><div id="no-tasks" hidden><button id="clear">清除筛选</button></div>
+            <div class="tasks"><table><tbody>{rows}</tbody></table></div><script>{script}</script>"""
+        for width in (320, 768, 1260):
+            page = self.page(html, width)
+            details = page.locator(".check-detail")
+            self.assertEqual(details.count(), 2)
+            details.last.locator("summary").focus()
+            page.keyboard.press("Enter")
+            self.assertTrue(details.last.locator("li").first.is_visible())
+            self.fits(page)
+            for text in ("test_index_speedup", "建索引"):
+                page.locator("#task-q").fill(text)
+                self.assertEqual(page.locator(".task-row:visible").count(), 1)
+                self.assertEqual(page.locator(".check-detail:visible").count(), 1)
+                first = details.first.locator("li").first
+                self.assertTrue(first.is_visible())
+                self.assertIn("test_index_speedup", first.inner_text())
+                self.assertIn("未通过", first.inner_text())
+                self.fits(page)
+            page.locator("[data-f=up]").click()
+            self.assertEqual(page.locator("tbody tr:visible").count(), 0)
+            page.locator("#clear").click()
+            self.assertEqual(page.locator(".task-row:visible").count(), 2)
+            self.assertEqual(page.locator(".check-detail[open]").count(), 1)
+            self.assertTrue(details.last.locator("li").first.is_visible())
+            self.assertEqual(page.evaluate("document.activeElement.id"), "task-q")
 
     def test_mobile_task_filters_keep_metric_rows_together(self):
         from results_page import tasks_table

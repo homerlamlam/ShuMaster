@@ -18,6 +18,7 @@ import native, pilot30, grade30, report30, papers, model_catalog, platform_utils
 from local_io import atomic_path, exclusive, write_text
 from native import require
 from skill_evidence import session_path
+from check_details import check_changes
 
 
 def verify_files():
@@ -469,12 +470,14 @@ def export_report(root, cfg, python=None):
             z.write(report / name, name)
     report30.local_review(root)
     print("RETURN:", result)
-    metrics = a.read(report / "results.json")["summary"]
+    results = a.read(report / "results.json")
+    metrics = results["summary"]
     print("CHAT_RESULT=" + json.dumps(dict(
         id=root.name, agent=cfg["provider"], model=cfg["model"],
         off=metrics["off"]["continuous"], on=metrics["on"]["continuous"],
         delta=metrics["continuous"]["delta"], tokens={arm:metrics[arm]["total"] for arm in ("on","off")},
         seconds=metrics["with_grading"], report=str(report / "index.html"),
+        check_changes=check_changes(results),
         share_card=str(report / "share.png"),
         required_outputs=["share_card"],
         next_steps=[

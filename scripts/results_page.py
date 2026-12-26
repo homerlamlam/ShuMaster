@@ -3,6 +3,7 @@
 from html import escape
 
 import papers
+from check_details import STATES, paired_checks
 from local_io import write_text
 from report_values import (
     ARMS,
@@ -39,6 +40,51 @@ def topic_table(rows, spec):
     )
 
 
+def check_row(task, label, checks, contribution):
+    if checks is None:
+        return ""
+    start = f'<tr class="check-row" data-parent="{escape(task)}"><td colspan="5">'
+    if not checks:
+        return start + '<p class="check-note">两组检查记录不完整或不一致，无法逐项核对。</p></td></tr>'
+    changed = sum(c["off"] != c["on"] for c in checks)
+    summary = f"{changed} 项变化" if changed else "各项判定相同"
+    lines = [
+        start, '<details class="check-detail">',
+        f'<summary><span class="check-link"><i class="chevron" aria-hidden="true"></i>'
+        f'<span class="check-context">{escape(label)}，</span>查看 {len(checks)} 项检查</span>'
+        f'<span>{summary}</span><span class="contribution">计入均分 {delta_label(contribution)} 分</span>'
+        '</summary><ul>',
+    ]
+    notes = []
+    for check in checks:
+        differs = check["off"] != check["on"]
+        states = {check["off"], check["on"]}
+        title = f'<b>{escape(check["label"])}</b>' if check.get("label") else ""
+        lines.append(
+            f'<li class="{"changed" if differs else "same"}">'
+            f'<span class="check-name">{title}<code>{escape(check["name"])}</code></span>'
+        )
+        for arm, group in (("off", "关闭"), ("on", "开启")):
+            state = check[arm]
+            lines.append(f'<span class="outcome {state}"><small>{group}</small>{STATES[state]}</span>')
+        for arm, value in check.get("speed", {}).items():
+            group = "关闭" if arm == "off" else "开启"
+            lines.append(f'<span class="speed">{group}组内，串行用时 ÷ 并行用时为 '
+                         f'<span>{value["shown"]}×，</span><span>门槛 {value["required"]}×。</span></span>')
+            if float(value["shown"]) == float(value["required"]):
+                notes.append("显示的倍率已取两位小数，是否通过以判分器的原始判断为准。")
+        lines.append('</li>')
+        if "error" in states:
+            notes.append("检查报错，需核对交付物和判分环境。")
+        if "skipped" in states:
+            notes.append("单边跳过按未通过计。" if differs else "共同跳过的检查不计入分母。")
+    lines.append('</ul>')
+    if notes:
+        lines.append('<p class="check-note">' + "".join(dict.fromkeys(notes)) + '</p>')
+    lines.append('</details></td></tr>')
+    return "".join(lines)
+
+
 def tasks_table(rows, spec, links, rich):
     labels = dict(zip(spec.get("chosen", []), spec.get("labels", []), strict=False))
     lines = []
@@ -50,6 +96,7 @@ def tasks_table(rows, spec, links, rich):
         task = row["task"]
         label = labels.get(task, papers.FIELD_TASKS.get(task, task))
         delta = change(row)
+        checks = paired_checks(row)
         metrics = [row[arm].get("metrics", {}) for arm in ARMS]
         if task == "field-privacy" and any(
             values.get("最弱帧", 0) < 90 for values in metrics
@@ -75,16 +122,24 @@ def tasks_table(rows, spec, links, rich):
             f'<td><span class="tname" title="{escape(task)}">'
             f"{escape(label)}</span>{links.get(task, '')}</td>"
         )
+        counted = bool(checks) or (checks is None and not rich and not any(
+            "metrics" in row[a] or "local_fraction" in row[a] for a in ARMS
+        ))
         for arm in ARMS:
             stats = row[arm]
             passed = (
                 ""
-                if rich
+                if not counted
                 else f'<small class="passed">通过 {stats["passed"]}'
                 f" / {stats['tests']}</small>"
             )
             lines.append(f"<td>{stats['continuous']:.2f}{passed}</td>")
-        lines.append(f"<td>{pill(delta)}</td><td>{evidence}</td></tr>")
+        # The zero line is centered. Both directions keep the same 100-point scale.
+        width = min(100, abs(round(delta, 2))) / 2
+        lines.append(
+            f'<td><span class="spread" aria-hidden="true"><i style="width:{width:g}%"></i></span>'
+            f"{pill(delta)}</td><td>{evidence}</td></tr>"
+        )
         for key in dict.fromkeys(k for group in metrics for k in group):
             cells = "".join(
                 "<td>" + (f"{m[key]:.2f}" if key in m else "—") + "</td>"
@@ -95,6 +150,7 @@ def tasks_table(rows, spec, links, rich):
                 f"<td>{escape(key)}</td>"
                 f"{cells}<td></td><td></td></tr>"
             )
+        lines.append(check_row(task, label, checks, delta / len(rows)))
     return "".join(lines)
 
 
@@ -105,7 +161,16 @@ def score_table(m, fields):
         cells = "".join(
             "<td>" + ("—" if v is None else format(v, fmt)) + "</td>" for v in values
         )
-        result.append(f"<tr><td>{label}</td>{cells}</tr>")
+        change = "—"
+        if None not in values:
+            delta = values[1] - values[0]
+            # Reuse the mean of paired deltas to match the headline at rounding boundaries.
+            if key in ("continuous", "score"):
+                delta = (m.get(key) or {}).get("delta", delta)
+            amount = format(abs(delta), fmt)
+            sign = "" if amount == format(0, fmt) else "+" if delta > 0 else "−"
+            change = sign + amount
+        result.append(f"<tr><td>{label}</td>{cells}<td>{change}</td></tr>")
     return "".join(result)
 
 
@@ -174,23 +239,23 @@ def render(out, rows, m, config, links=None):
     if (assigned if skill else recorded) == 0:
         if skill:
             notes.append(
-                f'<p class="note-line">零触发提示：开启组全程未检测到指定 Skill（{escape(skill)}）的读取或激活记录，'
+                f'<p class="note-line caution">零触发提示：开启组全程未检测到指定 Skill（{escape(skill)}）的读取或激活记录，'
                 "无法将分差归因于指定项。请核对可见性、其他 Skill 的参与情况和日志完整性。</p>"
             )
         else:
             notes.append(
-                f'<p class="note-line">零触发提示：开启组未检测到 Skill 读取或激活记录（0 / {len(rows)} 题）。'
+                f'<p class="note-line caution">零触发提示：开启组未检测到 Skill 读取或激活记录（0 / {len(rows)} 题）。'
                 "目录差异、日志覆盖和采样波动都可能影响判断，无法据此推断 Skill 无效。"
                 "核对客户端清单后，可用 --skill 指定名称定向复测。</p>"
             )
     if len(rows) <= 5:
         notes.append(
-            f'<p class="note-line">短卷波动提示：本卷仅 {len(rows)} 题且每组单次采样，'
+            f'<p class="note-line caution">短卷波动提示：本卷仅 {len(rows)} 题且每组单次采样，'
             "模型自身随机波动可能较大，请结合逐题交付物与读取记录复核，勿仅凭单次总分差决定删留。</p>"
         )
     if m["off"]["continuous"] >= 95.0:
         notes.append(
-            f'<p class="note-line">高分天花板提示：关闭组连续分已达 {m["off"]["continuous"]:.2f} 分，'
+            f'<p class="note-line caution">高分天花板提示：关闭组连续分已达 {m["off"]["continuous"]:.2f} 分，'
             "剩余提分空间有限，较难测出正向增益。</p>"
         )
     network = "".join(notes)
@@ -289,7 +354,7 @@ def render(out, rows, m, config, links=None):
     if skill:
         core_html += (
             f"<tr><td>指定项有记录的题数</td>"
-            f"<td>—</td><td>{assigned} / {len(rows)}</td></tr>"
+            f"<td>—</td><td>{assigned} / {len(rows)}</td><td>—</td></tr>"
         )
 
     off, on = m["off"], m["on"]

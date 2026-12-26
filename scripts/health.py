@@ -394,8 +394,11 @@ def build_cleanup_plan(rows, plugin_summary):
 
 
 def sanitize_audit(audit, home=None):
-    """Redact paths in all JSON fields, including descriptions and future metadata."""
+    """Minimize shared audit data first, then redact home and account spellings."""
     target = Path(home) if home is not None else Path.home()
+    if "rows" in audit:
+        from audit_share import share_view
+        audit = share_view(audit, target)
     variants = {str(target), target.as_posix(), str(target).replace("/", "\\")}
     names = "|".join(map(re.escape, sorted(variants, key=len, reverse=True)))
     prefix = re.compile(rf"(?:{names})(?=$|[/\\])", re.I)

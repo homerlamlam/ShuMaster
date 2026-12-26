@@ -112,6 +112,7 @@ async function copyText(text, source) {
 }
 
 function copyButton(parent, prompt, label = '复制问 AI', cls = 'btn sm') {
+  if (data.sanitized) return
   return button(parent, label, e => copyText(prompt(), e.currentTarget), cls, 'copy')
 }
 
@@ -146,13 +147,16 @@ function headline() {
     add(title, 'strong', count(total))
     title.append(' 个 Skill 条目')
     const sources = ['个人','项目','插件','系统'].filter(k => k !== '项目' || byGroup[k])
-    for (const key of sources) add($('summary'), 'span', key + ' ' + count(byGroup[key] || 0))
+    for (const key of sources) {
+      const group = add($('summary'), 'span', key + ' ')
+      add(group, 'b', count(byGroup[key] || 0))
+    }
     if (current && optSavings.known && optSavings.total > 0) add($('summary'), 'span', '预计可省 ' + count(optSavings.total) + ' Tokens', 'opt-pill')
   }
   const actions = $('batch-clean')
   if (limited) {
     button(actions, '查看会话预算告警', () => openSection('visibility'), 'btn primary', 'eye')
-  } else if (canClean) {
+  } else if (canClean && !data.sanitized) {
     const copy = copyButton(actions, cleanupPrompt, '复制整理清单', 'btn primary')
     copy.title = '一键复制给 AI 批量停用/卸载，确认后再执行'
   } else if (total) {
@@ -161,27 +165,33 @@ function headline() {
     copyButton(actions, () => '请帮我核对当前 AI 的 Skill 安装路径和扫描范围，如需扫描项目请先确认 --workspace 路径。', '复制排查请求', 'btn primary')
   }
   if (total && !limited && problemRows.length) {
-    const go = button(actions, count(problemRows.length) + ' 项文件异常', () => openSection('problem'), 'link issue-jump')
+    const go = button(actions, count(problemRows.length) + ' 项异常或冲突', () => openSection('problem'), 'link issue-jump')
     go.append(icon('arrow'))
   }
 }
 
 function coverageSummary() {
   const panel = $('radar')
-  add(panel,'b','历史覆盖')
+  const head = add(panel,'b','历史覆盖')
+  head.prepend(icon('clock'))
   for (const [name, c] of Object.entries(data.clients || {})) {
     const coverage = history.coverage?.[name]
     const partial = coverage?.state === 'partial' || c.errors || c.unsupported || coverage?.unresolved
-    add(panel,'span',name + ' · ' + (partial ? '部分缺失' : c.scanned ? c.scanned + ' 份' : '未获得'))
+    add(panel,'span',name + ' · ' + (partial ? '部分缺失' : c.scanned ? c.scanned + ' 份' : '未获得'),
+      partial ? 'partial' : c.scanned ? 'present' : 'absent')
   }
+  const missing = panel.querySelectorAll('.absent').length
+  const partial = panel.querySelectorAll('.partial').length
+  const label = [missing && missing + ' 个客户端未获取', partial && partial + ' 个部分缺失'].filter(Boolean)
+  $('coverage-toggle').querySelector('span').textContent = label.join('，') || '查看详情'
 }
 
 function metric(symbol, label, main, unit, segments, scale, action, warning = false, limit = 0) {
-  const cell = add($('diag-bars'), 'button', '', 'metric')
+  const cell = add($('diag-bars'), 'button', '', 'metric metric-' + symbol)
   cell.onclick = action
   const heading = add(cell, 'span', label, 'metric-title')
   heading.prepend(icon(symbol))
-  heading.append(icon('open'))
+  heading.append(icon('arrow'))
   const value = add(cell, 'span', '', 'metric-value')
   add(value, 'b', main, warning ? 'emphasis' : '')
   if (unit) add(value, 'span', unit)
@@ -208,15 +218,16 @@ function overview() {
   ],total,() => openList(unknown ? '' : 'visible'), limited)
   metric('activity','有使用证据',count(stats.used),unit,[
     ['近 30 天',stats.recent,'blue'],['其余记录',stats.used - stats.recent,'sky'],
-    ['线索',stats.leads,'sun'],['未匹配',stats.no_trace,'gray'],['未知',stats.usage_unknown,'gray']
+    ['线索',stats.leads,'sun'],['未匹配',stats.no_trace,'gray'],['未知',stats.usage_unknown,'unknown']
   ],total,() => openList('read'))
   if (hostTokens != null || hostChars != null || capacity != null || capacityChars != null || limited) {
     const measured = hostTokens ?? hostChars
     const suffix = hostTokens != null ? 'Tokens' : hostChars != null ? '字符' : ''
     metric('budget','Codex 本机目录',measured == null ? '未知' : count(measured),suffix,
       [],1,() => openSection('budget'),limited)
-    $('diag-bars').lastElementChild.querySelector('.legend').textContent =
-      '共享预算 ' + (capacity != null ? count(capacity) + ' Tokens' : capacityChars != null ? count(capacityChars) + ' 字符' : '未知')
+    const legend = $('diag-bars').lastElementChild.querySelector('.legend')
+    legend.textContent = '多来源共享预算 ' + (capacity != null ? count(capacity) + ' Tokens' : capacityChars != null ? count(capacityChars) + ' 字符' : '未知')
+    add(legend, 'small', '口径不同，无法推算占用率')
     $('diag-bars').lastElementChild.querySelector('.metric-track').hidden = true
   } else {
     metric('layer','来源构成',count(total),'个 Skill',[
@@ -238,23 +249,28 @@ function diagnostics() {
   const unknown = stats.visibility_unknown === total
   check('清单匹配',unknown ? '未获清单' : listed + ' 项',
     () => openList(unknown ? '' : 'visible'),unknown ? '' : 'good')
-  check('文件异常与冲突',problemRows.length + ' 项',() => openSection('problem'),problemRows.length ? 'warn' : 'good')
+  check('文件异常与冲突',problemRows.length + ' 项',() => problemRows.length ? openSection('problem') : openList('issues'),problemRows.length ? 'warn' : 'good')
   check('长期无记录',staleRows.length + ' 项',() => openList('disable'),staleRows.length ? 'warn' : 'good')
   check('待核对插件',unusedPlugins.length + ' 个',() => {
     if (unusedPlugins.length) return openSection('plugins')
     setTab('plugins')
     reveal($('tab-plugins'))
   },unusedPlugins.length ? 'warn' : 'good')
-  badge.onclick = () => {
+  const coverage = $('coverage-toggle')
+  coverage.onclick = badge.onclick = () => {
     box.hidden = !box.hidden
     badge.setAttribute('aria-expanded', String(!box.hidden))
+    coverage.setAttribute('aria-expanded', String(!box.hidden))
     $('overview-panel').classList.toggle('expanded', !box.hidden)
   }
 }
 
 function methodology() {
   const body = $('method-body')
-  const scope = data.sanitized ? '脱敏导出版本。' : '外发前请用 doctor.py export-safe 脱敏。'
+  const scope = data.sanitized
+    ? '脱敏导出版本。已隐藏路径和简介，仍含 Skill 和插件名称、记录日期与使用次数，外发前请核对。'
+    : '外发前请用 doctor.py export-safe 脱敏。'
+  if (data.sanitized) $('query').placeholder = '搜索名称、插件或客户端'
   add(body, 'p', '含个人、共享、内置和插件目录，指定 --workspace 时包含项目。相同真实路径已去重。' + scope)
   add(body, 'p', [stats.unique_names + ' 个不同名称', stats.duplicate_groups + ' 组重复',
     '扫描 ' + history.logs + ' 份日志', '排除 ' + history.excluded + ' 份',
@@ -273,9 +289,11 @@ function methodology() {
   $('mobile-date').textContent = date
 }
 
-document.addEventListener('click', e => {
+function dismissGlossary(e) {
   if (!$('glossary').contains(e.target)) $('glossary').open = false
-})
+}
+document.addEventListener('click', dismissGlossary)
+document.addEventListener('focusin', dismissGlossary)
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return
   if (!$('manual').hidden) closeManual()

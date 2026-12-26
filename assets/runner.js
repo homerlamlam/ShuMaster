@@ -18,32 +18,37 @@ function fmtTokens(n) {
 
 function selectForm(form) {
   selected = selected === form ? null : form
-  for (const b of $('bench-dims').children) {
+  for (const b of $('bench-dims').querySelectorAll('button')) {
     b.setAttribute('aria-pressed', String(b.dataset.dim === selected?.id))
   }
   if (!total) {
     $('suggestion').textContent = '回原对话让 AI 帮我选卷或检查 Skill 安装范围。'
   } else if (selected) {
-    const bits = [
-      selected.label + '（' + selected.id + '）',
-      selected.count + ' 题 · 开关共 ' + (2 * selected.count) + ' 次作答 + 2 次探针',
-    ]
-    if (selected.est_minutes) {
-      bits.push('串行参考约 ' + selected.est_minutes + ' 分钟' + (selected.est_tokens_median ? ' / ' + fmtTokens(selected.est_tokens_median) : ''))
-    }
+    const bits = [selected.count + ' 题，开关共 ' + (2 * selected.count) + ' 次作答，另有 2 次探针。']
+    if (selected.est_minutes) bits.push('串行约 ' + selected.est_minutes + ' 分钟')
+    if (selected.est_tokens_median) bits.push(fmtTokens(selected.est_tokens_median))
     bits.push(selected.needs_media ? '需 FFmpeg' : '无需 FFmpeg')
     if (selected.needs_network) bits.push('含 2 题联网')
-    $('suggestion').textContent = bits.join(' · ')
+    const label = bits.shift()
+    $('suggestion').replaceChildren()
+    add($('suggestion'),'b',selected.label + '（' + selected.id + '）')
+    add($('suggestion'),'span',label)
+    add($('suggestion'),'span',bits.join('，') + '。')
   } else {
     $('suggestion').textContent = '任选一个场景或领域，或回原对话说「帮我选卷」。先报用量，确认后再跑。'
   }
   $('copy-bench').title = selected ? '复制 ' + selected.id + ' 跑分请求' : '复制问 AI 跑分'
 }
-for (const form of forms) {
-  const b = button($('bench-dims'),form.label,() => selectForm(form),'dim-chip' + (form.group === 'quick' ? ' quick-chip' : ''))
-  b.dataset.dim = form.id
-  b.title = form.id + ' · ' + form.count + ' 题' + (form.est_minutes ? ' · ~' + form.est_minutes + ' 分钟' : '')
-  b.disabled = !total
+for (const [group, title] of [['quick','常用场景'],['domain','领域试卷']]) {
+  add($('bench-dims'), 'h3', title)
+  for (const form of forms.filter(f => f.group === group)) {
+    const b = button($('bench-dims'),'',() => selectForm(form),'dim-chip' + (group === 'quick' ? ' quick-chip' : ''))
+    add(b,'span',form.label)
+    add(b,'small',form.count + ' 题' + (form.est_minutes ? ' / 约 ' + form.est_minutes + ' 分钟' : ''))
+    b.dataset.dim = form.id
+    b.title = form.id + (form.est_tokens_median ? ' · ' + fmtTokens(form.est_tokens_median) : '')
+    b.disabled = !total
+  }
 }
 selectForm(null)
 $('copy-bench').onclick = e => copyText(benchPrompt(), e.currentTarget)

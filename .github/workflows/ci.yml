@@ -43,7 +43,7 @@ jobs:
       - name: Run static audit tests with the standard library
         env:
           SHUMASTER_TEST_PYTHON314: ${{ steps.decoder.outputs.python-path }}
-        run: python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade test_agent_metrics test_rollout_compression test_desktop test_agy_history test_codex_receipts test_rollout_runtime
+        run: python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade test_agent_metrics test_rollout_compression test_desktop test_agy_history test_codex_receipts test_rollout_runtime test_undo test_safe_export test_check_details
       - name: Install test-only scoring and image libraries
         run: |
           python -m pip install --only-binary=:all: numpy scipy pillow openpyxl pytest imageio-ffmpeg

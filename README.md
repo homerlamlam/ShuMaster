@@ -36,7 +36,7 @@ https://github.com/homerlamlam/ShuMaster Please run a static Skill audit on my m
 | **Optimize & Undo** (`doctor.py optimize / disable / restore`) | 0 | Windows / macOS / Linux | Prioritizes review candidates and describes measurement limits; `disable`/`restore` default to dry-run and move folders reversibly only with `--apply` (never deletes) |
 | **Environment Check** (`doctor.py env`) | 0 | Windows / macOS / Linux | Checks OS, Python, detected agents, tools, and benchmark readiness |
 | **Audit Diff** (`doctor.py diff`) | 0 | Windows / macOS / Linux | Compares two scans after cleanup or two weeks later: added/removed Skills, token delta, recovered descriptions, and whether watched items were used |
-| **Redacted Share** (`doctor.py export-safe`) | 0 | Windows / macOS / Linux | Replaces local user home paths with `<USER_HOME>` and outputs a shareable `index-safe.html` |
+| **Redacted Share** (`doctor.py export-safe`) | 0 | Windows / macOS / Linux | Replaces paths with report-local entry numbers in `index-safe.html` and `audit-safe.json`. Omits descriptions, personal notes, raw warnings and local instructions |
 | **Paired Benchmark** (`run30.py`) | Model usage | Native CLIs (Codex / Claude Code / Gemini CLI / Antigravity) | Runs the same model twice per task (Skills ON vs OFF) and compares objective deliverables, runtime, and tokens; includes scaled estimates for all core forms, Skill fitness matching, shared `.envs/` cache, and `--retry-failed` single-task isolated resume |
 
 <p align="center">
@@ -56,6 +56,8 @@ https://github.com/homerlamlam/ShuMaster Please run a static Skill audit on my m
 3. **(Optional) Measure real task impact**:
    - Say: *"I often work with spreadsheets / video / code. Suggest a benchmark suite and tell me the task count and estimated usage first—do not start running yet."*
    - Paired runs begin only after you confirm model, effort, task count, usage estimate, and local code execution risk.
+   - Open the per-task results and search for a check or expand a row to compare passes, failures, errors and skips. Details appear for pass-rate scores with matching records from both arms. In the original installation, `doctor.py status --id <run-id>` can summarize changes from existing records without rerunning the suite.
+   - On a two-task suite, a drop from 100 to 80 on one task and a tie on the other lower the mean by 10 points. The indexing speedup compares serial and parallel code within one arm. It cannot tell you how much a particular Skill changed performance.
 
 <p align="center">
   <img src="./assets/readme/section-papers.svg" width="100%" alt="03 Core Suites & Safety Boundaries (Confirm First · Clear Risks)">
@@ -77,7 +79,8 @@ https://github.com/homerlamlam/ShuMaster Please run a static Skill audit on my m
 
 - Static audits only read known Skill directories and session logs—they **never modify or delete** any Skill, and never execute commands found inside logs.
 - Paired benchmarks execute model-generated Python code directly in local temporary directories **without container isolation**; do not run in environments containing sensitive secrets.
-- Raw local reports and per-task details contain real local paths; always run `doctor.py export-safe` before sharing externally.
+- Disable and restore default to a preview. Confirmed moves are recorded in `health/undo-log.json` before renaming the folder. After an interruption, keep this log and preview `doctor.py restore`. If a new installation occupies the original location, review both copies. ShuMaster skips the conflict.
+- Regenerate old exports with the updated `doctor.py export-safe` before sharing. Review the Skill and plugin names, activity dates and counts that remain visible. This command covers static audits only. Keep the original reports and per-task benchmark reviews local.
 
 ### Documentation
 

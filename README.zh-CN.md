@@ -36,7 +36,7 @@ https://github.com/homerlamlam/ShuMaster 帮我做个 Skill 体检。
 | **优化与可逆停用**（`doctor.py optimize / disable / restore`） | 0 | Windows / macOS / Linux | 列出需核对的项目和证据限制；`disable`/`restore` 默认只演练，确认后加 `--apply` 可逆移出/一键还原，绝不删除文件 |
 | **环境自检**（`doctor.py env`） | 0 | Windows / macOS / Linux | 一键检查系统、Python、已装 Agent、依赖工具与跑分就绪状态 |
 | **体检对比**（`doctor.py diff`） | 0 | Windows / macOS / Linux | 调整 Skill 或两周后对比两次体检：增删项、Token 占用变化、简介是否恢复、观察项是否被用到 |
-| **脱敏分享**（`doctor.py export-safe`） | 0 | Windows / macOS / Linux | 一键将报告中的本机用户路径替换为 `<USER_HOME>`，生成外发前仍应人工核对的 `index-safe.html` |
+| **脱敏分享**（`doctor.py export-safe`） | 0 | Windows / macOS / Linux | 使用条目编号代替路径，省去简介、备注、原始告警和本机操作指令。生成 `index-safe.html` 和 `audit-safe.json`，保留来源与使用统计 |
 | **配对跑分**（`run30.py`） | 按模型用量 | 原生 CLI（Codex / Claude Code / Gemini CLI / Antigravity） | 同一模型对每题作答两遍（开/关 Skill），比较客观交付物、耗时和 Token；全卷提供参考估算、单 Skill 适配度提示、共享 `.envs/` 缓存与 `--retry-failed` 单题隔离续跑 |
 
 <p align="center">
@@ -56,6 +56,8 @@ https://github.com/homerlamlam/ShuMaster 帮我做个 Skill 体检。
 3. **（可选）测实际效果**：
    - 说：「我常做表格 / 视频 / 写代码，帮我选一套卷，先告诉我题数和预计用量，别直接开跑。」
    - 确认模型、强度、题数、预计用量和本机代码执行风险后，AI 才会开始跑分。
+   - 在「逐题成绩」里搜索检查名，或展开题目下的检查列表，对照两组的通过、未通过、报错和跳过。仅按通过率计分且两组记录可核对的题目提供这份明细。旧报告可在原项目用 `doctor.py status --id <编号>` 查询已有的检查差异，无需重跑。
+   - 例如，两题卷中一题从 100 降到 80，另一题持平，均分就下降 10 分。建索引加速倍率比较的是同组内串行与并行的用时，不能用它推算开关 Skill 的速度差，也不能把分差归因于某个 Skill。
 
 <p align="center">
   <img src="./assets/readme/zh-CN/section-papers.svg" width="100%" alt="03 核心卷型与安全边界（先确认用量 · 风险透明）">
@@ -76,8 +78,9 @@ https://github.com/homerlamlam/ShuMaster 帮我做个 Skill 体检。
 ### 隐私与安全承诺
 
 - 静态体检只读取已知 Skill 目录和会话记录，**不修改、不删除**任何 Skill，也不执行历史记录中的命令。
+- 停用和还原默认只预览。确认执行时会先把操作写入 `health/undo-log.json`，再移动目录。若中断，请保留该文件，用 `doctor.py restore` 核对待还原项。原位置已有同名目录时会跳过，先确认两份内容再决定。
 - 跑分会在本机临时目录直接执行模型生成的 Python 代码，**没有容器强隔离**；请勿在存放敏感机密文件的环境下运行。
-- 本机原始报告和逐题明细包含真实路径，外发前请先使用 `doctor.py export-safe`。
+- 分享前请用新版 `doctor.py export-safe` 重新导出体检报告，核对仍可见的 Skill 名、插件名、日期和次数。旧导出文件不会自动更新。此命令只处理静态体检，原始报告和跑分逐题明细请留在本机。
 
 ### 更多文档
 

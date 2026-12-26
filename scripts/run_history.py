@@ -81,11 +81,12 @@ def data(path):
     return {}
 
 
-def entry(root, active, names, current):
+def entry(root, active, names, current, *, result=None):
     job = root.name
     cfg = data(root / "config.json")
     out = root / "report"
-    result = data(out / "results.json")
+    if result is None:
+        result = data(out / "results.json")
     rows = result.get("rows")
     if not isinstance(rows, list) or not all(
         isinstance(row, dict) and isinstance(row.get("task"), str)

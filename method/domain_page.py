@@ -144,7 +144,7 @@ def page(topics, initial=False):
         version="初版快照" if initial else "八领域整合版",
         description=("37 道已完成两轮实测，其中 3 道暂停。原件与历史报告仅留在本机。" if initial else
                      "分项试测每项最多 3 题。全量卷包含同类样本，使用前请核对题数与预计额度。"),
-        topics=len(topics), measured=measured, available=records, enough=enough,
+        topics=len(topics), measured=measured, available=records, enough=enough, partial=measured - enough,
         domains=len({t["领域"] for t in topics}), ungraded=len(topics) - measured,
         links="".join(f'<a href="{file}">{label}</a>' for file, label in links),
         data=data.replace("<", "\\u003c").replace(">", "\\u003e"),

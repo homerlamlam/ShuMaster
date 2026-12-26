@@ -262,6 +262,7 @@ class ChatTests(unittest.TestCase):
         res = json.loads(output.getvalue().split("CHAT_RESULT=")[1])
         self.assertTrue(res["redacted"])
         self.assertEqual(res["safe_report"], str(fake_out["report"]))
+        self.assertIn("名称", res.get("share_notice", ""))
         exp.assert_called_once_with(scan)
 
     def test_progress_reports_in_progress_and_spent_tokens(self):

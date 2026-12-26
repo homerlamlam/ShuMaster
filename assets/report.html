@@ -14,7 +14,7 @@ __ICONS__
   <header class="topbar">
     <div class="brand">薯大师<span class="brand-sub">Skill 体检</span></div>
     <div class="header-tools">
-      <time id="date"></time>
+      <span class="report-date"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><time id="date"></time></span>
       <details id="glossary" class="popover">
         <summary class="link" aria-label="名词说明"><svg class="icon"><use href="#i-info"/></svg><span>名词说明</span></summary>
         <div class="popover-body sheet">
@@ -43,24 +43,28 @@ __ICONS__
     </div>
     <div id="overview-panel" hidden>
       <div id="diag-bars"></div>
+      <button id="coverage-toggle" aria-controls="radar diagnostics" aria-expanded="false">
+        <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>历史覆盖<span></span><i class="chevron"></i>
+      </button>
       <div id="radar" class="diag-radar"></div>
     </div>
     <div id="diagnostics" hidden></div>
   </section>
+  <div class="report-layout">
   <section id="workspace" aria-label="体检明细">
     <div class="work-head">
       <div role="tablist" aria-label="报告视图" id="tabs">
-        <button id="tab-priority" role="tab" aria-controls="panel-priority" aria-selected="true">优先处理</button>
-        <button id="tab-plugins" role="tab" aria-controls="panel-plugins" aria-selected="false" tabindex="-1">按插件管理</button>
-        <button id="tab-all" role="tab" aria-controls="panel-all" aria-selected="false" tabindex="-1">全部清单</button>
+        <button id="tab-priority" role="tab" aria-controls="panel-priority" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#i-flag"/></svg>优先处理</button>
+        <button id="tab-plugins" role="tab" aria-controls="panel-plugins" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg>按插件管理</button>
+        <button id="tab-all" role="tab" aria-controls="panel-all" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-layer"/></svg>全部清单</button>
       </div>
       <button id="find" class="link" aria-keyshortcuts="/" aria-label="搜索全部 Skill"><svg class="icon"><use href="#i-search"/></svg>搜索 Skill <kbd>/</kbd></button>
     </div>
-    <div id="panel-priority" class="sheet" role="tabpanel" aria-labelledby="tab-priority"></div>
-    <div id="panel-plugins" class="sheet" role="tabpanel" aria-labelledby="tab-plugins" hidden></div>
-    <div id="panel-all" class="sheet" role="tabpanel" aria-labelledby="tab-all" hidden>
+    <div id="panel-priority" role="tabpanel" aria-labelledby="tab-priority"></div>
+    <div id="panel-plugins" role="tabpanel" aria-labelledby="tab-plugins" hidden></div>
+    <div id="panel-all" role="tabpanel" aria-labelledby="tab-all" hidden>
       <div class="toolbar">
-        <label class="search"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="query" placeholder="搜索名称、说明、插件或客户端" aria-label="搜索 Skill" autocomplete="off"></label>
+        <label class="search"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="query" placeholder="名称、说明、插件或客户端" aria-label="搜索 Skill" autocomplete="off"></label>
         <div id="quick-filters" class="segment" role="group" aria-label="快捷筛选">
           <button data-q="all" aria-pressed="true">全部</button>
           <button data-q="attention" aria-pressed="false">需处理</button>
@@ -95,15 +99,20 @@ __ICONS__
       <div class="pager" id="pager"></div>
     </div>
   </section>
-  <aside id="advice" class="sheet" tabindex="-1">
-    <div class="between"><h2>选卷跑分</h2><button id="copy-bench" class="btn primary"><svg class="icon"><use href="#i-copy"/></svg>复制问 AI 跑分</button></div>
+  <aside id="advice" class="sheet" tabindex="-1" aria-labelledby="suite-title">
+    <h2 id="suite-title"><svg class="icon" aria-hidden="true"><use href="#i-bench"/></svg>选卷跑分</h2>
+    <p class="suite-tip">开关 Skill 各跑一轮，对比得分和用量。<br>时间按串行估算，确认后才会运行。</p>
     <div id="bench-dims" role="group" aria-label="选择跑分领域"></div>
-    <p id="suggestion" aria-live="polite"></p>
+    <div class="bench-choice">
+      <p id="suggestion" aria-live="polite"></p>
+      <button id="copy-bench" class="btn primary"><svg class="icon"><use href="#i-copy"/></svg>复制问 AI 跑分</button>
+    </div>
     <details class="info-row">
       <summary>跑分说明</summary>
       <p>同一模型开、关 Skill 各做一次，比较成绩、耗时和用量。选卷只生成提问，回原对话确认后才会运行。跑分会在本机临时目录执行模型生成的代码，请避开存有敏感信息的环境。</p>
     </details>
   </aside>
+  </div>
   <footer>
     <details class="info-row">
       <summary>数据范围与统计方法</summary>

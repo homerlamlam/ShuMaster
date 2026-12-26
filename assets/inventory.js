@@ -80,6 +80,7 @@ function paged(host, items, render, pager = null) {
 
 function advice(r) {
   if (!current) return '旧版数据，请重新扫描后再决定。'
+  if (data.sanitized && stale(r)) return '超过 90 天无记录，请在原报告核对。'
   if (r.disable_path) return '移入停用目录观察两周，随时可以移回。'
   if (r.group === '插件') return '随插件 ' + r.plugin + ' 整体管理，勿单独删除。'
   if (r.group === '项目') return '随项目管理，请先核对团队规范。'
@@ -92,6 +93,7 @@ function advice(r) {
 
 function skillDetail(node,r) {
   const body = add(node,'div','','detail')
+  const locationLabel = path => data.sanitized ? path.replace(/^<USER_HOME> · /, '') : path
   const steps = add(body,'div','','steps')
   steps.setAttribute('aria-label','三步状态')
   const visibility = r.visibility === '去简介可见' ? '只见名称' : r.visibility || '未知'
@@ -127,7 +129,7 @@ function skillDetail(node,r) {
     for (const issue of r.issues || []) add(issues,'p',issue.replace('简介偏长','说明偏长'))
     if (r.copies > 1) add(issues,'p','有 ' + r.copies + ' 份内容相同的 SKILL.md，附属脚本可能不同。')
     for (const peer of r.shadow_peers || []) {
-      add(issues,'p','同名' + (peer.hash_same ? '且内容相同' : '但内容不同') + ' · ' + peer.clients.join('/') + ' · ' + peer.path)
+      add(issues,'p','同名' + (peer.hash_same ? '且内容相同' : '但内容不同') + ' · ' + peer.clients.join('/') + ' · ' + locationLabel(peer.path))
     }
   }
   if (r.quality_tips?.length) {
@@ -143,6 +145,10 @@ function skillDetail(node,r) {
     if (bm.note) add(cell, 'p', bm.note, 'muted')
   }
   if (r.description && r.description !== r.intro) row('原文', r.description)
+  if (data.sanitized) {
+    row('来源', [r.group, r.plugin, locationLabel(r.path), '路径已隐藏'].filter(Boolean).join(' · '))
+    return
+  }
   const path = row('路径', [r.group, r.plugin].filter(Boolean).join(' · '))
   add(path,'code',r.path)
   if (r.configured_enabled === false || r.clients?.some(c => c === 'VS Code' || c === 'Claude Desktop')) return
@@ -286,7 +292,8 @@ function priority() {
   if (optActions.length) {
     const card = add(host, 'div', '', 'opt-summary')
     const head = add(card, 'div', '', 'between')
-    add(head, 'b', '一键优化方案')
+    const title = add(head, 'b', '优化建议')
+    title.prepend(icon('list'))
     copyButton(head, () => {
       const lines = ['请按优先级帮我执行以下本机 Skill 优化方案（任何文件改动或停用前都必须先给我看清单/diff，等我确认后再执行）：']
       for (const act of optActions) lines.push(act.priority + ' · ' + act.title + '（' + act.impact + '）')
@@ -399,15 +406,18 @@ function showPlugins() {
     if (!members.has(r.plugin)) members.set(r.plugin,[])
     members.get(r.plugin).push(r)
   }
-  add(host,'p','按候选文本估值排序。请按插件整体管理，勿单独删除内部文件。','muted plugin-tip')
+  add(host,'p','按文本估算量从高到低排列。请整体管理插件，勿单独删除内部文件。','muted plugin-tip')
   for (const [name, item] of entries) {
     const node = add(host,'details','','plugin-row')
     node.dataset.plugin = name
     pluginNodes.set(name,node)
     const s = add(node,'summary')
+    const mark = add(s, 'span', '', 'mark plain')
+    mark.append(icon('plug'))
     const label = add(s,'span','','row-text')
     add(label,'b',name)
-    add(label,'span',item.count + ' 个 Skill · 近 30 天 ' + item.recent + ' 个 · 累计 ' + item.used + ' 个' + (item.last ? ' · 最近 ' + item.last : ''),'desc')
+    const note = add(label,'span',item.count + ' 个 Skill，近 30 天使用 ' + item.recent + ' 个，累计 ' + item.used + ' 个','desc')
+    if (item.last) add(note, 'span', '最近 ' + item.last, 'last-used')
     add(s,'span','约 ' + count(item.est_tokens) + ' Tokens','meta')
     add(s,'span',item.used ? '有记录' : item.leads ? '仅线索' : item.unknown ? '历史未知' : '未匹配',item.used ? 'pill good' : 'pill')
     add(s,'i','','chevron')

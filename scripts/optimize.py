@@ -3,16 +3,16 @@
 import datetime as dt
 import hashlib
 import os
-import shutil
+import stat
 import uuid
 from collections import defaultdict
 from pathlib import Path
 
 if __package__:
-    from .local_io import read_json, write_json
+    from .local_io import exclusive, read_json, write_json
     from .local_profile import MAX_BYTES
 else:
-    from local_io import read_json, write_json
+    from local_io import exclusive, read_json, write_json
     from local_profile import MAX_BYTES
 
 BASE = Path(__file__).resolve().parents[1]
@@ -51,6 +51,19 @@ def _canonical_rank(row: dict):
     )
 
 
+def _unchanged(path: Path, digest: str, *, standalone=False) -> bool:
+    """A saved scan (or a preview) can outlive a file or its directory."""
+    try:
+        if (path.name != "SKILL.md" or path.resolve(strict=True) != path.absolute()
+                or not path.is_file() or (standalone and list(path.parent.iterdir()) != [path])):
+            return False
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_BYTES + 1)
+        return len(raw) <= MAX_BYTES and hashlib.sha256(raw).hexdigest() == digest
+    except (OSError, RuntimeError):
+        return False
+
+
 def find_removable_duplicates(rows: list[dict]) -> list[tuple[dict, dict]]:
     """Only plain, same-scope standalone folders can enter a duplicate preview."""
     by_hash = defaultdict(list)
@@ -64,16 +77,7 @@ def find_removable_duplicates(rows: list[dict]) -> list[tuple[dict, dict]]:
         # Roo Code mode directories are independent invocation scopes.
         if path.parent.parent.name.casefold().startswith("skills-"):
             continue
-        try:
-            if (path.name != "SKILL.md" or path.resolve(strict=True) != path.absolute()
-                    or not path.is_file() or list(path.parent.iterdir()) != [path]):
-                continue
-            # Saved scans may outlive either copy. Only group unchanged files.
-            with path.open("rb") as stream:
-                raw = stream.read(MAX_BYTES + 1)
-            if len(raw) > MAX_BYTES or hashlib.sha256(raw).hexdigest() != row["hash"]:
-                continue
-        except (OSError, RuntimeError):
+        if not _unchanged(path, row["hash"], standalone=True):
             continue
         by_hash[row["hash"], row["name"], tuple(row["clients"])].append(row)
     pairs = []
@@ -283,8 +287,9 @@ def plan_disable(audit: dict, *, paths=None, names=None, duplicates: bool = Fals
     selected = []
     skipped = []
     seen_sources = set()
+    keep_paths = set()
 
-    def consider(row, reason):
+    def consider(row, reason, keeper=None):
         src_file = Path(row["path"])
         src_dir = src_file.parent
         key = _norm_cmp(src_dir)
@@ -292,6 +297,10 @@ def plan_disable(audit: dict, *, paths=None, names=None, duplicates: bool = Fals
             return
         seen_sources.add(key)
         group = row.get("group", "")
+        if key in keep_paths:
+            skipped.append(dict(name=row["name"], path=str(src_dir), group=group,
+                                reason="这是本次去重需要保留的副本，不能同时移出。"))
+            return
         if row.get("single_file") or row.get("managed") or src_file.name != "SKILL.md":
             skipped.append(dict(name=row["name"], path=str(src_file), group=group,
                                 reason="非独立 Skill 目录，请通过对应客户端管理。"))
@@ -304,19 +313,27 @@ def plan_disable(audit: dict, *, paths=None, names=None, duplicates: bool = Fals
                 "reason": f"仅支持可逆停用「个人」Skill；{group} Skill 请按所属客户端/插件/仓库管理。",
             })
             return
-        if not src_dir.exists() and not src_dir.is_symlink():
+        if not _unchanged(src_file, row.get("hash")):
             skipped.append({
                 "name": row.get("name", ""),
                 "path": str(src_dir),
                 "group": group,
-                "reason": "源目录不存在或已移动。",
+                "reason": "入口文档已更改、缺失或指向其他位置，请重新体检。",
             })
             return
         dest = _safe_disable_dest(src_dir)
+        try:
+            _, _, identity = _check_move(dict(source=str(src_dir), destination=str(dest)), False)
+        except (OSError, ValueError, RuntimeError) as exc:
+            skipped.append(dict(name=row["name"], path=str(src_dir), group=group, reason=str(exc)))
+            return
         selected.append({
             "name": row.get("name", ""),
             "source": str(src_dir),
             "destination": str(dest),
+            "hash": row["hash"],
+            "directory_id": identity,
+            "keeper": keeper,
             "est_tokens": int(row.get("est_tokens") or 0),
             "reason": reason,
         })
@@ -325,7 +342,8 @@ def plan_disable(audit: dict, *, paths=None, names=None, duplicates: bool = Fals
         skipped.append(dict(name="", path="", group="", reason="请重新体检后再判断副本。"))
     elif duplicates:
         for row, keeper in find_removable_duplicates(rows):
-            consider(row, f"与 {keeper['path']} 入口文档相同，请核对路径和策略")
+            keep_paths.add(_norm_cmp(Path(keeper["path"]).parent))
+            consider(row, f"与 {keeper['path']} 入口文档相同，请核对路径和策略", keeper["path"])
 
     for name in sorted(wanted_names):
         matches = [r for r in rows if name in {r["name"].casefold(),
@@ -352,116 +370,159 @@ def _undo_path(health_dir: Path) -> Path:
     return Path(health_dir) / UNDO_FILE
 
 
+def _directory_id(path: Path) -> list[int]:
+    info = path.stat()
+    if not stat.S_ISDIR(info.st_mode) or path.resolve(strict=True) != path:
+        raise ValueError(f"目录不独立或路径已重定向：{path}")
+    return [info.st_dev, info.st_ino]
+
+
+def _paths(op: dict) -> tuple[Path, Path]:
+    original, backup = Path(op["source"]), Path(op["destination"])
+    expected = original.parent.parent / (original.parent.name + "-disabled")
+    if (not original.is_absolute() or not original.name or not original.parent.name
+            or ".." in original.parts or backup.parent != expected
+            or not (backup.name == original.name or backup.name.startswith(original.name + "-"))):
+        raise ValueError("停用记录的目录不匹配，请核对原始记录。")
+    return original, backup
+
+
 def _load_undo(health_dir: Path) -> list[dict]:
-    p = _undo_path(health_dir)
-    if not p.is_file():
-        return []
+    """Never turn an unreadable recovery log into an empty one."""
+    path = _undo_path(health_dir)
+    if path.is_symlink():
+        raise ValueError(f"还原记录不能是链接：{path}")
     try:
-        data = read_json(p)
-        return data if isinstance(data, list) else []
-    except (OSError, ValueError, TypeError):
+        log = read_json(path)
+    except FileNotFoundError:
         return []
+    except ValueError as exc:
+        raise ValueError(f"还原记录损坏，已停止操作：{path}") from exc
+    if not isinstance(log, list):
+        raise ValueError(f"还原记录格式错误：{path}")
+    seen = set()
+    for op in log:
+        if (not isinstance(op, dict)
+                or not all(isinstance(op.get(k), str) and op[k]
+                           for k in ("id", "name", "source", "destination"))
+                or type(op.get("restored")) is not bool or op["id"] in seen):
+            raise ValueError(f"还原记录不完整或编号重复：{path}")
+        seen.add(op["id"])
+        original, backup = _paths(op)
+        if op.get("moving"):
+            # An interruption can occur on either side of the atomic rename.
+            # Reconcile in memory. A preview must never rewrite the journal.
+            for folder in (original, backup):
+                try:
+                    if _directory_id(folder) == op.get("directory_id"):
+                        op["restored"] = folder == original
+                        op.pop("moving")
+                        break
+                except (FileNotFoundError, ValueError):
+                    continue
+    return log
+
+
+def _check_move(op: dict, restore: bool) -> tuple[Path, Path, list[int]]:
+    original, backup = _paths(op)
+    src, dst = (backup, original) if restore else (original, backup)
+    identity = _directory_id(src)
+    if op.get("moving") or identity != op.get("directory_id", identity):
+        raise ValueError(f"目录已变更，请人工核对：{src}")
+    if dst.parent.resolve() != dst.parent:
+        raise ValueError(f"目标目录已重定向：{dst.parent}")
+    try:
+        dst.lstat()
+    except FileNotFoundError:
+        return src, dst, identity
+    raise FileExistsError(f"目标已存在：{dst}")
+
+
+def _apply(plan: dict, health_dir: Path, *, restore: bool) -> dict:
+    health_dir = Path(health_dir)
+    journal = _undo_path(health_dir)
+    done, errors = [], []
+    result = {"dry_run": False, "errors": errors, "skipped": plan.get("skipped") or [],
+              "undo_log": str(journal), "restored" if restore else "applied": done}
+    moves = plan.get("moves") or []
+    if not moves:
+        return result
+    with exclusive(journal.with_suffix(".lock")):
+        log = _load_undo(health_dir)
+        by_id = {op["id"]: op for op in log}
+        for item in moves:
+            stamp = dt.datetime.now().isoformat(timespec="seconds")
+            try:
+                if restore:
+                    op = by_id.get(item["id"])
+                    if not op or op["restored"]:
+                        raise ValueError("还原记录已变更，请重新预览。")
+                else:
+                    op = dict(id=uuid.uuid4().hex[:10], timestamp=stamp, name=item["name"],
+                              source=item["source"], destination=item["destination"],
+                              directory_id=item.get("directory_id"), reason=item.get("reason", ""),
+                              restored=False)
+                src, dst, identity = _check_move(op, restore)
+                if restore and dict(op, directory_id=identity) != item:
+                    raise ValueError("还原记录或备份目录已变更，请重新预览。")
+                op["directory_id"] = identity
+                dst.parent.mkdir(parents=True, exist_ok=True)
+            except (OSError, RuntimeError, ValueError) as exc:
+                errors.append(dict(name=item["name"], source=item["source"], error=str(exc)))
+                continue
+
+            # Persist intent before touching the folder. Do not fall back to
+            # copy/delete or move inside an existing directory.
+            if not restore:
+                log.append(op)
+            op["moving"] = True
+            write_json(journal, log)
+            op.pop("moving")
+            try:
+                if not restore:
+                    keeper = item.get("keeper")
+                    if (not _unchanged(src / "SKILL.md", item.get("hash"), standalone=bool(keeper))
+                            or (keeper and not _unchanged(Path(keeper), item["hash"], standalone=True))):
+                        raise ValueError("入口文档或保留副本已变更，请重新体检。")
+                _check_move(op, restore)
+                src.rename(dst)
+            except (OSError, RuntimeError, ValueError) as exc:
+                if not restore:
+                    log.pop()
+                errors.append(dict(name=item["name"], source=str(src), error=str(exc)))
+            else:
+                if restore:
+                    op.update(restored=True, restored_at=stamp)
+                    done.append(dict(id=op["id"], name=op["name"], source=str(dst)))
+                else:
+                    done.append(op)
+            write_json(journal, log)
+    return result
 
 
 def apply_disable(plan: dict, health_dir: Path) -> dict:
-    """Move planned personal Skill folders to *-disabled and record undo entries."""
-    moves = plan.get("moves") or []
-    if not moves:
-        return {"applied": [], "errors": [], "dry_run": False, "undo_log": str(_undo_path(health_dir))}
-    health_dir = Path(health_dir)
-    health_dir.mkdir(parents=True, exist_ok=True)
-    log = _load_undo(health_dir)
-    applied = []
-    errors = []
-    stamp = dt.datetime.now().isoformat(timespec="seconds")
-    for item in moves:
-        src = Path(item["source"])
-        dst = Path(item["destination"])
-        try:
-            if not src.exists() and not src.is_symlink():
-                raise FileNotFoundError(f"源目录不存在：{src}")
-            if dst.exists() or dst.is_symlink():
-                raise FileExistsError(f"目标已存在：{dst}")
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(src), str(dst))
-            op = {
-                "id": uuid.uuid4().hex[:10],
-                "timestamp": stamp,
-                "name": item["name"],
-                "source": str(src),
-                "destination": str(dst),
-                "reason": item.get("reason", ""),
-                "restored": False,
-            }
-            log.append(op)
-            applied.append(op)
-        except OSError as exc:
-            errors.append({"name": item["name"], "source": str(src), "error": str(exc)})
-    write_json(_undo_path(health_dir), log)
-    return {
-        "dry_run": False,
-        "applied": applied,
-        "errors": errors,
-        "skipped": plan.get("skipped") or [],
-        "undo_log": str(_undo_path(health_dir)),
-    }
+    return _apply(plan, health_dir, restore=False)
 
 
 def plan_restore(health_dir: Path, *, op_id: str | None = None, last: bool = False, restore_all: bool = False) -> dict:
-    log = _load_undo(health_dir)
-    pending = [op for op in log if isinstance(op, dict) and not op.get("restored")]
+    pending = [op for op in _load_undo(health_dir) if not op["restored"]]
     if op_id:
-        targets = [op for op in pending if op.get("id") == op_id]
+        targets = [op for op in pending if op["id"] == op_id]
     elif last:
-        targets = [pending[-1]] if pending else []
-    elif restore_all:
-        targets = pending
+        targets = pending[-1:]
     else:
         targets = pending
-    moves = []
-    skipped = []
+    moves, skipped = [], []
     for op in targets:
-        src = Path(op["destination"])
-        dst = Path(op["source"])
-        if not src.exists() and not src.is_symlink():
-            skipped.append({"id": op["id"], "name": op["name"], "reason": f"停用目录已不存在：{src}"})
-            continue
-        if dst.exists() or dst.is_symlink():
-            skipped.append({"id": op["id"], "name": op["name"], "reason": f"原位置已有同名目录：{dst}"})
-            continue
-        moves.append(op)
-    return {
-        "dry_run": True,
-        "pending_count": len(pending),
-        "moves": moves,
-        "skipped": skipped,
-    }
+        try:
+            _, _, identity = _check_move(op, restore=True)
+        except (OSError, RuntimeError, ValueError) as exc:
+            skipped.append(dict(id=op["id"], name=op["name"], reason=str(exc)))
+        else:
+            # Old journals have no ID. At least bind the preview to today's backup.
+            moves.append(dict(op, directory_id=identity))
+    return dict(dry_run=True, pending_count=len(pending), moves=moves, skipped=skipped)
 
 
 def apply_restore(plan: dict, health_dir: Path) -> dict:
-    health_dir = Path(health_dir)
-    log = _load_undo(health_dir)
-    by_id = {op.get("id"): op for op in log if isinstance(op, dict)}
-    restored = []
-    errors = []
-    stamp = dt.datetime.now().isoformat(timespec="seconds")
-    for op in plan.get("moves") or []:
-        src = Path(op["destination"])
-        dst = Path(op["source"])
-        try:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(src), str(dst))
-            if op["id"] in by_id:
-                by_id[op["id"]]["restored"] = True
-                by_id[op["id"]]["restored_at"] = stamp
-            restored.append({"id": op["id"], "name": op["name"], "source": str(dst)})
-        except OSError as exc:
-            errors.append({"id": op["id"], "name": op["name"], "error": str(exc)})
-    write_json(_undo_path(health_dir), log)
-    return {
-        "dry_run": False,
-        "restored": restored,
-        "errors": errors,
-        "skipped": plan.get("skipped") or [],
-        "undo_log": str(_undo_path(health_dir)),
-    }
+    return _apply(plan, health_dir, restore=True)

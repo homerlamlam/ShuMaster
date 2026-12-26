@@ -27,36 +27,62 @@
     }
   }
 
+  // Each block is one topic in the unfiltered catalog. Only the active column changes.
+  for (const domain of new Set(bank.map(topic => topic.领域))) {
+    const topics = bank.filter(topic => topic.领域 === domain);
+    const column = element('button');
+    const covered = topics.filter(topic => topic.已接入 > 0).length;
+    column.value = domain;
+    column.title = domain + '，自动评分覆盖 ' + covered + ' / ' + topics.length + ' 项';
+    column.setAttribute('aria-label', '筛选' + column.title);
+    const bars = element('span', '', 'blocks');
+    bars.setAttribute('aria-hidden', 'true');
+    for (const topic of topics) {
+      bars.append(element('i', '', topic.已接入 >= 3 ? 'ready' : topic.已接入 ? 'partial' : 'missing'));
+    }
+    const shortName = {'自然科学':'科学', '网络安全':'安全'}[domain] || domain.slice(0, 2);
+    column.append(bars, shortName);
+    column.onclick = () => {
+      $('domain').value = $('domain').value === domain ? '' : domain;
+      refresh();
+    };
+    $('chart').append(column);
+  }
+
   function card(item) {
-    const article = element('article', '', 'sheet');
+    const article = element('article');
     const meta = element('div', '', 'item-meta');
     const style = item.状态 === '已接入' ? 'good' : item.状态 === '可盲评' ? 'warn' : '';
     meta.append(element('span', item.状态, 'pill ' + style));
-    if (item.优先查看) meta.append(element('b', '优先'));
-    meta.append([item.类型, item.题库, item.题号].filter(Boolean).join(' · '));
+    if (item.优先查看) meta.append(element('span', '优先', 'pill priority'));
+    const links = element('div', '', 'sources');
     for (const [url, label] of [[item.来源, '原题'], [item.判分入口, '判分依据'], [item.原件, '本地原件']]) {
       if (!/^(https?:\/\/|\.\.\/)/i.test(url)) continue;
       const link = element('a', label + ' ↗');
       link.href = url;
       link.rel = 'noopener noreferrer';
       link.target = '_blank';
-      meta.append(link);
+      links.append(link);
     }
+    meta.append(links);
     article.append(meta, element('h3', item.题目));
-    if (item.运行编号) {
-      article.append(element('div', [item.薯大师卷号, item.运行编号].filter(Boolean).join(' / '), 'run-id'));
-    }
     const fields = element('dl');
     for (const [label, text] of [['能力', item.考查能力], ['评分', item.评分依据], ['选题', item.选题理由]]) {
       if (text) fields.append(element('dt', label), element('dd', text));
     }
     const details = element('details', '', 'info-row');
-    details.append(element('summary', '题面与任务说明'));
+    details.append(element('summary', '题面、来源与运行编号'));
     details.addEventListener('toggle', () => {
+      const source = element('dl');
+      for (const [label, text] of [['来源', [item.题库, item.类型].filter(Boolean).join(' / ')],
+        ['题号', item.题号], ['卷号', item.薯大师卷号], ['运行编号', item.运行编号]]) {
+        if (text) source.append(element('dt', label), element('dd', text));
+      }
+      details.append(source);
+      if (item.注意事项) details.append(element('p', item.注意事项));
       details.append(element('pre', item.题面或任务说明), element('p', '原件可能包含参考答案，仅供核对。'));
     }, {once: true});
     article.append(fields);
-    if (item.注意事项) article.append(element('p', item.注意事项, 'muted'));
     article.append(details);
     return article;
   }
@@ -79,7 +105,7 @@
     $('cards').replaceChildren();
     shown = 0;
     appendCards(12);
-    if (!visible.length) $('cards').append(element('p', '暂无优先记录，试试全部记录。', 'empty-state sheet'));
+    if (!visible.length) $('cards').append(element('p', '暂无优先记录，试试全部记录。', 'empty-state'));
   }
 
   function select(topic, rows, button) {
@@ -89,7 +115,7 @@
     active = topic;
     records = rows.slice().sort((a, b) =>
       Number(!!field(topic, b, '优先查看')) - Number(!!field(topic, a, '优先查看')));
-    $('eyebrow').replaceChildren(element('b', topic.编号), topic.领域 + ' · ' + topic.现状);
+    $('eyebrow').replaceChildren(topic.领域, element('b', topic.编号), element('span', topic.现状, 'pill'));
     $('name').textContent = topic.专项;
     $('description').textContent = topic.判分目标 + '。' + topic.说明;
     $('filter').replaceChildren(new Option('全部记录', ''), new Option('优先查看', '优先'));
@@ -110,27 +136,55 @@
     return topic.items.filter((_, i) => words[i].includes(query));
   }
 
+  const narrow = matchMedia('(max-width:45rem)');
+  function toggleTopics(expanded) {
+    $('topics').hidden = narrow.matches && !expanded;
+    $('switch-topic').setAttribute('aria-expanded', String(!$('topics').hidden));
+  }
+  $('switch-topic').onclick = () => toggleTopics($('topics').hidden);
+  narrow.addEventListener('change', () => toggleTopics(false));
+  toggleTopics(false);
+
   function refresh() {
     const query = $('q').value.trim().toLowerCase();
     const domain = $('domain').value;
     const state = $('state').value;
+    for (const column of $('chart').children) {
+      column.setAttribute('aria-pressed', String(column.value === domain));
+    }
     const list = document.createDocumentFragment();
+    let count = 0, group;
     for (const topic of bank) {
       if ((domain && topic.领域 !== domain) || (state && topic.现状 !== state)) continue;
       const rows = matches(topic, query);
       if (!rows.length) continue;
+      if (group !== topic.领域) {
+        group = topic.领域;
+        const heading = element('h3', group, 'between');
+        heading.append(element('span', '可测题数'));
+        list.append(heading);
+      }
+      count++;
       const button = element('button');
-      button.append(element('span', topic.编号), topic.专项,
-        element('small', topic.现状 + ' · 可测 ' + topic.已接入 + ' · 记录 ' + rows.length));
-      button.onclick = () => select(topic, rows, button);
+      button.setAttribute('aria-controls', 'right');
+      button.append(element('span', topic.编号), element('span', topic.专项), element('small', topic.已接入 + ' 题'));
+      button.title = topic.现状 + '，可测 ' + topic.已接入 + ' 题，匹配 ' + rows.length + ' 条记录';
+      button.onclick = event => {
+        select(topic, rows, button);
+        if (!event) return;
+        if (narrow.matches) {
+          toggleTopics(false);
+          $('switch-topic').focus({preventScroll: true});
+        }
+        if ($('right').getBoundingClientRect().top < 0) $('right').scrollIntoView();
+      };
       list.append(button);
     }
-    const count = list.childElementCount;
     $('count').textContent = count + ' 个专项';
-    $('right').hidden = $('topics').hidden = !count;
+    $('right').hidden = $('catalog').hidden = !count;
     $('empty').hidden = !!count;
     if (active) $('topics').scrollTop = 0;
-    list.firstElementChild?.onclick();
+    list.querySelector('button')?.onclick();
     $('topics').replaceChildren(list);
   }
   $('more').onclick = () => appendCards(20);
@@ -184,13 +238,20 @@
 
   function showTable(lines) {
     const table = element('table');
+    table.setAttribute('aria-label', '按模型和专项汇总的成绩');
     const more = element('button', '继续显示', 'btn sm');
     let start = 0;
     function append() {
       const end = Math.min(start + 2 * bank.length + (start ? 0 : 1), lines.length);
       while (start < end) {
         const row = element('tr');
-        for (const value of lines[start]) row.append(element(start ? 'td' : 'th', value));
+        if (start && lines[start][7] === '') row.className = 'unmeasured';
+        lines[start].forEach((value, i) => {
+          const cell = element(start ? 'td' : 'th', value);
+          if (start) cell.dataset.label = lines[0][i];
+          else cell.scope = 'col';
+          row.append(cell);
+        });
         table.append(row);
         start++;
       }
@@ -198,6 +259,9 @@
     }
     more.onclick = append;
     append();
+    $('measured-only').hidden = false;
+    $('measured').onchange = () => table.classList.toggle('measured', $('measured').checked);
+    $('measured').onchange();
     $('result').replaceChildren(table, more);
   }
 
@@ -206,7 +270,9 @@
     const current = ++version;
     const files = [...event.target.files];
     $('result').replaceChildren();
+    $('measured-only').hidden = true;
     $('save').disabled = true;
+    $('msg').classList.remove('error');
     $('msg').textContent = files.length ? '正在读取…' : '';
     lines = [];
     if (!files.length) return;
@@ -231,6 +297,7 @@
       $('save').disabled = !groups.size;
     } catch (err) {
       if (current !== version) return;
+      $('msg').classList.add('error');
       $('msg').textContent = err instanceof SyntaxError ? '文件格式有误，请选择 results.json。' : err.message;
     }
   };

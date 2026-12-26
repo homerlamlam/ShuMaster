@@ -25,6 +25,7 @@
 | `scripts/local_profile.py`、`scripts/overlap.py` | 分批读取 Skill 元数据、启发式引用与质量诊断、精确 Jaccard 功能重叠归组 |
 | `scripts/skill_match.py`、`scripts/optimize.py` | 零额度 Skill 题库适配度评估（高/中/低）、优化候选核对及严格可逆的移出/还原执行器 |
 | `scripts/health.py` | Token 估算、可见性判断、预算账单、脱敏导出及两次体检历史对比 |
+| `scripts/audit_share.py` | 生成分享页与分享 JSON 共用的字段子集。用同一份报告内的编号关联同名条目，保留来源与计数，不携带原始路径、文件摘要、备注、指令或告警原文 |
 | `scripts/local_io.py` | 同目录原子替换、按条流式写入报告、跨进程互斥锁和 Windows 文件占用重试 |
 | `scripts/dashboard.py`、`scripts/public_forms.py`、`assets/report.html` | 组装零外联离线体检页（`assets/report.js` 概览、`inventory.js` 清单、`runner.js` 只读选卷提问生成器） |
 | `scripts/web_report.py`、`scripts/model_catalog.py`、`scripts/run_history.py` | 供 AI 读取的结构化 `CHAT_RESULT` 摘要、模型目录探测、进度/剩余时间估算、跨项目历史发现 |
@@ -34,7 +35,8 @@
 | `scripts/antigravity.py` | **Antigravity CLI (`agy`)** 原生隔离运行器（双探针自报清单 + `.agents/skills` 同名屏蔽 + 目录级 `read_file` 权限控制） |
 | `scripts/pilot30.py`、`scripts/grade30.py`、`scripts/official.py`、`scripts/calc_sheets.py` | 任务输入快照准备、交付物隔离拷贝及本地 pytest / IronCalc / 外部领域适配器（`domain_bridge.py` / `local_trials.py`）判分 |
 | `scripts/report30.py`、`scripts/results_page.py`、`scripts/report_values.py` | 校验 XML 与配对成绩、生成离线对比报告 HTML（含零触发/短卷波动/天花板诊断提示）与 CSV |
-| `scripts/review.py`、`scripts/share.py`、`compare.py` | 生成本机私有逐题对照页（不进回传包）、1080px 暖奶油一图流 `share.png` 及多回传包离线校验对比 |
+| `scripts/check_details.py` | 用两组已核对的检查 ID 和状态解释通过率变化。保留报错、跳过和正负抵消，不重新判分 |
+| `scripts/review.py`、`scripts/share.py`、`compare.py` | 生成本机私有逐题对照页（不进回传包）、1080px 宽的一图流 `share.png` 及多回传包离线校验对比 |
 | `method/domain_page.py`、`assets/library.*` | 生成离线可浏览的扩展题库索引页 |
 
 ## 3. 离线验收与题库维护
@@ -43,11 +45,12 @@
 
 ```bash
 git status --short
-python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade test_agent_metrics test_rollout_compression test_desktop test_agy_history test_codex_receipts test_rollout_runtime
-python -B -X utf8 -m unittest discover
 git diff --cached --stat
 python -B -X utf8 scripts/rebuild_manifest.py
+git diff -- manifest.json
 git add -- manifest.json
+python -B -X utf8 -m unittest discover
+python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade test_agent_metrics test_rollout_compression test_desktop test_agy_history test_codex_receipts test_rollout_runtime test_undo test_safe_export test_check_details
 git diff --cached --check
 python -B -X utf8 -c "import doctor, run30; doctor.verify(); run30.verify_files(); print('VERIFY_OK')"
 ```
@@ -57,6 +60,11 @@ python -B -X utf8 -c "import doctor, run30; doctor.verify(); run30.verify_files(
 ```bash
 python -B -X utf8 method/audit_web.py --channel msedge
 ```
+
+### 逐项复核
+
+- 跑分完成及 `doctor.py status --id <编号>` 的 `check_changes` 按题目分差绝对值取最多 3 题。每题保留变化总数和前 3 项，`mean_contribution` 用本题未舍入分差除以整卷题数。开关两组共同跳过的检查不计分，单边跳过计入分母。报错需复核交付物和判分环境。没有明细不足以说明两份交付一致。
+- 历史查询只读已有结果。缺少逐项记录或两组条件不一致时不推断，质量分和独立奖励也不按检查数解释。新报告仅从并行检索题的两项加速检查失败断言中提取显示倍率和门槛，保存在 `speed_checks`。不把原始异常、日志或命令写入明细，不根据舍入后的数字改判。
 
 ### 视频与实战题离线验收
 
@@ -85,6 +93,8 @@ python -B -X utf8 compare.py first-return.zip second-return.zip
 ```
 
 ## 统计约定
+
+- 停用与还原共用本地进程锁。每次移动前原子写入含目录标识的记录，再核对路径并在同一文件系统内重命名。进程中断后，预览根据原位和备份处的目录标识推断移动是否完成，保留无法确认的条目供人工核对。旧版记录没有目录标识，首次还原前仍应人工核对。不要丢弃损坏的记录或直接覆盖冲突目录。进程锁仅协调共用同一份记录的薯大师实例，不能阻止第三方软件改写目录或保证断电后的磁盘状态。
 
 - `agent_metrics` 按读取端统计。entries 按适用的发现来源计算。配置启用、禁用和条件声明会重叠。listed 只认会话清单，缺快照为 null。recent 是近 30 个本地自然日内有证据的不同条目数，recent_reads 是事件数，recent_sessions 按端与会话去重。没有日志适配或无可用记录时使用 null。每行的 recent 仍为会话数，recent_reads_by_client 只保留按端计数。共享条目不能直接把各端数量相加。
 - recent_external 是读取端明确读取其他来源文件的不同条目数，已包含在该端近期数内。recent_unmapped_reads 是成功回执指向主清单之外的读取次数，不进入主清单计数。Antigravity 的 surfaces 分开报告 CLI 与桌面，sources 中 catalog_rows 是原始快照路径数，matched_entries 是匹配到的条目数，顶层 catalog_rows 是归一后的匹配并集。catalog_chars 仅为清单块正文长度，不能推断预算。

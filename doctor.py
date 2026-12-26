@@ -204,16 +204,22 @@ def main(argv=None):
         plan = optimize.plan_disable(
             audit, paths=args.path, names=args.name, duplicates=args.duplicates
         )
-        result = optimize.apply_disable(plan, BASE / "health") if args.apply else plan
+        try:
+            result = optimize.apply_disable(plan, BASE / "health") if args.apply else plan
+        except (OSError, ValueError, RuntimeError) as exc:
+            parser.error(f"停用中断，请保留还原记录并用 restore 预览核对。{exc}")
     elif args.action == "restore":
         import optimize
-        plan = optimize.plan_restore(
-            BASE / "health",
-            op_id=args.id,
-            last=args.last,
-            restore_all=args.all,
-        )
-        result = optimize.apply_restore(plan, BASE / "health") if args.apply else plan
+        try:
+            plan = optimize.plan_restore(
+                BASE / "health",
+                op_id=args.id,
+                last=args.last,
+                restore_all=args.all,
+            )
+            result = optimize.apply_restore(plan, BASE / "health") if args.apply else plan
+        except (OSError, ValueError, RuntimeError) as exc:
+            parser.error(f"还原中断，请保留还原记录并核对目录状态。{exc}")
     elif args.action == "models":
         if not args.agent:
             parser.error("Specify the current agent with --agent")
@@ -231,6 +237,7 @@ def main(argv=None):
             safe_report=str(out["report"]),
             safe_audit=str(out["audit"]),
             redacted=True,
+            share_notice="分享版仍含 Skill 和插件名称、记录日期与使用次数，外发前请人工核对。",
         )
     elif args.action == "history":
         import run_history

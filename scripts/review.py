@@ -127,8 +127,9 @@ def outputs(root, arm, task, dest, prefix):
         target = prefix + str(i) + (ext if ext in MEDIA else ".bin")
         shutil.copyfile(f, dest / target)
         size = f.stat().st_size
+        display_size = f"{size} B" if size < 1024 else f"{size / 1024:,.1f} KB"
         link = (f'<a download="{escape(f.name)}" href="{target}">下载 {escape(name)}</a>'
-                f' <small>{size / 1024:,.1f} KB</small>')
+                f' <small>{display_size}</small>')
         mime = MEDIA.get(ext, "")
         if mime.startswith(("audio/", "video/")):
             tag = mime.split("/")[0]
@@ -146,6 +147,7 @@ def outputs(root, arm, task, dest, prefix):
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 STYLE = "\n".join((ASSETS / name).read_text("utf8") for name in ("theme.css", "review.css"))
+ICONS = (ASSETS / "icons.html").read_text("utf8")
 
 
 def build(root, rows, labels):
@@ -167,12 +169,11 @@ def _pages(root, rows, labels, dest):
         if not re.fullmatch(r"[\w-]+", task):
             raise ValueError(task)
         title = escape(labels.get(task, task))
-        nav = '<nav><a href="../index.html#q%d">← 返回逐题成绩</a>' % n
-        nav += f'<span>第 {n} / {len(rows)} 题 · 仅本机可见</span>'
+        nav = '<nav><a href="../index.html#q%d">返回逐题成绩</a>' % n
         if n > 1:
-            nav += f'<a href="q{n-1}.html">上一题</a>'
+            nav += f'<a class="btn sm" rel="prev" href="q{n-1}.html">上一题</a>'
         if n < len(rows):
-            nav += f'<a href="q{n+1}.html">下一题</a>'
+            nav += f'<a class="btn sm" rel="next" href="q{n+1}.html">下一题</a>'
         nav += '</nav>'
         prompts = {a: prompt(root, a, task, r[a]) for a in ("off", "on")}
         card = Path(__file__).resolve().parents[1] / "cards" / (task + ".md")
@@ -194,22 +195,28 @@ def _pages(root, rows, labels, dest):
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <style>{STYLE}</style>
 <body class="frame">
+{ICONS}
 <header class="topbar"><b class="brand">薯大师<span class="brand-sub">逐题明细</span></b>{nav}</header>
-<div class="summary-strip"><h1>{title}</h1>
-<div class="row">关闭 <strong>{off_sc:.2f}</strong> → 开启 <strong>{on_sc:.2f}</strong>
-<span class="pill {d_cls}">{delta_label(dval)} 分</span><span class="same">{hash_txt}</span></div></div>
-<details class="prompt-box info-row"><summary>查看题目原文</summary><pre>{escape(body)}</pre></details>
+<section class="summary-strip">
+<div><div class="row context">第 {n} / {len(rows)} 题<span>仅本机可见</span></div><h1>{title}</h1></div>
+<div class="difference"><span>开启 Skill 后的分差</span><strong class="{d_cls}">{delta_label(dval)} <small>分</small></strong>
+<div class="jump"><a href="#off">关闭 {off_sc:.2f}</a><a href="#on">开启 {on_sc:.2f}</a></div></div>
+</section>
+<details class="prompt-box info-row"><summary><svg class="icon" aria-hidden="true"><use href="#i-lines"/></svg>查看题目原文<span class="same">{hash_txt}</span></summary><pre>{escape(body)}</pre></details>
 <main>"""
         for arm, label in (("off", "关闭组"), ("on", "开启组")):
             row = r[arm]
             answer = reply(root / "trace" / arm / (task + ".jsonl"))
             files = outputs(root, arm, task, dest, f"q{n}-{arm}-")
             reads = row.get("skill_records") or row.get("reads") or row.get("injected") or "无记录"
-            html += f"""<article class="sheet arm-{arm}"><h2>{label}<strong>{row['continuous']:.2f} 分</strong></h2>
-<dl class="kv"><dt>耗时</dt><dd>{row['seconds']:.1f} 秒</dd><dt>Token</dt><dd>{row['total']:,}</dd><dt>Skill 记录</dt><dd>{escape(str(reads))}</dd></dl>
-<details><summary>完整任务提示词（不含系统指令）</summary><pre>{escape(prompts[arm])}</pre></details>
-<h3>模型最终回复</h3><pre>{escape(answer)}</pre><h3>交付物与过程文件</h3>{files}</article>"""
+            html += f"""<article class="sheet arm-{arm}" id="{arm}">
+<header><h2>{label}<strong>{row['continuous']:.2f} <small>分</small></strong></h2>
+<div class="track" aria-hidden="true"><i style="width:{max(0, min(100, row['continuous'])):.4f}%"></i></div></header>
+<dl class="kv"><div><dt>耗时</dt><dd>{row['seconds']:.1f} 秒</dd></div><div><dt>Token</dt><dd>{row['total']:,}</dd></div><div><dt>Skill 记录</dt><dd>{escape(str(reads))}</dd></div></dl>
+<details class="info-row"><summary>完整任务提示词（不含系统指令）</summary><pre>{escape(prompts[arm])}</pre></details>
+<section><h3><svg class="icon" aria-hidden="true"><use href="#i-lines"/></svg>模型最终回复</h3><pre>{escape(answer)}</pre></section>
+<section><h3><svg class="icon" aria-hidden="true"><use href="#i-layer"/></svg>交付物与过程文件</h3>{files}</section></article>"""
         html += '</main><p class="foot-note">列出作答目录新增的常用媒体、文档和代码文件，不含原始输入。下载后请先检查内容。</p>' + nav.replace("<nav>", '<nav class="page-nav">') + '</body></html>'
         (dest / f"q{n}.html").write_text(html, "utf8")
-        links[task] = f'<br><a id="q{n}" href="{dest.name}/q{n}.html">查看明细 →</a>'
+        links[task] = f'<br><a id="q{n}" href="{dest.name}/q{n}.html">查看明细</a>'
     return links

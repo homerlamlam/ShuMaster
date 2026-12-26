@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 from statistics import mean, median
 from advanced import read, save
+from check_details import speed_checks
 from local_io import atomic_path
 from report_values import ARMS, NETWORK_TASKS, activations, csv_value, skill_records, topic_scores, verified_cases
 from results_page import render as render
@@ -180,6 +181,8 @@ def collect(root, arm, k, probe=None, *, provider=None):
         verified=grade["end"],
         cases=result,
     )
+    if readings := speed_checks(k, tree):
+        data["speed_checks"] = readings
     if "fraction" in grade:
         data["local_fraction"] = grade["fraction"]
     if k in papers.FIELD_TASKS:
@@ -306,7 +309,7 @@ def build(root):
                     a + "_" + k: json.dumps(v, ensure_ascii=False) if k == "metrics" else v
                     for a in ARMS
                     for k, v in r[a].items()
-                    if k != "cases"
+                    if k not in ("cases", "speed_checks")
                 },
             )
             for r in rows

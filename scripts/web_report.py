@@ -256,7 +256,9 @@ def progress(root):
                 if f.is_file() and (arm, f.stem) not in completed_files:
                     in_progress.append(f"{arm}/{f.stem}")
     done = len(completed_files)
-    item, _ = run_history.entry(root, None, run_history.FILES, {})
+    # Read the summary and check evidence from the same report revision.
+    result = run_history.data(root / "report/results.json")
+    item, _ = run_history.entry(root, None, run_history.FILES, {}, result=result)
     expected = 2 * item["count"] or None
     complete = item["status"] in ("已完成", "复判")
     cfg = run_history.data(root / "config.json")
@@ -292,6 +294,8 @@ def progress(root):
         estimated_remaining_seconds=est_remaining,
     )
     if complete:
+        from check_details import check_changes
+        res["check_changes"] = check_changes(result)
         if report_html.is_file():
             res["report"] = str(report_html)
         if share_card.is_file():
