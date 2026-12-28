@@ -1,29 +1,54 @@
 """ShuMaster native paired runner."""
 
-import argparse, hashlib, json, os, re, shutil, subprocess as sp, sys, time, zipfile
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess as sp
+import sys
+import time
+import zipfile
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from doctor import sha_file as sha, verify
-from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
+
+from doctor import sha_file as sha
+from doctor import verify
+
+sys.path.insert(0, str(Path(__file__).resolve().with_name("scripts")))
+import antigravity
+
+import advanced as a
+import domain_bridge
+import grade30
+import local_trials
+import model_catalog
+import native
+import official as o  # noqa: F401
+import papers
+import pilot30
+import platform_utils
+import report30
+import skill_choice
+from check_details import check_changes
+from local_io import atomic_path, exclusive, write_text
+from run_recovery import check_resume, isolate_failed_trials
+from skill_evidence import session_path
+from trial_records import (
+    EVIDENCE_METHODS,
+    check_skill_arm,
+    checked_session,
+    require,
+)
+from trial_records import check_trial_config as check_trial_config
+from trial_work import check_inputs, check_stop
 
 BASE = Path(__file__).resolve().parent
-sys.path.insert(0, str(BASE / "scripts"))
-import advanced as a
-import official as o  # noqa: F401
-import antigravity
-import skill_choice
-import local_trials
-import domain_bridge
-import native, pilot30, grade30, report30, papers, model_catalog, platform_utils
-from local_io import atomic_path, exclusive, write_text
-from native import require
-from skill_evidence import session_path
-from check_details import check_changes
 
 
 def verify_files():
     verify(allow_sparse=False, base=BASE)
-    papers.validate()
+    return papers.validate()
 
 
 def ensure_shared_venv(name):
@@ -33,7 +58,11 @@ def ensure_shared_venv(name):
     marker = venv_dir / ".synced"
     wanted = platform_utils.requirements_digest(req_file)
     with exclusive(venv_dir.with_suffix(".lock"), timeout=900):
-        if py.is_file() and marker.is_file() and marker.read_text("utf8").strip() == wanted:
+        if (
+            py.is_file()
+            and marker.is_file()
+            and marker.read_text("utf8").strip() == wanted
+        ):
             return venv_dir
         if not py.exists():
             sp.run(["uv", "venv", "--python", "3.12.14", str(venv_dir)], check=True)
@@ -47,7 +76,10 @@ def prepare(root, form):
         ensure_shared_venv(env)
     shutil.copyfile(form, root / "frozen.json")
     for k in a.read(form)["chosen"]:
-        if k not in domain_bridge.TASKS or not (root / "source" / k / "prompt.txt").is_file():
+        if (
+            k not in domain_bridge.TASKS
+            or not (root / "source" / k / "prompt.txt").is_file()
+        ):
             stage_task(root, k)
 
 
@@ -75,7 +107,7 @@ def codex_context(ev, requested_model=None, requested_effort=None):
         req_m in ("default", model) and req_e in ("default", effort),
         "Unexpected Codex model/effort",
     )
-    ev.update(model=model, effort=effort, method="session paths + SHA256")
+    ev.update(model=model, effort=effort, method=EVIDENCE_METHODS["codex"])
     return ev
 
 
@@ -83,18 +115,14 @@ def probes(root, runner, config, resume):
     if runner:
         ev = runner.probes()
     else:
-        if not resume:
-            a.stage(root)
+        if not resume or config.get("skill"):
+            a.stage(root, skill=config.get("skill", ""), resume=resume)
         req_m = config.get("requested_model", "default")
         req_e = config.get("effort", "default")
-        a.runtime_probes(root, model=req_m, effort=req_e)
+        inventories = a.runtime_probes(root, model=req_m, effort=req_e)
         ev = {
-            arm: codex_context(
-                a.read(root / "evidence" / ("probe" + arm + ".json")),
-                requested_model=req_m,
-                requested_effort=req_e,
-            )
-            for arm in ("on", "off")
+            arm: codex_context(item, requested_model=req_m, requested_effort=req_e)
+            for arm, item in inventories.items()
         }
         require(ev["on"]["effort"] == ev["off"]["effort"], "Unequal effort")
         config["effort"] = ev["on"]["effort"]
@@ -103,14 +131,19 @@ def probes(root, runner, config, resume):
         ev["on"]["model"] == ev["off"]["model"],
         "Probe model changed. Specify --model explicitly.",
     )
-    require(ev["off"]["count"] == 0, "Control not empty")
-    require(
-        ev["on"]["count"] > 0,
-        "No enabled skills detected. Check the selected CLI profile before spending quota.",
-    )
-    if (config.get("provider") == "claude"
-            and config.get("requested_model") not in (None, "default", "sonnet", "opus", "haiku")):
-        require(config["requested_model"] == ev["on"]["model"], "Unexpected Claude model")
+    for arm in ("off", "on"):
+        item = ev[arm]
+        check_skill_arm(config, arm, item["names"], item["count"], item)
+    if config.get("provider") == "claude" and config.get("requested_model") not in (
+        None,
+        "default",
+        "sonnet",
+        "opus",
+        "haiku",
+    ):
+        require(
+            config["requested_model"] == ev["on"]["model"], "Unexpected Claude model"
+        )
     config["model"] = ev["on"]["model"]
     if resume:
         require(
@@ -119,17 +152,20 @@ def probes(root, runner, config, resume):
             "Requested model differs",
         )
     config["inventory"] = {arm: sorted(item["names"]) for arm, item in ev.items()}
-    skill_choice.check(config.get("skill"), config["inventory"]["on"])
-    config["skills"] = native.fingerprint(config["inventory"]["on"])
-    if not runner:
-        config["skills"] = native.fingerprint(
-            [r["sha256"] for r in a.read(root / "catalog.json")]
-        )
+    if runner:
+        config["skills"] = native.fingerprint(config["inventory"]["on"])
+    else:
+        catalog = a.read(root / "catalog.json")
+        config["skills"] = native.fingerprint([r["sha256"] for r in catalog])
+        if config.get("skill"):
+            # A dashboard key can be the directory rather than the CLI name.
+            config["resolved_skill"] = catalog[0]["name"]
     config["counts"] = {arm: item["count"] for arm, item in ev.items()}
     config["evidence"] = ev["on"]["method"]
     if config["provider"] == "agy":
         print(
-            "Both agy probes wrote solve.py, ran it and verified output + Python environment."
+            "Both agy probes wrote solve.py, ran it "
+            "and verified output + Python environment."
         )
         print("Probe input tokens:", {arm: i["first_input"] for arm, i in ev.items()})
         config["skill_evidence"] = "probe_report_not_session_inventory"
@@ -148,207 +184,16 @@ def probes(root, runner, config, resume):
 
 
 def checkpoint(root, phase):
-    if (root.parent / (".stop-" + root.name)).is_file():
-        raise RuntimeError("SHU_USER_STOP")
+    check_stop(root)
     # Keep each progress line in one write when workers share stdout.
     print(f"SHU {phase}\n", end="", flush=True)
-
-
-def check_trial_config(run, ev, cfg, arm, task, *, before_probes=False):
-    """Use the same configuration checks for saved and newly completed work."""
-    require(run.get("k") == task and run.get("arm") == arm,
-            f"Wrong trial record: {arm} {task}")
-    # Codex stores the model in the rollout. trial() still validates that
-    # session after the probes, including when reusing an existing answer.
-    pending = before_probes and cfg["provider"] == "codex" and "model" not in ev
-    require(
-        run.get("model") == cfg["model"] and run.get("effort") == cfg["effort"]
-        and (pending or ev.get("model") == cfg["model"]),
-        "Model changed or fallback detected " + task,
-    )
-    require(
-        isinstance(ev.get("names"), list) and sorted(ev["names"]) == cfg["inventory"][arm]
-        and ev.get("count") == run.get("skill_count") == cfg["counts"][arm],
-        "Skill inventory drift " + arm + " " + task,
-    )
-
-
-def check_resume(root, form, *, allow_partial=False):
-    """Reject incomplete pairs before probes or other workers can spend quota."""
-    def record(path):
-        try:
-            value = a.read(path)
-        except (OSError, ValueError) as exc:
-            raise RuntimeError("Unreadable record: " + str(path.relative_to(root))) from exc
-        require(isinstance(value, dict), "Invalid record: " + path.name)
-        return value
-
-    ready = root / "ready.json"
-    require(ready.is_file() and a.read(ready) is True, "Incomplete setup. Use a new id.")
-    require(sha(root / "frozen.json") == sha(form), "Form changed")
-    cfg = record(root / "config.json")
-    sessions = set()
-    for task in a.read(form)["chosen"]:
-        name = task + ".json"
-        prompts = set()
-        inputs = None
-        for arm in ("on", "off"):
-            pre = record(root / "preflight" / arm / name)
-            require(isinstance(pre.get("inputs"), dict),
-                    f"Missing input snapshot: {arm} {task}. Use the original project version.")
-            if inputs is not None:
-                require(inputs == pre["inputs"], "Unequal initial inputs: " + task)
-            inputs = pre["inputs"]
-            require(pre.get("count") == cfg["counts"][arm], f"Skill count changed: {arm} {task}")
-            require(isinstance(pre.get("prompt"), str), f"Missing prompt: {arm} {task}")
-            digest = hashlib.sha256(pre["prompt"].encode()).hexdigest()
-            require(digest == pre.get("prompt_hash"), f"Prompt changed: {arm} {task}")
-            prompts.add(digest)
-            saved = root / "runs" / arm / name
-            evidence = root / "evidence" / arm / name
-            if allow_partial and not _is_valid_saved_trial(root, cfg, arm, task, digest):
-                continue
-            if saved.is_file():
-                run = record(saved)
-                require(
-                    run.get("exit_code") == 0 and run.get("usage") and (run.get("total") or 0) > 0
-                    and run.get("prompt_hash") == digest,
-                    f"Incomplete previous trial: {arm} {task}. Preserve it and use a new id.",
-                )
-                ev = record(evidence)
-                check_trial_config(run, ev, cfg, arm, task, before_probes=True)
-                thread = ev.get("thread")
-                require(isinstance(thread, str) and thread, f"Missing session: {arm} {task}")
-                require(thread not in sessions, f"Repeated session: {arm} {task}")
-                sessions.add(thread)
-                continue
-            trace = root / "trace" / arm
-            require(
-                (root / arm / task).is_dir() and not evidence.exists()
-                and not (root / "rejected" / arm / task).exists()
-                and not (root / "verify" / arm / "checks" / task).exists()
-                and not (root / "verify" / arm / "work" / task).exists()
-                and not any((trace / (task + ext)).exists() for ext in (".jsonl", ".stderr")),
-                f"Incomplete previous trial: {arm} {task}. Preserve it and use a new id.",
-            )
-            # Completed work is allowed to contain new and changed deliverables.
-            try:
-                actual = pilot30.input_snapshot(root / arm / task, inputs)
-            except (OSError, ValueError) as exc:
-                raise RuntimeError(f"Unexpected input files: {arm} {task}") from exc
-            require(actual == inputs, f"Changed input files: {arm} {task}")
-        require(len(prompts) == 1, "Unequal prompts: " + task)
-
-
-def _is_valid_saved_trial(root, cfg, arm, task, prompt_hash):
-    name = task + ".json"
-    saved = root / "runs" / arm / name
-    evidence = root / "evidence" / arm / name
-    if not saved.is_file() or not evidence.is_file():
-        return False
-    try:
-        run = a.read(saved)
-        ev = a.read(evidence)
-        if not (
-            isinstance(run, dict)
-            and isinstance(ev, dict)
-            and run.get("exit_code") == 0
-            and run.get("usage")
-            and (run.get("total") or 0) > 0
-            and run.get("prompt_hash") == prompt_hash
-        ):
-            return False
-        check_trial_config(run, ev, cfg, arm, task, before_probes=True)
-        thread = ev.get("thread")
-        return isinstance(thread, str) and bool(thread)
-    except (OSError, ValueError, RuntimeError, TypeError, KeyError):
-        return False
-
-
-def isolate_failed_trials(root, form):
-    """Archive partial/failed trials and re-stage clean inputs so resume can retry only them."""
-    ready = root / "ready.json"
-    require(ready.is_file() and a.read(ready) is True, "Incomplete setup. Use a new id.")
-    require(sha(root / "frozen.json") == sha(form), "Form changed")
-    require(
-        not (root.parent / (".stop-" + root.name)).is_file(),
-        "SHU_USER_STOP",
-    )
-    cfg = a.read(root / "config.json")
-    retry_stamp = time.strftime("%Y%m%d-%H%M%S") + "-" + str(time.time_ns())
-    isolated = []
-    for task in a.read(form)["chosen"]:
-        name = task + ".json"
-        for arm in ("on", "off"):
-            pre_path = root / "preflight" / arm / name
-            if not pre_path.is_file():
-                continue
-            pre = a.read(pre_path)
-            if _is_valid_saved_trial(root, cfg, arm, task, pre.get("prompt_hash")):
-                continue
-            saved = root / "runs" / arm / name
-            evidence = root / "evidence" / arm / name
-            trace_dir = root / "trace" / arm
-            traces = [trace_dir / (task + ext) for ext in (".jsonl", ".stderr")]
-            rejected = root / "rejected" / arm / task
-            work = root / arm / task
-            dirty = False
-            if isinstance(pre.get("inputs"), dict) and work.is_dir():
-                try:
-                    dirty = pilot30.input_snapshot(work, pre["inputs"]) != pre["inputs"]
-                except (OSError, ValueError):
-                    dirty = True
-            elif not work.is_dir():
-                dirty = True
-            has_partial = (
-                saved.exists()
-                or evidence.exists()
-                or rejected.exists()
-                or (root / "verify" / arm / "checks" / task).exists()
-                or (root / "verify" / arm / "work" / task).exists()
-                or any(t.exists() for t in traces)
-                or dirty
-            )
-            if not has_partial:
-                continue
-            archive = root / "rejected" / ("retry-" + retry_stamp) / arm / task
-            items = [
-                (saved, "run.json"),
-                (evidence, "evidence.json"),
-                (traces[0], "trace.jsonl"),
-                (traces[1], "trace.stderr"),
-                (rejected, "rejected"),
-                (work, "work"),
-                (root / "verify" / arm / "work" / task, "grading-work"),
-                (root / "verify" / arm / "checks" / task, "checks"),
-            ]
-            # Build and validate inputs first. A missing source or disk-full
-            # error must leave the previous work and trace exactly where they are.
-            with grade30.grade_lock(root, arm, task), TemporaryDirectory(dir=root) as tmp:
-                prepared = Path(tmp) / "prepared"
-                pilot30.prepare_work(root, arm, task, destination=prepared)
-                require(pilot30.input_snapshot(prepared, pre["inputs"]) == pre["inputs"],
-                        f"Changed input files: {arm} {task}")
-                archive.mkdir(parents=True)
-                moved = []
-                try:
-                    for item, target in items:
-                        if item.exists():
-                            item.rename(archive / target)
-                            moved.append((item, archive / target))
-                    prepared.rename(work)
-                except BaseException:
-                    for item, backup in reversed(moved):
-                        backup.rename(item)
-                    raise
-            isolated.append((arm, task))
-    return isolated
 
 
 def trial(root, runner, cfg, arm, k):
     checkpoint(root, "trial " + arm + " " + k)
     file = k + ".json"
     dest = root / "runs" / arm / file
+    pre = a.read(root / "preflight" / arm / file)
     if dest.exists():
         run = a.read(dest)
     else:
@@ -356,6 +201,7 @@ def trial(root, runner, cfg, arm, k):
             not (root / "trace" / arm / (k + ".jsonl")).exists(),
             "Incomplete previous trace. Preserve it and use a new id.",
         )
+        check_inputs(root / arm / k, pre.get("inputs"), arm, k)
         run = (
             runner.solve(arm, k)
             if runner
@@ -363,17 +209,10 @@ def trial(root, runner, cfg, arm, k):
         )
     ev = a.read(root / "evidence" / arm / file)
     if not runner:
-        codex_context(ev, requested_model=cfg.get("model"), requested_effort=cfg.get("effort"))
-    require(
-        not run["exit_code"] and run["usage"] and run["total"] > 0,
-        "Incomplete trial " + k,
-    )
-    check_trial_config(run, ev, cfg, arm, k)
-    require(
-        run["prompt_hash"] == a.read(root / "preflight" / arm / file)["prompt_hash"],
-        "Prompt changed",
-    )
-    return ev["thread"]
+        codex_context(
+            ev, requested_model=cfg.get("model"), requested_effort=cfg.get("effort")
+        )
+    return checked_session(run, ev, cfg, arm, k, pre["prompt_hash"])
 
 
 def execute(root, runner, cfg):
@@ -393,7 +232,9 @@ def execute(root, runner, cfg):
             while True:
                 # Bound the grading backlog and observe failures even when every
                 # answer worker is still busy. Do not retain completed futures.
-                while len(pending) < cfg["workers"] and len(grading) < 2 * cfg["workers"]:
+                while (
+                    len(pending) < cfg["workers"] and len(grading) < 2 * cfg["workers"]
+                ):
                     job = next(remaining, None)
                     if job is None:
                         break
@@ -409,7 +250,11 @@ def execute(root, runner, cfg):
                     require(thread not in seen, "Repeated session")
                     seen.add(thread)
                     job = pending.pop(future)
-                    print(f"{len(seen)} / {len(jobs)} {job[0]} {job[1]}\n", end="", flush=True)
+                    print(
+                        f"{len(seen)} / {len(jobs)} {job[0]} {job[1]}\n",
+                        end="",
+                        flush=True,
+                    )
                     grading.add(grader.submit(grade30.grade, root, *job))
             checkpoint(root, "grade")
         except BaseException:
@@ -417,9 +262,11 @@ def execute(root, runner, cfg):
                 f.cancel()
             if seen:
                 print(
-                    f"Run interrupted after {len(seen)} / {len(jobs)} completed answers. "
+                    f"Run interrupted after {len(seen)} / {len(jobs)} "
+                    "completed answers. "
                     f"Fix the issue and ask the user to confirm before running: "
-                    f"python -B -u run30.py resume --confirmed --retry-failed --id {root.name} ...",
+                    "python -B -u run30.py resume --confirmed "
+                    f"--retry-failed --id {root.name} ...",
                     flush=True,
                 )
             raise
@@ -439,10 +286,16 @@ def export_report(root, cfg, python=None):
 
     with (BASE / "baseline/selection.csv").open(encoding="utf-8-sig") as f:
         source = {r["task"]: r for r in csv.DictReader(f)}
-    with atomic_path(report / "selection.csv") as tmp, tmp.open("w", encoding="utf-8-sig", newline="") as f:
+    with (
+        atomic_path(report / "selection.csv") as tmp,
+        tmp.open("w", encoding="utf-8-sig", newline="") as f,
+    ):
         w = csv.DictWriter(f, fieldnames=list(next(iter(source.values()))))
         w.writeheader()
-        w.writerows(source.get(k, {"task": k, "selected": 1}) for k in a.read(root / "frozen.json")["chosen"])
+        w.writerows(
+            source.get(k, {"task": k, "selected": 1})
+            for k in a.read(root / "frozen.json")["chosen"]
+        )
     a.save(report / "config.json", {k: v for k, v in cfg.items() if k != "inventory"})
     default_py = platform_utils.venv_python(
         platform_utils.resolve_venv(root, BASE, "env")
@@ -458,7 +311,10 @@ def export_report(root, cfg, python=None):
         check=True,
     )
     result = root / (root.name + "-return.zip")
-    with atomic_path(result) as tmp, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+    with (
+        atomic_path(result) as tmp,
+        zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z,
+    ):
         for name in (
             "index.html",
             "results.json",
@@ -472,19 +328,31 @@ def export_report(root, cfg, python=None):
     print("RETURN:", result)
     results = a.read(report / "results.json")
     metrics = results["summary"]
-    print("CHAT_RESULT=" + json.dumps(dict(
-        id=root.name, agent=cfg["provider"], model=cfg["model"],
-        off=metrics["off"]["continuous"], on=metrics["on"]["continuous"],
-        delta=metrics["continuous"]["delta"], tokens={arm:metrics[arm]["total"] for arm in ("on","off")},
-        seconds=metrics["with_grading"], report=str(report / "index.html"),
-        check_changes=check_changes(results),
-        share_card=str(report / "share.png"),
-        required_outputs=["share_card"],
-        next_steps=[
-            "【必做】向用户固定输出本次跑分生成的一图流分享图（share_card）及离线详情报告（report）",
-            "可自然提示用户：后续可用 doctor.py history 查看历史跑分，或针对某一个具体 Skill（--skill <名称>）做定向复测",
-        ],
-    )), flush=True)
+    print(
+        "CHAT_RESULT="
+        + json.dumps(
+            dict(
+                id=root.name,
+                agent=cfg["provider"],
+                model=cfg["model"],
+                off=metrics["off"]["continuous"],
+                on=metrics["on"]["continuous"],
+                delta=metrics["continuous"]["delta"],
+                tokens={arm: metrics[arm]["total"] for arm in ("on", "off")},
+                seconds=metrics["with_grading"],
+                report=str(report / "index.html"),
+                check_changes=check_changes(results),
+                share_card=str(report / "share.png"),
+                required_outputs=["share_card"],
+                next_steps=[
+                    "【必做】向用户固定输出本次跑分生成的一图流分享图（share_card）及离线详情报告（report）",
+                    "可自然提示用户：后续可用 doctor.py history 查看历史跑分，"
+                    "或针对某一个具体 Skill（--skill <名称>）做定向复测",
+                ],
+            )
+        ),
+        flush=True,
+    )
 
 
 def parse_args(argv=None):
@@ -502,7 +370,9 @@ def parse_args(argv=None):
         action="store_true",
         help="Reuse the last local scan for up to 5 minutes",
     )
-    p.add_argument("--skill", default="", help="Request one installed Skill on all tasks")
+    p.add_argument(
+        "--skill", help="Enable only this Skill in ON and disable all Skills in OFF"
+    )
     p.add_argument("--model", default="default")
     p.add_argument("--effort", default="default")
     p.add_argument("--id", default=time.strftime("%Y%m%d-%H%M%S"))
@@ -517,96 +387,43 @@ def parse_args(argv=None):
     args = p.parse_args(argv)
     if args.retry_failed and args.mode != "resume":
         p.error("--retry-failed can only be used with resume")
-    if args.skill and not skill_choice.valid(args.skill):
+    if args.skill is not None and not skill_choice.valid(args.skill):
         p.error("Invalid Skill name")
+    args.skill = args.skill or ""
     if args.mode in ("run", "resume") and not args.form:
         p.error("Select a paper with --form")
     return args
 
 
-def main():
-    args = parse_args()
-    if args.mode in ("run", "resume", "probe"):
-        require(args.confirmed, "Ask for confirmation in chat before using model quota")
-        require(args.agent != "auto" and args.model != "default",
-                "Confirm a specific client and model in chat")
-    require(re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]{0,39}", args.id), "Invalid id")
-    require(
-        model_catalog.MODEL_ID.fullmatch(args.model)
-        and model_catalog.TOKEN.fullmatch(args.effort),
-        "Invalid model/effort",
-    )
-    verify_files()
+def _check_assets(args, selected):
     if args.mode in ("check", "run", "resume") and args.form:
-        selected_check = papers.read(args.form)["chosen"]
-        if any(t in local_trials.TASKS for t in selected_check):
+        if any(t in local_trials.TASKS for t in selected):
             require(
                 local_trials.PACK.is_dir(),
-                f"Form {args.form} requires private external benchmark assets (../题库说明/逐题验收/pack9) not included in the public repository. Choose a core form from `doctor.py papers` instead.",
+                f"Form {args.form} requires private external "
+                "benchmark assets (../题库说明/逐题验收/pack9) "
+                "not included in the public repository. "
+                "Choose a core form from `doctor.py papers` instead.",
             )
-        if any(t in domain_bridge.TASKS for t in selected_check):
-            has_ext = (
-                (BASE.parent / "题库说明").is_dir()
-                or bool(os.environ.get("SHU_OFF_BASE") or os.environ.get("SHU_DEV_ROOT"))
+        if any(t in domain_bridge.TASKS for t in selected):
+            has_ext = (BASE.parent / "题库说明").is_dir() or bool(
+                os.environ.get("SHU_OFF_BASE") or os.environ.get("SHU_DEV_ROOT")
             )
             require(
                 has_ext,
-                f"Form {args.form} requires private external domain assets (../题库说明) not included in the public repository. Choose a core form from `doctor.py papers` instead.",
+                f"Form {args.form} requires private external "
+                "domain assets (../题库说明) "
+                "not included in the public repository. "
+                "Choose a core form from `doctor.py papers` instead.",
             )
     if args.mode in ("run", "resume"):
-        selected = papers.read(args.form)["chosen"]
         local_trials.validate(selected)
         for task in selected:
             if task in local_trials.TASKS:
                 pilot30.read_card(BASE / "cards" / (task + ".md"))
-    root = BASE / "runs" / args.id
-    if args.mode in ("run", "resume", "probe"):
-        require(root.resolve() == root, "Invalid run directory")
-        with exclusive(root.parent / (".run-" + args.id + ".lock")):
-            return _run(args, root)
-    return _run(args, root)
 
 
-def _run(args, root):
-    if args.mode == "resume":
-        previous = a.read(root / "config.json")
-        expected = {
-            "provider": args.agent, "id": args.id, "profile": args.form,
-            "requested_model": args.model, "skill": args.skill, "workers": args.workers,
-            "bundle": sha(BASE / "manifest.json"),
-        }
-        if args.agent != "codex" or args.effort != "default":
-            expected["effort"] = args.effort
-        require(all(previous.get(k) == v for k, v in expected.items()), "Incompatible resume arguments")
-        checkpoint(root, "resume")
-        check_resume(root, papers.path(args.form), allow_partial=args.retry_failed)
-    if args.mode in ("audit", "run", "resume"):
-        import health
-
-        report = None
-        if args.mode != "audit" and args.recent_audit:
-            report = max(
-                (BASE / "health").glob("*/audit.json"),
-                key=lambda x: x.stat().st_mtime,
-                default=None,
-            )
-            if report and not (
-                0 <= time.time() - report.stat().st_mtime <= 300
-                and report.with_name("index.html").is_file()
-            ):
-                report = None
-        if report:
-            print(
-                "Using recent local scan:", report.with_name("index.html"), flush=True
-            )
-        else:
-            health.scan()
-        if args.mode == "audit":
-            return
-    profile = args.form or "screen"
-    form = papers.path(profile)
-    selected = papers.read(profile)["chosen"]
-    print("Form", profile, len(selected), "pairs", flush=True)
+def _client(args, root, profile, selected):
     agent = native.select(args.agent)
     for k in [
         "OMP_NUM_THREADS",
@@ -619,7 +436,7 @@ def _run(args, root):
         None
         if agent == "codex"
         else (antigravity.Antigravity if agent == "agy" else native.Native)(
-            root, agent, args.model, args.effort
+            root, agent, args.model, args.effort, skill=args.skill
         )
     )
     exe = native.which(agent)
@@ -645,43 +462,107 @@ def _run(args, root):
             require(flag in help_text, "Upgrade " + agent + " for " + flag)
     if args.mode != "probe":
         needed = (["git"] if not runner else []) + ["uv"]
-        if papers.needs_media(profile):
+        if papers.tasks_need_media(selected):
             needed += ["ffmpeg", "ffprobe"]
         for name in needed:
             require(
                 shutil.which(name),
                 f"Missing executable {name} (required for form {profile})",
             )
-    if args.mode == "check":
-        print("Files and programs OK. Run probe to check login and skills.")
-        return
-    if args.mode in ("run", "resume"):
-        import run_history
-        run_history.register(BASE)
-    resume = args.mode == "resume"
-    config = dict(
-        provider=agent,
+    return agent, runner, version
+
+
+def _audit(args):
+    import health
+
+    reuse = args.mode != "audit" and args.recent_audit
+    report = health.recent_report(BASE / "health", time.time()) if reuse else None
+    if report:
+        print("Using recent local scan:", report, flush=True)
+    else:
+        health.scan()
+
+
+def _configuration(args, profile, form):
+    return dict(
+        provider=args.agent,
         id=args.id,
         requested_model=args.model,
         skill=args.skill,
         effort=args.effort,
         desktop=False,
         workers=args.workers,
-        cli=version,
         profile=profile,
         form=sha(form),
         bundle=sha(BASE / "manifest.json"),
     )
+
+
+def _resume_config(args, root, config, form):
+    previous = a.read(root / "config.json")
+    # Codex resolves "default" to an actual effort during its probes.
+    resolve_effort = args.agent == "codex" and args.effort == "default"
+    require(
+        isinstance(previous, dict)
+        and all(
+            previous.get(k) == v
+            for k, v in config.items()
+            if k != "effort" or not resolve_effort
+        ),
+        "Incompatible resume arguments",
+    )
+    checkpoint(root, "resume")
+    check_resume(root, form, allow_partial=args.retry_failed)
+    return previous
+
+
+def main():
+    args = parse_args()
+    if args.mode in ("run", "resume", "probe"):
+        require(args.confirmed, "Ask for confirmation in chat before using model quota")
+        require(args.agent != "auto" and args.model != "default",
+                "Confirm a specific client and model in chat")
+    require(re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]{0,39}", args.id), "Invalid id")
+    require(
+        model_catalog.MODEL_ID.fullmatch(args.model)
+        and model_catalog.TOKEN.fullmatch(args.effort),
+        "Invalid model/effort",
+    )
+    forms = verify_files()
+    if args.mode == "audit":
+        return _audit(args)
+    selected = forms[args.form or "screen"]["chosen"]
+    _check_assets(args, selected)
+    root = BASE / "runs" / args.id
+    if args.mode in ("run", "resume", "probe"):
+        require(root.resolve() == root, "Invalid run directory")
+        with exclusive(root.parent / (".run-" + args.id + ".lock")):
+            return _run(args, root, selected)
+    return _run(args, root, selected)
+
+
+def _run(args, root, selected):
+    profile = args.form or "screen"
+    form = papers.path(profile)
+    config = _configuration(args, profile, form)
+    resume = args.mode == "resume"
+    if resume:
+        previous = _resume_config(args, root, config, form)
+    if args.mode in ("run", "resume"):
+        _audit(args)
+    print("Form", profile, len(selected), "pairs", flush=True)
+    agent, runner, version = _client(args, root, profile, selected)
+    if args.mode == "check":
+        print("Files and programs OK. Run probe to check login and skills.")
+        return
+    if args.mode in ("run", "resume"):
+        import run_history
+        run_history.register(BASE)
+    config.update(provider=agent, cli=version)
     if not resume:
         root.mkdir(parents=True)
     else:
-        old = previous
-        # Codex resolves "default" to an actual effort during its probes.
-        resolve_effort = agent == "codex" and args.effort == "default"
-        require(
-            all(old.get(k) == v for k, v in config.items() if k != "effort" or not resolve_effort),
-            "Incompatible resume arguments",
-        )
+        require(previous.get("cli") == version, "Incompatible resume arguments")
         if args.retry_failed:
             isolated = isolate_failed_trials(root, form)
             if isolated:
@@ -706,17 +587,15 @@ def _run(args, root):
     probes(root, runner, config, resume)
     checkpoint(root, "prepare")
     if resume:
-        require(config == old, "Environment changed")
+        require(config == previous, "Environment changed")
     else:
         a.save(root / "config.json", config)
     if args.mode == "probe":
         return
     if not resume:
         prepare(root, form)
-        resolved_skill = (
-            skill_choice.resolve(args.skill, config["inventory"]["on"])
-            if args.skill
-            else ""
+        resolved_skill = config.get("resolved_skill") or skill_choice.resolve(
+            args.skill, config["inventory"]["on"]
         )
         pilot30.setup(root, native=agent if runner else False, skill=resolved_skill)
         a.save(root / "ready.json", True)

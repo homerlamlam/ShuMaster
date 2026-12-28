@@ -6,11 +6,11 @@ import re
 from pathlib import Path
 
 if __package__:
-    from .health_common import actions, compound_command, result_failed
+    from .health_common import actions, compound_command, norm, result_failed
     from .health_codex import ABSOLUTE, COMPACT_ENTRY, SKILL_INJECTION
     from .local_io import file_hash, read_json
 else:
-    from health_common import actions, compound_command, result_failed
+    from health_common import actions, compound_command, norm, result_failed
     from health_codex import ABSOLUTE, COMPACT_ENTRY, SKILL_INJECTION
     from local_io import file_hash, read_json
 
@@ -19,7 +19,8 @@ class PluginFallback(ValueError):
     """A session lost the entire remote catalog, possibly exposing bundled copies."""
 
 
-def frozen_paths(root):
+def frozen_catalog(root):
+    """Return verified paths and the selection, absent in ordinary full runs."""
     entries = read_json(root / "catalog.json")
     paths = {Path(x["path"]) for x in entries}
     if len(paths) != len(entries) or any(
@@ -27,10 +28,11 @@ def frozen_paths(root):
         for x in entries
     ):
         raise ValueError("Skill inventory mismatch: frozen files changed")
-    return paths
+    target = entries[0] if len(entries) == 1 and "name" in entries[0] else None
+    return paths, target
 
 
-def _context(path):
+def _context(path, *, target=None):
     """Validate the entire JSONL, retaining only catalog text and explicit injections."""
     developer = []
     injected = []
@@ -61,6 +63,8 @@ def _context(path):
                         header = SKILL_INJECTION.match(fragment)
                         if not header or not fragment.endswith("</skill>"):
                             raise ValueError("Malformed Skill injection")
+                        if target and header[2] and norm(header[2]) != norm(target["path"]):
+                            raise ValueError("Unexpected Codex Skill injection path")
                         # The body can itself teach XML via nested <name> examples.
                         injected.append(header[1])
     context = "\n".join(developer)
@@ -116,9 +120,9 @@ def inspect_session(root, arm, events):
     if not events or not isinstance(events[0].get("thread_id"), str):
         raise ValueError("Missing session ID")
     thread = events[0]["thread_id"]
-    context, injected = _context(session_path(thread))
+    expected, target = frozen_catalog(root) if arm != "off" else (set(), None)
+    context, injected = _context(session_path(thread), target=target)
     catalog = _catalog(context)
-    expected = frozen_paths(root) if arm != "off" else set()
     actual = set(catalog)
     if actual != expected:
         remote = {p for p in expected if "openai-curated-remote" in p.parts}
@@ -136,7 +140,7 @@ def inspect_session(root, arm, events):
     reads = read_paths(events, control=arm == "off")
     if arm == "off" and (injected or reads):
         raise ValueError("Unexpected Skill access in control")
-    return {
+    evidence = {
         "thread": thread,
         "count": len(catalog),
         "path_hashes_verified": True,
@@ -144,6 +148,21 @@ def inspect_session(root, arm, events):
         "injected": injected,
         "read_paths": reads,
     }
+    if target:
+        name = target["name"]
+        aliases = {name, name.split(":", 1)[-1], Path(target["path"]).parent.name}
+        if any(value not in aliases for value in injected):
+            raise ValueError("Unexpected Codex Skill injection")
+        # Check attempted and compound reads as in the control, but count
+        # only standalone successful reads as evidence of actual use.
+        for path in read_paths(events, control=True):
+            if path.startswith("~/"):
+                path = Path.home() / path[2:]
+            if norm(path) != norm(target["path"]):
+                raise ValueError("Unexpected Codex Skill access outside selected path")
+        resolved = target.get("alias", name)
+        evidence.update(names=[resolved], confirmed=[resolved] if reads else [])
+    return evidence
 
 
 _SHELL = re.compile(

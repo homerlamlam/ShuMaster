@@ -1,17 +1,17 @@
 """Verify copies of completed trials; retain original outputs."""
 
-import sys
 import json
-import time
 import os
 import shutil
 import subprocess as sp
+import sys
+import time
 from pathlib import Path
-import advanced as a
+
 import official as o
 import platform_utils
+from grade_records import cached_grade
 from local_io import exclusive, read_json
-from report_values import verified_cases
 
 GRADED_BOOKS = {
     "weighted-gdp-calc": "gdp.xlsx",
@@ -39,6 +39,16 @@ def has_graph(path):
         return False
 
 
+def has_cached_grade(root, arm, task):
+    import domain_bridge
+
+    source = root / "source" / task
+    verifier = source / (
+        "verifier.json" if task in domain_bridge.TASKS else "verifier/test_outputs.py"
+    )
+    return cached_grade(root / "verify" / arm / "checks" / task, verifier) is not None
+
+
 def _grade(root, arm, k):
     out = root / "verify" / arm
     src = root / "source" / k / "verifier"
@@ -48,17 +58,10 @@ def _grade(root, arm, k):
     import local_trials
 
     if dest.exists():
-        try:
-            cached = read_json(dest / "score.json")
-            verified_cases(dest, cached)
-        except (FileNotFoundError, ValueError):
-            # Do not mix an incomplete grade with the next evaluation.
-            dest.rename(dest.with_name(k + ".partial-" + str(time.time_ns())))
-        else:
-            verifier = src.parent / "verifier.json" if k in domain_bridge.TASKS else src / "test_outputs.py"
-            if o.digest(verifier) != cached["verifier"]:
-                raise ValueError("Changed verifier: " + k)
+        if has_cached_grade(root, arm, k):
             return
+        # Do not mix an incomplete grade with the next evaluation.
+        dest.rename(dest.with_name(k + ".partial-" + str(time.time_ns())))
     if k in domain_bridge.TASKS:
         return domain_bridge.grade(root, arm, k, dest, work)
     if work.exists():
@@ -76,7 +79,11 @@ def _grade(root, arm, k):
         dest.mkdir(parents=True, exist_ok=True)
         local_trials.verify(k, work, dest, o.digest(src / "test_outputs.py"))
         return
-    shutil.copytree(root / arm / k, work, ignore=shutil.ignore_patterns('.gemini','.git','.agents'))
+    shutil.copytree(
+        root / arm / k,
+        work,
+        ignore=shutil.ignore_patterns(".gemini", ".git", ".agents"),
+    )
     base = Path(__file__).resolve().parents[1]
     if k in GRADED_BOOKS:
         x = GRADED_BOOKS[k]
@@ -106,7 +113,7 @@ if __name__ == "__main__":
     pending = {
         (arm, k)
         for arm in ("on", "off")
-        for k in a.read(root / "frozen.json")["chosen"]
+        for k in read_json(root / "frozen.json")["chosen"]
     }
     until = time.time() + 3600
     while pending and time.time() < until:

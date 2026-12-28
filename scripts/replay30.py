@@ -1,13 +1,16 @@
 """Reconstruct selection from the frozen native pool without using run scores."""
 
-from pathlib import Path
 import csv
 import sys
-import tri_forms as tri
-from advanced import read
+from pathlib import Path
+
+from local_io import atomic_csv
+from local_io import read_json as read
 
 
 def replay(root, banks):
+    import tri_forms as tri
+
     manifest = read(root / "frozen.json")
     pool = set(manifest["eligible"])
     (bank,) = [
@@ -21,10 +24,12 @@ def replay(root, banks):
     selected = tri.select(rows, features, 30, 4096, manifest["seed"], True)["three"]
     if [rows[i]["id"] for i in selected] != manifest["chosen"]:
         raise ValueError("Selection does not match frozen form")
-    (root / "report").mkdir(exist_ok=True)
-    with (root / "report" / "selection.csv").open(
-        "w", encoding="utf-8-sig", newline=""
-    ) as f:
+    write_selection(root / "report" / "selection.csv", rows, features, selected)
+
+
+def write_selection(target, rows, features, selected):
+    """Publish a complete row per eligible task, or keep the last export."""
+    with atomic_csv(target) as f:
         w = csv.writer(f)
         w.writerow(
             [
@@ -36,10 +41,10 @@ def replay(root, banks):
                 "corrected_skill_signal_pp2",
             ]
         )
-        for i, (p, b, m, s) in enumerate(zip(*features)):
+        for i, (row, p, b, m, s) in enumerate(zip(rows, *features, strict=True)):
             w.writerow(
                 [
-                    rows[i]["id"],
+                    row["id"],
                     int(i in selected),
                     round(100 * p, 4),
                     b,

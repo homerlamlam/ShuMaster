@@ -40,6 +40,7 @@ from local_profile import est_text_tokens, profile
 import optimize
 from overlap import find_overlap_groups
 from platform_utils import scan_path
+from scan_history import recent_report as recent_report
 from scan_cache import CACHE_VERSION, ScanCache, local_calendar
 import skill_match
 

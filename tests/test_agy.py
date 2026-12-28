@@ -1,11 +1,15 @@
 """Only synthetic data. No login, subprocess or private Skill files."""
 
 import json
-import uuid
+import tempfile
 import unittest
+import uuid
 from pathlib import Path
-from run30 import antigravity as ag, report30, execute
+from types import SimpleNamespace
 from unittest.mock import patch
+
+from run30 import antigravity as ag
+from run30 import execute, report30
 
 
 class TestAgy(unittest.TestCase):
@@ -52,6 +56,43 @@ class TestAgy(unittest.TestCase):
         self.assertEqual(u["cached_input_tokens"], 50)
         self.assertEqual(ag.inventory(text), ["demo"])
 
+    def test_invalid_turn_counts_are_not_a_single_success(self):
+        for count in (True, 1.0, "1", None, 0, 2):
+            events = self.events()
+            events[-1]["result"]["num_turns"] = count
+            raw = b"\n".join(json.dumps(e).encode() for e in events)
+            with self.subTest(count=count), self.assertRaises(RuntimeError):
+                ag.parse(raw, "m", "on")
+
+    def test_first_usage_and_distinct_file_aliases_survive_repeated_steps(self):
+        events = self.events()
+        step = events[1]["step_update"]
+        step["usage"] = {"input_tokens": 8}
+        step["tool_info"]["parameters"] = {"AbsolutePath": "demo/SKILL.md"}
+        events.insert(2, dict(step_update=dict(
+            step, usage={"input_tokens": 13}, tool_name="view_file",
+            tool_info={"parameters": {"file_path": "other/SKILL.md"}},
+        )))
+        events.insert(3, dict(step_update=dict(step, state="RUNNING")))
+        raw = b"\n".join(json.dumps(e).encode() for e in events)
+        ev, _, calls, _ = ag.parse(raw, "m", "on")
+        self.assertEqual(ev["confirmed"], ["demo", "other"])
+        self.assertEqual(ev["first_input"], 8)
+        self.assertEqual(len(calls), 2)
+
+    def test_mixed_conversation_or_unconfirmed_initialization_is_rejected(self):
+        for case in ("missing", "duplicate", "different"):
+            events = self.events()
+            if case == "missing":
+                events.pop(0)
+            elif case == "duplicate":
+                events.insert(0, events[0])
+            else:
+                events[1]["step_update"]["conversation_id"] = "other"
+            raw = b"\n".join(json.dumps(e).encode() for e in events)
+            with self.subTest(case=case), self.assertRaises(RuntimeError):
+                ag.parse(raw, "m", "on")
+
     def test_activation_alone_is_not_a_file_read(self):
         events = self.events()
         events[1]["step_update"].update(
@@ -65,9 +106,15 @@ class TestAgy(unittest.TestCase):
             ag.parse(raw, "m", "off")
 
     def test_failed_pending_and_backup_access(self):
-        for state, path in (("RUNNING", "demo/SKILL.md"), ("ERROR", "demo/SKILL.md"), ("DONE", "demo/SKILL.md.bak")):
+        for state, path in (
+            ("RUNNING", "demo/SKILL.md"),
+            ("ERROR", "demo/SKILL.md"),
+            ("DONE", "demo/SKILL.md.bak"),
+        ):
             data = self.events()
-            data[1]["step_update"].update(state=state, tool_info=dict(parameters=dict(Path=path)))
+            data[1]["step_update"].update(
+                state=state, tool_info=dict(parameters=dict(Path=path))
+            )
             raw = b"\n".join(json.dumps(e).encode() for e in data)
             with self.subTest(state=state):
                 self.assertEqual(ag.parse(raw, "m", "on")[0]["confirmed"], [])
@@ -177,7 +224,6 @@ class TestAgy(unittest.TestCase):
                     folder.rmdir()
 
     def test_on_arm_allows_skill_reads_and_off_arm_denies(self):
-        import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             skill_dir = root / ".agents/skills"
@@ -186,10 +232,14 @@ class TestAgy(unittest.TestCase):
             builtin_dir.mkdir(parents=True)
             plugin_skill_dir = root / ".gemini/config/plugins/my-plugin/skills"
             (plugin_skill_dir / "plug-skill").mkdir(parents=True)
-            (plugin_skill_dir / "plug-skill/SKILL.md").write_text("---\nname: plug-skill\ndescription: x\n---\n", "utf8")
+            (plugin_skill_dir / "plug-skill/SKILL.md").write_text(
+                "---\nname: plug-skill\ndescription: x\n---\n", "utf8"
+            )
             real_target = root / "external_skill"
             real_target.mkdir()
-            (real_target / "SKILL.md").write_text("---\nname: ext\ndescription: x\n---\n", "utf8")
+            (real_target / "SKILL.md").write_text(
+                "---\nname: ext\ndescription: x\n---\n", "utf8"
+            )
             with patch("pathlib.Path.home", return_value=root):
                 rules = ag.allow_skill_reads()
                 self.assertIn(f"read_file({skill_dir.as_posix()})", rules)
@@ -222,7 +272,9 @@ class TestAgy(unittest.TestCase):
                     wd_on = runner.root / "on/t1"
                     wd_on.mkdir(parents=True)
                     with self.assertRaisesRegex(RuntimeError, "stop-before-exec"):
-                        runner.call("on", wd_on, "hi", 10, runner.root / "trace/on/t1.jsonl")
+                        runner.call(
+                            "on", wd_on, "hi", 10, runner.root / "trace/on/t1.jsonl"
+                        )
                     on_allow = captured["settings"]["permissions"]["allow"]
                     self.assertIn("command(python solve.py)", on_allow)
                     self.assertIn(f"read_file({skill_dir.as_posix()})", on_allow)
@@ -231,10 +283,111 @@ class TestAgy(unittest.TestCase):
                     wd_off = runner.root / "off/t1"
                     wd_off.mkdir(parents=True)
                     with self.assertRaisesRegex(RuntimeError, "stop-before-exec"):
-                        runner.call("off", wd_off, "hi", 10, runner.root / "trace/off/t1.jsonl")
+                        runner.call(
+                            "off", wd_off, "hi", 10, runner.root / "trace/off/t1.jsonl"
+                        )
                     off_perms = captured["settings"]["permissions"]
                     self.assertEqual(off_perms["allow"], ["command(python solve.py)"])
-                    self.assertIn(f"read_file({skill_dir.as_posix()})", off_perms["deny"])
+                    self.assertIn(
+                        f"read_file({skill_dir.as_posix()})", off_perms["deny"]
+                    )
+
+    def targeted_runner(self, skill="Demo"):
+        home = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch("pathlib.Path.home", return_value=home))
+        self.enterContext(patch.object(ag, "which", return_value=["agy"]))
+        self.enterContext(patch.object(ag, "config_env", return_value={}))
+        self.enterContext(
+            patch.object(ag.platform_utils, "resolve_venv", return_value=home / "env")
+        )
+        for folder in (home / ".agents/skills/demo", home / ".agents/skills/other",
+                       home / ".gemini/config/plugins/suite/skills/plugin-skill"):
+            folder.mkdir(parents=True)
+            (folder / "SKILL.md").write_text("synthetic", "utf8")
+        return ag.Antigravity(home / "run", "agy", "m", "default", skill=skill)
+
+    def test_targeted_probes_and_tasks_mask_and_restrict_other_skills(self):
+        runner = self.targeted_runner()
+        skills = runner.root.parent / ".agents/skills"
+
+        def fake_run(cmd, *, cwd, stdout, **kwargs):
+            on = cwd.parent.name == "on"
+            self.assertEqual(kwargs["stdin"], ag.sp.DEVNULL)
+            self.assertEqual(kwargs["timeout"], 25 if cwd.name == "task" else 165)
+            masked = {
+                p.parent.name for p in (cwd / ".agents/skills").glob("*/SKILL.md")
+            }
+            expected = ag.BUILTINS | {"other", "plugin-skill"}
+            self.assertEqual(masked, expected if on else expected | {"demo"})
+            permissions = json.loads(cmd[cmd.index("--settings") + 1])["permissions"]
+            allowed = [f"command({ag.COMMAND})"]
+            if on:
+                allowed += ag._read_rules([skills / "demo"])
+                self.assertIn(
+                    f"read_file({skills.as_posix()}/other/*)", permissions["deny"]
+                )
+            else:
+                self.assertIn(f"read_file({skills.as_posix()}/*)", permissions["deny"])
+            self.assertEqual(permissions["allow"], allowed)
+            self.assertEqual("--disable-slash-commands" in cmd, not on)
+            events = self.events()
+            events[1]["step_update"].update(
+                tool_name="run_command",
+                tool_info=dict(parameters={"CommandLine": ag.COMMAND}),
+                usage=dict(input_tokens=80 if on else 60),
+            )
+            if (cwd / "input.txt").exists():
+                (cwd / "solve.py").touch()
+                (cwd / "ready.txt").write_text(
+                    (cwd / "input.txt").read_text()[::-1], "utf8"
+                )
+                events[-1]["result"]["response"] = '["demo"]' if on else '[]'
+            stdout.write(b"\n".join(json.dumps(e).encode() for e in events))
+            return SimpleNamespace(returncode=0)
+
+        with patch.object(ag.sp, "run", side_effect=fake_run) as run:
+            probes = runner.probes()
+            for arm, names in (("on", ["demo"]), ("off", [])):
+                self.assertEqual(probes[arm]["names"], names)
+                wd = runner.root / arm / "task"
+                wd.mkdir()
+                ev, info = runner.call(
+                    arm, wd, "question", 10, runner.root / "trace" / arm / "task.jsonl"
+                )
+                self.assertEqual(ev["names"], names)
+                self.assertEqual(info["total"], 115)
+                self.assertEqual(info["commands"], 1)
+                self.assertEqual(info["skill_count"], len(names))
+                self.assertEqual(info["seconds"], round(info["end"] - info["start"], 2))
+            (skills / "other/SKILL.md").unlink()
+            with self.assertRaisesRegex(RuntimeError, "folders changed"):
+                runner.call(
+                    "on",
+                    runner.root / "on/fresh",
+                    "question",
+                    10,
+                    runner.root / "fresh.jsonl",
+                )
+            self.assertEqual(run.call_count, 4)
+
+    def test_targeted_probe_rejects_extra_or_wrong_skill(self):
+        runner = self.targeted_runner()
+        for names in (["demo", "other"], ["other"]):
+            with self.subTest(names=names), patch.object(
+                runner, "call", return_value=(dict(names=names, count=len(names)), {})
+            ) as call:
+                with self.assertRaisesRegex(RuntimeError, "isolate"):
+                    runner.probes()
+                call.assert_called_once()
+
+    def test_unknown_target_stops_before_probes(self):
+        runner = self.targeted_runner("missing")
+        with (
+            patch.object(runner, "call") as call,
+            self.assertRaisesRegex(ValueError, "unavailable"),
+        ):
+            runner.probes()
+        call.assert_not_called()
 
 
 if __name__ == "__main__":

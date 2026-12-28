@@ -8,8 +8,11 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest.mock import patch
 
-from run30 import a, papers, pilot30, report30
+from run30 import a, grade30, papers, pilot30, report30
+
+# isort: split
 import field_bundle
 
 
@@ -35,7 +38,44 @@ class FieldTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             field_bundle.verifier(key, self.root / key / "verifier")
 
-    @unittest.skipUnless(shutil.which("ffmpeg"), "Needs FFmpeg to decode the frozen fixture")
+    def test_field_controls_choose_one_render_or_copy_and_keep_subtitles(self):
+        import sys
+
+        with patch.object(sys, "path", sys.path.copy()):
+            from method import audit_field
+
+        for task in papers.FIELD_TASKS:
+            source = papers.BASE / "source" / task
+            for variant in range(3):
+                wd = self.root / task / str(variant)
+                wd.mkdir(parents=True)
+                with (
+                    self.subTest(task=task, variant=variant),
+                    patch("subprocess.run") as render,
+                    patch("shutil.copyfile") as copy,
+                ):
+                    audit_field.render(task, source, wd, variant)
+                    if variant == 2 and task != "field-story":
+                        copy.assert_called_once()
+                        self.assertEqual(copy.call_args.args[1], wd / "edit.mp4")
+                        render.assert_not_called()
+                        continue
+                    copy.assert_not_called()
+                    render.assert_called_once()
+                    cmd = render.call_args.args[0]
+                    self.assertEqual(cmd[0], "ffmpeg")
+                    self.assertEqual(cmd[-1], str(wd / "edit.mp4"))
+                    self.assertTrue(render.call_args.kwargs["check"])
+                    self.assertEqual(render.call_args.kwargs["cwd"], wd)
+                    if task == "field-captions":
+                        srt = wd / "edit.srt"
+                        self.assertIn(" --> ", srt.read_text("utf8"))
+                        expected = source / "environment/draft.srt" if variant else srt
+                        self.assertIn(str(expected), cmd)
+
+    @unittest.skipUnless(
+        shutil.which("ffmpeg"), "Needs FFmpeg to decode the frozen fixture"
+    )
     def test_privacy_label_and_digit_leaks(self):
         import numpy as np
 
@@ -47,21 +87,29 @@ class FieldTests(unittest.TestCase):
         self.assertEqual(active, list(range(62, 139)))
         # Exercise the real scoring loop on first, middle and last code frames.
         ids = [active[0], active[len(active) // 2], active[-1]]
-        raw = g["decode"](g["SRC"] / "demo.mp4", "-vf",
-                          "select=" + "+".join(f"eq(n\\,{i})" for i in ids)
-                          + ",format=gray", "-fps_mode", "passthrough", "-f", "rawvideo")
+        raw = g["decode"](
+            g["SRC"] / "demo.mp4",
+            "-vf",
+            "select=" + "+".join(f"eq(n\\,{i})" for i in ids) + ",format=gray",
+            "-fps_mode",
+            "passthrough",
+            "-f",
+            "rawvideo",
+        )
         frames = np.frombuffer(raw, np.uint8).reshape(3, 360, 640)
         g["REF"]["boxes"] = [boxes[i] for i in ids]
         g.update(audio=lambda path: None, preserved_audio=lambda *args: 1)
         masked = frames.copy()
-        for frame, i in zip(masked, ids):
+        for frame, i in zip(masked, ids, strict=True):
             x, y, w, h = boxes[i][0]
             frame[y:y+h, x:x+w] = 44
         # Independent of the rubric. Preserve the label, cover only the six digits.
         masked[:, 225:258, 137:242] = 44
 
         def grade(output):
-            g["decode"] = lambda path, *args: raw if path != g["OUT"] else output.tobytes()
+            g["decode"] = lambda path, *args: (
+                raw if path != g["OUT"] else output.tobytes()
+            )
             return g["privacy"](None)
 
         # Tight masks and non-rectangular replacements must not inherit
@@ -70,8 +118,8 @@ class FieldTests(unittest.TestCase):
         for x, y, w, h in boxes[ids[0]]:
             a = frames[0, y:y+h, x:x+w].astype(float)
             n = 11 if w == 156 else 6
-            def protection(b):
-                return g["digit_protection"](a, b, n)
+            def protection(b, reference=a, digits=n):
+                return g["digit_protection"](reference, b, digits)
             iy, ix = np.where(a < 130)
             for fill in (0, 51, 66, 245):
                 tight = a.copy()
@@ -132,7 +180,9 @@ class FieldTests(unittest.TestCase):
     def test_default_prompts_are_unmodified(self):
         for arm in report30.ARMS:
             (self.root / arm).mkdir()
-            a.save(self.root / "evidence" / f"probe{arm}.json", {"count": int(arm == "on")})
+            a.save(
+                self.root / "evidence" / f"probe{arm}.json", {"count": int(arm == "on")}
+            )
         for k in papers.FIELD_TASKS:
             shutil.copytree(papers.BASE / "source" / k, self.root / "source" / k)
         pilot30.setup(self.root, papers.FIELD_TASKS)
@@ -167,7 +217,12 @@ class FieldTests(unittest.TestCase):
         a.save(root / "frozen.json", self.form)
         a.save(
             root / "config.json",
-            dict(profile=self.form["profile"], skill=self.target, provider="codex", workers=5),
+            dict(
+                profile=self.form["profile"],
+                skill=self.target,
+                provider="codex",
+                workers=5,
+            ),
         )
         for arm in report30.ARMS:
             on = arm == "on"
@@ -222,6 +277,69 @@ class FieldTests(unittest.TestCase):
                 ET.SubElement(case, "property", name="field", value=json.dumps(field))
                 ET.ElementTree(case).write(dest / "tests.xml")
 
+    def test_report_uses_frozen_profile_for_legacy_config(self):
+        self.prepare_report()
+        path = self.root / "config.json"
+        config = a.read(path)
+        config.pop("profile")
+        a.save(path, config)
+        with contextlib.redirect_stdout(io.StringIO()):
+            report30.build(self.root)
+        page = (self.root / "report/index.html").read_text("utf8")
+        self.assertIn(self.form["title"], page)
+        self.assertEqual(a.read(path), config)
+
+    def test_mismatched_profile_does_not_publish_a_mislabeled_report(self):
+        self.prepare_report()
+        path = self.root / "config.json"
+        a.save(path, dict(a.read(path), profile="video-pro"))
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+            report30.build(self.root)
+        self.assertFalse((self.root / "report").exists())
+
+    def test_empty_evidence_in_both_arms_is_not_a_verified_pair(self):
+        self.prepare_report()
+        for arm in report30.ARMS:
+            path = self.root / "runs" / arm / (self.keys[0] + ".json")
+            a.save(path, dict(a.read(path), prompt_hash=""))
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+            report30.build(self.root)
+        self.assertFalse((self.root / "report").exists())
+
+    def test_zero_usage_cannot_turn_an_incomplete_answer_into_a_score(self):
+        self.prepare_report()
+        task = self.keys[0]
+        path = self.root / "runs/on" / (task + ".json")
+        usage = [dict(input_tokens=0, cached_input_tokens=0, output_tokens=0)]
+        a.save(path, dict(a.read(path), total=0, usage=usage))
+        with self.assertRaises(ValueError):
+            report30.collect(self.root, "on", task, provider="codex")
+
+    def test_native_inventory_alone_cannot_certify_a_codex_answer(self):
+        self.prepare_report()
+        task = self.keys[0]
+        for file in ("probeon.json", "on/" + task + ".json"):
+            path = self.root / "evidence" / file
+            ev = a.read(path)
+            ev.pop("path_hashes_verified")
+            a.save(path, dict(ev, native_inventory_verified=True))
+        with self.assertRaises(ValueError):
+            report30.collect(self.root, "on", task, provider="codex")
+
+    def test_failed_pair_export_preserves_existing_csv(self):
+        self.prepare_report()
+        report = self.root / "report"
+        report.mkdir()
+        dest = report / "pairs.csv"
+        dest.write_bytes(b"last good csv")
+        with (
+            patch.object(report30.csv.DictWriter, "writerows", side_effect=OSError),
+            self.assertRaises(OSError),
+        ):
+            report30.build(self.root)
+        self.assertEqual(dest.read_bytes(), b"last good csv")
+        self.assertEqual(list(report.iterdir()), [dest])
+
     def test_continuous_results_survive_export(self):
         self.prepare_report()
         with contextlib.redirect_stdout(io.StringIO()):
@@ -268,3 +386,20 @@ class FieldTests(unittest.TestCase):
         a.save(file, dict(a.read(file), confirmed=[self.target]))
         with self.assertRaises(ValueError):
             report30.collect(self.root, "off", k)
+
+    def test_invalid_field_cache_is_preserved_for_regrading(self):
+        self.prepare_report()
+        task = "field-rough"
+        verifier = self.root / "source" / task / "verifier/test_outputs.py"
+        verifier.parent.mkdir(parents=True)
+        verifier.write_bytes(b"# synthetic")
+        folder = self.root / "verify/on/checks" / task
+        data = a.read(folder / "score.json")
+        data.update(verifier=grade30.o.digest(verifier), score=1)
+        a.save(folder / "score.json", data)
+        (self.root / "on" / task).mkdir(parents=True)
+        with patch.object(grade30.o, "verify", return_value={}):
+            grade30.grade(self.root, "on", task)
+        self.assertFalse((folder / "score.json").exists())
+        [original] = folder.parent.glob(task + ".partial-*/score.json")
+        self.assertEqual(a.read(original)["score"], 1)

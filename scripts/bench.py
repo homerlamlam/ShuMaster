@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 import platform_utils
+import skill_choice
 
 
 class InventoryPending(ValueError):
@@ -102,6 +103,38 @@ def visible_paths(skills):
     if not paths:
         raise ValueError("No visible Codex skills")
     return paths
+
+
+def select_skill(skills, requested):
+    """Resolve CLI names and the directory keys emitted by the audit dashboard."""
+    key = requested.casefold()
+    matches = []
+    for item in skills:
+        name = item["name"]
+        folder = Path(item["path"]).parent.name
+        aliases = {name.casefold(), name.split(":", 1)[-1].casefold()}
+        if key in aliases or (":" not in key and key == folder.casefold()):
+            matches.append((item, name if key in aliases else folder))
+    if len(matches) != 1 or not skill_choice.valid(requested):
+        raise ValueError("Selected Codex skill unavailable or ambiguous")
+    item, resolved = matches[0]
+    # A name override replaces the user's settings, so a hidden namesake
+    # must never become enabled as a side effect of keeping this name.
+    if (not item["enabled"] or not skill_choice.valid(item["name"])
+            or sum(s["name"].casefold() == item["name"].casefold() for s in skills) != 1
+            or Path(item["path"]) not in visible_paths(skills)):
+        raise ValueError("Selected Codex skill disabled, ambiguous or not visible")
+    target = {"name": item["name"], "path": item["path"]}
+    if resolved != item["name"]:
+        target["alias"] = resolved
+    return target
+
+
+def only_target(skills, target):
+    """The CLI can enable additional explicit-only skills missing from the prompt."""
+    return [(s["name"], s["path"]) for s in skills if s["enabled"]] == [
+        (target["name"], target["path"])
+    ]
 
 
 def override(skills):

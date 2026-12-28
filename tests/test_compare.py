@@ -19,19 +19,48 @@ class ComparisonTests(unittest.TestCase):
         self.csv = self.base / "comparison.csv"
         self.csv.write_bytes(b"previous comparison")
         paper = run30.papers.read("screen")
-        self.cfg = dict(id="demo", profile="screen", provider="codex", model="demo", effort="low",
-                        skills="example", counts={"on": 1, "off": 0},
-                        form=run30.sha(run30.papers.path("screen")))
+        self.cfg = dict(
+            id="demo",
+            profile="screen",
+            provider="codex",
+            model="demo",
+            effort="low",
+            skills="example",
+            counts={"on": 1, "off": 0},
+            form=run30.sha(run30.papers.path("screen")),
+        )
         rows = []
         for i, task in enumerate(paper["chosen"]):
-            record = dict(model="demo", effort="low", prompt_hash=task, total=10, seconds=1,
-                          start=i*2, end=i*2+1, verified=i*2+2, uncached_plus_output=10,
-                          verifier=run30.sha(run30.BASE / "source" / task / "verifier/test_outputs.py"))
-            rows.append(dict(task=task, on=dict(record, skill_count=1, score=0, continuous=50),
-                             off=dict(record, skill_count=0, score=100, continuous=100)))
+            record = dict(
+                model="demo",
+                effort="low",
+                prompt_hash=task,
+                total=10,
+                seconds=1,
+                start=i * 2,
+                end=i * 2 + 1,
+                verified=i * 2 + 2,
+                uncached_plus_output=10,
+                verifier=run30.sha(
+                    run30.BASE / "source" / task / "verifier/test_outputs.py"
+                ),
+            )
+            rows.append(
+                dict(
+                    task=task,
+                    on=dict(record, skill_count=1, score=0, continuous=50),
+                    off=dict(record, skill_count=0, score=100, continuous=100),
+                )
+            )
         side = dict(total=30, seconds=3, uncached_plus_output=30)
-        summary = dict(on=dict(side, score=0, continuous=50), off=dict(side, score=100, continuous=100),
-                       score={"delta": -100}, continuous={"delta": -50}, wall=5, with_grading=6)
+        summary = dict(
+            on=dict(side, score=0, continuous=50),
+            off=dict(side, score=100, continuous=100),
+            score={"delta": -100},
+            continuous={"delta": -50},
+            wall=5,
+            with_grading=6,
+        )
         self.data = dict(selection=paper, rows=rows, summary=summary, agent="codex")
 
     def archive(self, name):
@@ -44,8 +73,12 @@ class ComparisonTests(unittest.TestCase):
         files = [first] if first else []
         if not empty:
             files.append(self.archive("test.zip"))
-        return subprocess.run([sys.executable, "-B", str(run30.BASE / "compare.py"), *files],
-                              cwd=self.base, capture_output=True, timeout=15)
+        return subprocess.run(
+            [sys.executable, "-B", str(run30.BASE / "compare.py"), *files],
+            cwd=self.base,
+            capture_output=True,
+            timeout=15,
+        )
 
     def assert_rejected(self, empty=False):
         result = self.compare(empty)
@@ -83,7 +116,9 @@ class ComparisonTests(unittest.TestCase):
         with self.csv.open(encoding="utf-8-sig", newline="") as stream:
             one, two = csv.DictReader(stream)
         self.assertEqual((one["run"], two["run"]), ("demo", "second"))
-        self.assertEqual((one["uncached_plus_output_on"], two["uncached_plus_output_on"]), ("30", ""))
+        self.assertEqual(
+            (one["uncached_plus_output_on"], two["uncached_plus_output_on"]), ("30", "")
+        )
 
     def test_wrong_uncached_total(self):
         self.data["summary"]["off"]["uncached_plus_output"] = 42
@@ -112,6 +147,23 @@ class ComparisonTests(unittest.TestCase):
     def test_wrong_token_total(self):
         self.data["summary"]["off"]["total"] = 0
         self.assert_rejected()
+
+    def test_boolean_summary_is_not_a_zero_score(self):
+        self.data["summary"]["on"]["score"] = False
+        self.assert_rejected()
+
+    def test_export_failure_does_not_truncate_the_previous_csv(self):
+        self.cfg["id"] = "invalid-\ud800"
+        self.assert_rejected()
+
+    def test_text_is_quoted_for_spreadsheets_but_negative_deltas_stay_numeric(self):
+        self.cfg["id"] = " -imported"
+        result = self.compare()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with self.csv.open(encoding="utf-8-sig", newline="") as stream:
+            row, = csv.DictReader(stream)
+        self.assertEqual(row["run"], "' -imported")
+        self.assertEqual(float(row["delta"]), -50)
 
     def test_changed_model_in_config(self):
         self.cfg["model"] = "another"

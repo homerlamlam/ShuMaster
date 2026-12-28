@@ -7,6 +7,7 @@ import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import quote
 
 if os.name == "nt":
     from threading import Lock
@@ -37,6 +38,35 @@ def _file_access(target, operation, *args):
             delay = min(0.01, delay * 2 + 0.0001)
 
 
+def scan_path(path) -> Path:
+    """Allow long local/UNC scan inputs without changing Windows system settings."""
+    path = Path(path)
+    if os.name != "nt":
+        return path
+    raw = str(path)
+    if raw.startswith(("\\\\?\\", "\\\\.\\")):
+        return path
+    if not path.is_absolute():
+        raw = os.path.abspath(raw)
+    # Leave space for a child file or a directory search wildcard.
+    if len(raw.encode("utf-16-le", "surrogatepass")) < 480:
+        return path
+    raw = os.path.normpath(raw)
+    if raw.startswith("\\\\"):
+        return Path("\\\\?\\UNC\\" + raw[2:])
+    return Path("\\\\?\\" + raw)
+
+
+def sqlite_snapshot_uri(path):
+    """Keep the authority empty for Windows device paths, including long UNC paths."""
+    absolute = scan_path(path).absolute()
+    raw = absolute.as_posix()
+    uri = (
+        "file://" + quote(raw, safe="/:") if raw.startswith("//") else absolute.as_uri()
+    )
+    return uri + "?mode=ro&immutable=1"
+
+
 def file_hash(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -62,6 +92,16 @@ def atomic_path(target):
         _file_access(target, os.replace, temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+@contextmanager
+def atomic_csv(target):
+    """Close the BOM-prefixed stream before publishing a complete CSV."""
+    with (
+        atomic_path(target) as tmp,
+        tmp.open("w", encoding="utf-8-sig", newline="") as stream,
+    ):
+        yield stream
 
 
 def write_text(target, text):

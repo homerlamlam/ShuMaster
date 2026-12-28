@@ -3,8 +3,8 @@
 import json
 import sys
 import zipfile
-from collections import Counter
 from contextlib import closing
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
@@ -13,7 +13,14 @@ from PIL import Image, ImageDraw, ImageFont
 import papers
 import platform_utils
 from local_io import atomic_path
-from report_values import delta_label, direction, duration, percent_change, skill_records
+from report_values import (
+    delta_label,
+    direction,
+    duration,
+    on_evidence,
+    percent_change,
+    token_label,
+)
 
 DEEP, INK, ACCENT = "#073e46", "#122f36", "#006c68"
 GOLD, MINT, CORAL = "#ffcf54", "#87edcf", "#ffa98e"
@@ -21,7 +28,8 @@ PAPER, WASH, RULE, MUTED = "#ffffff", "#f3f7f6", "#dce6e4", "#4b6468"
 
 
 def _harbour(image):
-    """Draw the mark and lighthouse at double resolution, independent of report length."""
+    """Draw the mark and lighthouse at double resolution, independent of report
+    length."""
     with closing(Image.new("RGB", (2160, 960), DEEP)) as sky:
         art = ImageDraw.Draw(sky)
 
@@ -77,37 +85,15 @@ def _harbour(image):
         image.paste(sky.resize((1080, 480), Image.Resampling.LANCZOS))
 
 
-def draw(data, out):
-    rows = data["rows"]
-    profile = data["selection"].get("profile", "pro")
-    if (
-        data["selection"] != papers.read(profile)
-        or [r["task"] for r in rows] != data["selection"]["chosen"]
-    ):
-        raise ValueError("Mismatched form")
-    m = data["summary"]
-    label = rows[0]["on"]
-    evidence = [skill_records(row["on"]) for row in rows]
-    used = Counter(name for items in evidence for name in items)
-    any_recorded = sum(bool(items) for items in evidence)
-    paired = m["continuous"]
-    diff = paired["delta"]
-    delta = delta_label(diff)
-    title = papers.title(profile)
-    client = data.get("agent", "")
-    client = {
-        "agy": "Antigravity",
-        "claude": "Claude Code",
-        "gemini": "Gemini CLI",
-        "codex": "Codex",
-    }.get(client, client)
-    model = label["model"].replace("gpt-", "GPT-").replace("-astra", " Astra")
-    skill = data.get("skill")
-    recorded = used[skill] if skill else any_recorded
+WIDTH, MARGIN = 1080, 56
+END = WIDTH - MARGIN
+INNER = END - MARGIN
+LINE_H, ROW_GAP = 46, 52
+FOOTER_HEIGHT = 158
 
-    width, margin = 1080, 56
-    end = width - margin
-    inner = end - margin
+
+def _font_loader():
+    """Use the same faces for measuring and painting, cached for one card."""
     fonts = {bold: platform_utils.find_cjk_font(bold=bold) for bold in (True, False)}
 
     @lru_cache(maxsize=48)
@@ -120,145 +106,263 @@ def draw(data, out):
         except TypeError:
             return ImageFont.load_default()
 
-    def lines(value, size, limit=inner, bold=True):
-        """Wrap long IDs at punctuation where possible, keeping all characters."""
-        face = font(size, bold)
-        value = " ".join(value.splitlines())
-        while value:
-            cut = min(len(value), limit // max(1, size // 5))
-            while cut > 1 and face.getlength(value[:cut]) > limit:
-                cut -= 1
-            if cut < len(value):
-                split = max(value.rfind(char, 0, cut) for char in "-_/ .") + 1
-                if split >= cut // 2:
-                    cut = split
-            yield value[:cut]
-            value = value[cut:]
+    return font
 
+
+def _wrap(value, size, font, limit=INNER, bold=True):
+    """Wrap long IDs at punctuation where possible, keeping all characters."""
+    face = font(size, bold)
+    value = " ".join(value.splitlines())
+    while value:
+        cut = max(1, min(len(value), limit // max(1, size // 5)))
+        while cut > 1 and face.getlength(value[:cut]) > limit:
+            cut -= 1
+        if cut < len(value):
+            split = max(value.rfind(char, 0, cut) for char in "-_/ .") + 1
+            if split and split >= cut // 2:
+                cut = split
+        yield value[:cut]
+        value = value[cut:]
+
+
+@dataclass(frozen=True)
+class _Layout:
+    target_lines: list[str]
+    meta_lines: list[str]
+    mode: str
+    records: list[tuple[list[str], int]]
+
+    @property
+    def table_y(self):
+        return 504 + 48 * len(self.target_lines) + 46 * len(self.meta_lines)
+
+    @property
+    def usage_y(self):
+        return self.table_y + 407
+
+    @property
+    def records_y(self):
+        return self.usage_y + 146
+
+    @property
+    def list_y(self):
+        return self.records_y + 138
+
+    @property
+    def footer_y(self):
+        if not self.records:
+            return self.list_y + 80
+        return self.list_y + sum(
+            LINE_H * len(parts) + ROW_GAP for parts, _ in self.records
+        )
+
+
+def _metadata(agent, label):
+    client = platform_utils.BENCHMARK_CLIENTS.get(agent, agent)
+    model = label["model"].replace("gpt-", "GPT-").replace("-astra", " Astra")
     effort = f"推理强度 {label['effort']}" if label.get("effort") else ""
-    meta = "  /  ".join(filter(None, (client, model, effort)))
-    meta_lines = list(lines(meta, 31, bold=False))
-    target_lines = list(lines(f"指定 Skill    {skill}", 34)) if skill else []
+    return "  /  ".join(filter(None, (client, model, effort)))
+
+
+def _layout(meta, skill, evidence, font):
+    """Measure variable-length sections before allocating the canvas."""
+    meta_lines = list(_wrap(meta, 31, font, bold=False))
+    target_lines = list(_wrap(f"指定 Skill    {skill}", 34, font)) if skill else []
+    used = evidence.counts
     mode = "由模型自主选择 Skill"
     ordered = sorted(used, key=lambda n: (-used[n], n))
     if skill:
-        mode = "整卷指定同一项 Skill" if skill in used else "未检测到指定项的读取或注入记录"
+        mode = (
+            "整卷指定同一项 Skill"
+            if skill in used
+            else "未检测到指定项的读取或注入记录"
+        )
         ordered = [skill] + [name for name in ordered if name != skill]
-    if sum(used.values()) > any_recorded:
+    if used.total() > evidence.recorded:
         mode += "，同一题可记录多项 Skill"
-    records = [
-        (list(lines(("指定   " if name == skill else "") + name, 33, inner - 230)), used[name])
-        for name in ordered
-    ]
+    records = []
+    for name in ordered:
+        label = ("指定   " if name == skill else "") + name
+        records.append((list(_wrap(label, 33, font, INNER - 230)), used[name]))
+    return _Layout(target_lines, meta_lines, mode, records)
 
-    # Measure the variable text sections before allocating the canvas.
-    table_y = 504 + 48 * len(target_lines) + 46 * len(meta_lines)
-    usage_y = table_y + 407
-    records_y = usage_y + 146
-    list_y = records_y + 138
-    line_h, row_gap = 46, 52
-    record_height = sum(line_h * len(parts) + row_gap for parts, _ in records)
-    footer_y = list_y + (record_height if records else 80)
-    height = footer_y + 158
 
-    with closing(Image.new("RGB", (width, height), PAPER)) as im:
-        _harbour(im)
-        d = ImageDraw.Draw(im)
+class _Card:
+    def __init__(self, image, font):
+        self.pen = ImageDraw.Draw(image)
+        self.font = font
 
-        def text(x, y, value, size, color=INK, *, limit=inner, right=False, bold=True):
-            face = font(size, bold)
-            while size > 18 and face.getlength(value) > limit:
-                size -= 1
-                face = font(size, bold)
-            d.text((x, y), value, fill=color, font=face, anchor="rt" if right else "lt")
+    def text(
+        self, x, y, value, size, color=INK, *, limit=INNER, right=False, bold=True
+    ):
+        face = self.font(size, bold)
+        while size > 18 and face.getlength(value) > limit:
+            size -= 1
+            face = self.font(size, bold)
+        anchor = "rt" if right else "lt"
+        self.pen.text((x, y), value, fill=color, font=face, anchor=anchor)
 
-        def bar(x, y, length, fraction, color, h=14):
-            d.rounded_rectangle((x, y, x + length, y + h), h // 2, RULE)
-            if fraction > 0:
-                fill = max(1, round(length * min(fraction, 1)))
-                d.rounded_rectangle((x, y, x + fill, y + h), min(h, fill) // 2, color)
+    def bar(self, x, y, length, fraction, color, h=14):
+        self.pen.rounded_rectangle((x, y, x + length, y + h), h // 2, RULE)
+        if fraction > 0:
+            fill = max(1, round(length * min(fraction, 1)))
+            self.pen.rounded_rectangle(
+                (x, y, x + fill, y + h), min(h, fill) // 2, color
+            )
 
-        text(125, 47, "薯大师", 42, PAPER)
-        d.line((279, 53, 279, 89), "#4c757b", 2)
-        text(304, 55, "配对跑分", 31, "#c5e8e5")
-        text(end, 55, f"{title}   /   {len(rows)} 题", 31, PAPER, right=True, limit=558)
-        d.line((margin, 129, end, 129), "#346269", 2)
-        text(margin, 180, "开启 Skill 后的平均分差", 37, PAPER)
+    def header(self, title, count, paired):
+        diff = paired["delta"]
+        delta = delta_label(diff)
+        self.text(125, 47, "薯大师", 42, PAPER)
+        self.pen.line((279, 53, 279, 89), "#4c757b", 2)
+        self.text(304, 55, "配对跑分", 31, "#c5e8e5")
+        self.text(
+            END, 55, f"{title}   /   {count} 题", 31, PAPER, right=True, limit=558
+        )
+        self.pen.line((MARGIN, 129, END, 129), "#346269", 2)
+        self.text(MARGIN, 180, "开启 Skill 后的平均分差", 37, PAPER)
         tone = {"up": GOLD, "down": CORAL, "tie": PAPER}[direction(diff)]
-        text(margin - 6, 250, delta, 140, tone, limit=546)
-        x = start = margin
+        self.text(MARGIN - 6, 250, delta, 140, tone, limit=546)
+        x = start = MARGIN
         n = 0
-        for key, word, color in (("win", "上升", MINT), ("tie", "持平", "#ccdfdf"),
-                                 ("loss", "下降", CORAL)):
-            d.ellipse((x, 406, x + 17, 423), color)
-            text(x + 30, 400, f"{paired[key]} 题{word}", 30, PAPER, limit=163)
+        for key, word, color in (
+            ("win", "上升", MINT),
+            ("tie", "持平", "#ccdfdf"),
+            ("loss", "下降", CORAL),
+        ):
+            self.pen.ellipse((x, 406, x + 17, 423), color)
+            self.text(x + 30, 400, f"{paired[key]} 题{word}", 30, PAPER, limit=163)
             x += 206
             n += paired[key]
-            stop = margin + round(556 * n / len(rows))
+            stop = MARGIN + round(556 * n / count)
             if stop > start:
-                d.rectangle((start, 450, stop - 1, 458), color)
+                self.pen.rectangle((start, 450, stop - 1, 458), color)
             start = stop
 
+    def metadata(self, layout):
         # Let long model and Skill names grow downwards, away from the artwork.
-        d.rectangle((0, 480, width, table_y), DEEP)
+        self.pen.rectangle((0, 480, WIDTH, layout.table_y), DEEP)
         y = 484
-        for line in target_lines:
-            text(margin, y, line, 34, MINT)
+        for line in layout.target_lines:
+            self.text(MARGIN, y, line, 34, MINT)
             y += 48
-        for line in meta_lines:
-            text(margin, y, line, 31, "#c5e8e5", bold=False)
+        for line in layout.meta_lines:
+            self.text(MARGIN, y, line, 31, "#c5e8e5", bold=False)
             y += 46
 
-        # Align both arms on the same score scale and right-align usage figures.
-        y = table_y
-        off_total, on_total = m["off"].get("total"), m["on"].get("total")
-        text(margin, y + 48, "同卷对照", 38)
-        text(end, y + 56, "逐题等权连续分，满分 100 分", 29, MUTED, right=True, bold=False)
-        text(margin, y + 130, "Skill", 29, MUTED)
-        text(442, y + 130, "平均分", 29, MUTED, right=True)
-        text(755, y + 130, "总 Token", 29, MUTED, right=True)
-        text(end, y + 130, "累计作答时间", 29, MUTED, right=True)
-        d.line((margin, y + 183, end, y + 183), RULE, 2)
-        for i, (arm, name, color) in enumerate((("off", "关闭", MUTED), ("on", "开启", ACCENT))):
+    def comparison(self, y, m):
+        self.text(MARGIN, y + 48, "同卷对照", 38)
+        self.text(
+            END,
+            y + 56,
+            "逐题等权连续分，满分 100 分",
+            29,
+            MUTED,
+            right=True,
+            bold=False,
+        )
+        self.text(MARGIN, y + 130, "Skill", 29, MUTED)
+        self.text(442, y + 130, "平均分", 29, MUTED, right=True)
+        self.text(755, y + 130, "总 Token", 29, MUTED, right=True)
+        self.text(END, y + 130, "累计作答时间", 29, MUTED, right=True)
+        self.pen.line((MARGIN, y + 183, END, y + 183), RULE, 2)
+        for i, (arm, name, color) in enumerate(
+            (("off", "关闭", MUTED), ("on", "开启", ACCENT))
+        ):
             top = y + 211 + 95 * i
             score = m[arm]["continuous"]
             tokens = m[arm].get("total")
-            text(margin, top + 6, name, 35, color)
-            text(442, top - 6, f"{score:.2f}", 46, color, right=True)
-            bar(208, top + 51, 234, score / 100, color)
-            text(755, top + 5, f"{tokens:,}" if tokens is not None else "—",
-                 36, INK, limit=278, right=True)
-            text(end, top + 5, duration(m[arm].get("seconds")), 36, INK, limit=235, right=True)
+            self.text(MARGIN, top + 6, name, 35, color)
+            self.text(442, top - 6, f"{score:.2f}", 46, color, right=True)
+            self.bar(208, top + 51, 234, score / 100, color)
+            self.text(755, top + 5, token_label(tokens), 36, INK, limit=278, right=True)
+            self.text(
+                END,
+                top + 5,
+                duration(m[arm].get("seconds")),
+                36,
+                INK,
+                limit=235,
+                right=True,
+            )
 
-        y = usage_y
-        d.rectangle((0, y, width, y + 86), WASH)
-        text(margin, y + 25, f"总 Token 变化   {percent_change(off_total, on_total)}",
-             31, ACCENT, limit=540)
-        text(end, y + 27, "开启组相对关闭组", 29, MUTED, right=True, bold=False)
-        y = records_y
-        text(margin, y, "指定项读取或激活记录" if skill else "Skill 读取或激活记录", 38)
-        text(end, y, f"{recorded} / {len(rows)} 题", 38, ACCENT, right=True)
-        text(margin, y + 62, mode, 30, MUTED, bold=False)
-        y = list_y
-        if not records:
-            text(margin, y, "本轮未检测到 Skill 读取或注入记录", 33, MUTED)
-        for parts, count in records:
+    def usage(self, y, m):
+        off_total, on_total = m["off"].get("total"), m["on"].get("total")
+        self.pen.rectangle((0, y, WIDTH, y + 86), WASH)
+        self.text(
+            MARGIN,
+            y + 25,
+            f"总 Token 变化   {percent_change(off_total, on_total)}",
+            31,
+            ACCENT,
+            limit=540,
+        )
+        self.text(END, y + 27, "开启组相对关闭组", 29, MUTED, right=True, bold=False)
+
+    def skills(self, layout, skill, recorded, size):
+        y = layout.records_y
+        self.text(
+            MARGIN, y, "指定项读取或激活记录" if skill else "Skill 读取或激活记录", 38
+        )
+        self.text(END, y, f"{recorded} / {size} 题", 38, ACCENT, right=True)
+        self.text(MARGIN, y + 62, layout.mode, 30, MUTED, bold=False)
+        y = layout.list_y
+        if not layout.records:
+            self.text(MARGIN, y, "本轮未检测到 Skill 读取或注入记录", 33, MUTED)
+        for parts, count in layout.records:
             for part in parts:
-                text(margin, y, part, 33)
-                y += line_h
-            text(end, y - line_h, f"{count} 题", 31, ACCENT, right=True)
-            bar(margin, y + 7, inner, count / len(rows), ACCENT, h=12)
-            y += row_gap
+                self.text(MARGIN, y, part, 33)
+                y += LINE_H
+            self.text(END, y - LINE_H, f"{count} 题", 31, ACCENT, right=True)
+            self.bar(MARGIN, y + 7, INNER, count / size, ACCENT, h=12)
+            y += ROW_GAP
 
-        y = footer_y
-        d.rectangle((0, y, width, height), WASH)
-        text(margin, y + 33, "每组每题各答一次，分差按未舍入的成绩计算，显示两位小数。",
-             29, MUTED, bold=False)
-        text(margin, y + 83, "分差反映本轮整套配置的表现，不能直接归因于单个 Skill。",
-             29, MUTED, bold=False)
+    def footer(self, y):
+        self.pen.rectangle((0, y, WIDTH, y + FOOTER_HEIGHT), WASH)
+        self.text(
+            MARGIN,
+            y + 33,
+            "每组每题各答一次，分差按未舍入的成绩计算，显示两位小数。",
+            29,
+            MUTED,
+            bold=False,
+        )
+        self.text(
+            MARGIN,
+            y + 83,
+            "分差反映本轮整套配置的表现，不能直接归因于单个 Skill。",
+            29,
+            MUTED,
+            bold=False,
+        )
 
+
+def draw(data, out):
+    rows = data["rows"]
+    profile = data["selection"].get("profile", "pro")
+    if (
+        data["selection"] != papers.read(profile)
+        or [r["task"] for r in rows] != data["selection"]["chosen"]
+    ):
+        raise ValueError("Mismatched form")
+    summary = data["summary"]
+    skill = data.get("skill")
+    evidence = on_evidence(rows)
+    meta = _metadata(data.get("agent", ""), rows[0]["on"])
+    font = _font_loader()
+    layout = _layout(meta, skill, evidence, font)
+    height = layout.footer_y + FOOTER_HEIGHT
+    with closing(Image.new("RGB", (WIDTH, height), PAPER)) as image:
+        _harbour(image)
+        card = _Card(image, font)
+        card.header(papers.title(profile), len(rows), summary["continuous"])
+        card.metadata(layout)
+        card.comparison(layout.table_y, summary)
+        card.usage(layout.usage_y, summary)
+        card.skills(layout, skill, evidence.for_target(skill), len(rows))
+        card.footer(layout.footer_y)
         with atomic_path(Path(out)) as tmp:
-            im.save(tmp, format="PNG", compress_level=6)
+            image.save(tmp, format="PNG", compress_level=6)
 
 
 if __name__ == "__main__":

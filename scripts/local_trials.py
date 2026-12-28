@@ -1,18 +1,22 @@
-"""Local third-party papers. Deliverables are read separately from trusted grading inputs."""
-import hashlib
+"""Local third-party papers. Deliverables are read separately from trusted grading
+inputs."""
+
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import time
-import xml.etree.ElementTree as ET
+from pathlib import Path
 
 if __package__:
     from . import platform_utils
+    from .grade_records import save_delivery
+    from .local_io import file_hash as digest
 else:
     import platform_utils
+    from grade_records import save_delivery
+    from local_io import file_hash as digest
 
 BASE = Path(__file__).resolve().parents[1]
 PACK = BASE.parent / "题库说明" / "逐题验收" / "pack9"
@@ -33,11 +37,6 @@ def grading_python():
     return sys.executable
 
 
-def digest(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
 def validate(keys):
     selected = set(keys).intersection(TASKS)
     if not selected:
@@ -52,7 +51,9 @@ def validate(keys):
                 if not shutil.which(tool):
                     raise RuntimeError("Missing media tool: " + tool)
         folder = PACK / k / "input"
-        actual = {p.relative_to(PACK).as_posix() for p in folder.rglob("*") if p.is_file()}
+        actual = {
+            p.relative_to(PACK).as_posix() for p in folder.rglob("*") if p.is_file()
+        }
         if actual != set(item["inputs"]):
             raise ValueError("Input files changed: " + k)
     py_exe = grading_python()
@@ -84,7 +85,6 @@ def deliverables(work, key):
 
 
 def verify(key, work, dest, verifier):
-    import official
     start = time.time()
     validate([key])
     if verifier != digest(BASE / "source" / key / "verifier/test_outputs.py"):
@@ -100,7 +100,9 @@ def verify(key, work, dest, verifier):
             answers = json.loads(submitted[0].read_bytes())
         except (ValueError, UnicodeError):
             answers = None
-        if not isinstance(answers, dict) or not any(answers.get(q) for q in ("q1", "q2", "q3")):
+        if not isinstance(answers, dict) or not any(
+            answers.get(q) for q in ("q1", "q2", "q3")
+        ):
             submitted = []
             result[3] = "未提交有效答案"
     if submitted:
@@ -111,19 +113,15 @@ def verify(key, work, dest, verifier):
         (dest / "log.txt").write_bytes(run.stdout + run.stderr)
         rows = [x[6:] for x in run.stdout.splitlines() if x.startswith(b"GRADE ")]
         if run.returncode or len(rows) != 1:
-            raise RuntimeError("Grading environment failed for " + key + ". See " + str(dest / "log.txt"))
+            raise RuntimeError(
+                "Grading environment failed for "
+                + key
+                + ". See "
+                + str(dest / "log.txt")
+            )
         result = json.loads(rows[0])
-    score, hits, checks, note = result
-    if not (0 <= score <= 1 and checks > 0 and 0 <= hits <= checks):
+    if not isinstance(result, list) or len(result) != 4:
         raise ValueError("Invalid grade")
-    # One stable whole-delivery case for comparison. Keep raw counts separate.
-    xml = ET.Element("testsuite", tests="1")
-    case = ET.SubElement(xml, "testcase", classname=key, name="delivery")
-    if score < 1:
-        ET.SubElement(case, "failure", message="Partial or missing delivery")
-    ET.ElementTree(xml).write(dest / "tests.xml", encoding="utf-8")
-    info = dict(passed=int(score == 1), tests=1, score=score, start=start, end=time.time(),
-                verifier=verifier, check_hits=hits, check_count=checks, note=note,
-                fraction=score if key.startswith(("exp-", "enron-")) else hits / checks)
-    official.save(dest / "score.json", info)
-    return info
+    score, hits, checks, note = result
+    return save_delivery(dest, key, score=score, verifier=verifier, start=start,
+                         note=note, counts=(hits, checks))

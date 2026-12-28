@@ -1,5 +1,4 @@
 """Adapters live outside model workspaces. Only integrated task IDs are dispatched."""
-from pathlib import Path
 import hashlib
 import json
 import math
@@ -8,6 +7,7 @@ import re
 import shutil
 import sys
 import time
+from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 ROOT = BASE / "research" / "domains"
@@ -48,9 +48,21 @@ def invoke(task, action, work):
         response = Path(tmp) / "response.json"
         cmd = [sys.executable, "-I", "-B", "-X", "utf8", str(Path(__file__).resolve()),
                task, action, str(work.absolute()), str(response)]
-        env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1",
-                   MKL_NUM_THREADS="1", NUMEXPR_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1")
-        proc = subprocess.run(cmd, cwd=module, env=env, capture_output=True, timeout=(16000 if action == "selftest" else 3900))
+        env = dict(
+            os.environ,
+            OMP_NUM_THREADS="1",
+            OPENBLAS_NUM_THREADS="1",
+            MKL_NUM_THREADS="1",
+            NUMEXPR_NUM_THREADS="1",
+            PYTHONDONTWRITEBYTECODE="1",
+        )
+        proc = subprocess.run(
+            cmd,
+            cwd=module,
+            env=env,
+            capture_output=True,
+            timeout=(16000 if action == "selftest" else 3900),
+        )
         if proc.returncode or not response.is_file():
             cause = proc.stderr.decode("utf8", errors="replace")[-800:]
             raise RuntimeError(f"{task} {action} failed: {cause}")
@@ -74,7 +86,10 @@ def signature(prompt, snapshot):
 
 
 def stage(root, task):
-    from pilot30 import input_snapshot
+    if __package__:
+        from .trial_work import input_snapshot
+    else:
+        from trial_work import input_snapshot
     dest = root / "source" / task
     inputs = dest / "environment"
     body = prepare(task, inputs)
@@ -96,7 +111,11 @@ def validate_grade(result):
     if not isinstance(result, dict):
         raise ValueError("Expected score and detail")
     score = result.get("score")
-    if type(score) not in (float, int) or not math.isfinite(score) or not 0 <= score <= 100:
+    if (
+        type(score) not in (float, int)
+        or not math.isfinite(score)
+        or not 0 <= score <= 100
+    ):
         raise ValueError("Score outside [0, 100]")
     if not isinstance(result.get("detail"), str):
         raise ValueError("Invalid grader detail")
@@ -104,10 +123,10 @@ def validate_grade(result):
 
 
 def grade(root, arm, task, dest, work):
-    import xml.etree.ElementTree as ET
+    from grade_records import save_delivery
+    from local_io import file_hash
 
-    import official
-    digest = official.digest(root / "source" / task / "verifier.json")
+    digest = file_hash(root / "source" / task / "verifier.json")
     if digest != fingerprint(task):
         raise ValueError("Verifier changed: " + task)
     start = time.time()
@@ -115,18 +134,13 @@ def grade(root, arm, task, dest, work):
     check_tree(submission)
     if work.exists():
         work.rename(work.with_name(task + ".partial-" + str(time.time_ns())))
-    shutil.copytree(submission, work, ignore=shutil.ignore_patterns(".git", ".agents", ".gemini"))
+    shutil.copytree(
+        submission, work, ignore=shutil.ignore_patterns(".git", ".agents", ".gemini")
+    )
     result = invoke(task, "grade", work)
     ratio = validate_grade(result)
-    dest.mkdir(parents=True, exist_ok=True)
-    xml = ET.Element("testsuite", tests="1")
-    case = ET.SubElement(xml, "testcase", classname=task, name="delivery")
-    if ratio < 1:
-        ET.SubElement(case, "failure", message="Partial or missing delivery")
-    ET.ElementTree(xml).write(dest / "tests.xml", encoding="utf8")
-    official.save(dest / "score.json", dict(
-        score=ratio, passed=int(ratio == 1), tests=1, fraction=ratio,
-        note=result["detail"][:1200], verifier=digest, start=start, end=time.time()))
+    save_delivery(dest, task, score=ratio, verifier=digest,
+                  start=start, note=result["detail"][:1200])
 
 
 def worker(task, action, work, output):
@@ -136,7 +150,9 @@ def worker(task, action, work, output):
     import adapter
     method = getattr(adapter, action)
     result = method(task) if action == "selftest" else method(task, Path(work))
-    Path(output).write_text(json.dumps(result, ensure_ascii=False, default=str), encoding="utf8")
+    Path(output).write_text(
+        json.dumps(result, ensure_ascii=False, default=str), encoding="utf8"
+    )
 
 
 if __name__ == "__main__":

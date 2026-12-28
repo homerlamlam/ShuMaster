@@ -5,12 +5,22 @@ import os
 import subprocess as sp
 import time
 from collections import Counter
+from contextlib import ExitStack
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import bench
-from local_io import read_json as read, write_json as save
 import platform_utils
-from skill_evidence import PluginFallback, command_failed, file_hash, frozen_paths, inspect_session
+from local_io import read_json as read
+from local_io import write_json as save
+from skill_evidence import (
+    PluginFallback,
+    command_failed,
+    file_hash,
+    frozen_catalog,
+    inspect_session,
+)
+from trial_work import check_inputs, check_stop, install_work, prepare_work
 
 
 def env_for(root, work):
@@ -27,18 +37,23 @@ def env_for(root, work):
     return py, env
 
 
-def stage(root):
+def stage(root, skill="", *, resume=False):
     """Freeze the prompt-visible inventory before either model probe."""
-    for arm in ("on", "off"):
-        (root / arm).mkdir(exist_ok=True)
-        sp.run(["git", "init", "-q"], cwd=root / arm, check=True)
+    if not resume:
+        for arm in ("on", "off"):
+            (root / arm).mkdir(exist_ok=True)
+            sp.run(["git", "init", "-q"], cwd=root / arm, check=True)
     common = ["-c", "skills.max_context_tokens=10000"]
     # Never accept a smaller shared fallback after seeing a fuller inventory.
     seen = Counter()
     reason = ""
+    target = None
     for delay in (0, 1, 3):
         if delay:
-            print(f"Codex preflight: {reason}. Retrying both groups in {delay}s", flush=True)
+            print(
+                f"Codex preflight: {reason}. Retrying both groups in {delay}s",
+                flush=True,
+            )
             time.sleep(delay)
         try:
             skills = bench.list_skills(root / "on", common)
@@ -52,22 +67,42 @@ def stage(root):
         actual = Counter((s["path"], s["name"]) for s in control)
         seen |= actual
         enabled = sum(s["enabled"] for s in control)
-        if expected == actual == seen and not enabled and skills:
-            wanted = bench.visible_paths(skills)
-            break
-        reason = ("Codex control still has enabled skills" if enabled
-                  else "Codex plugin inventory changed or empty")
-        reason += f" (on={len(skills)}, off={len(control)}, enabled={enabled}, seen={seen.total()})"
+        if expected != actual or expected != seen or enabled or not skills:
+            reason = ("Codex control still has enabled skills" if enabled
+                      else "Codex plugin inventory changed or empty")
+            reason += (
+                f" (on={len(skills)}, off={len(control)}, "
+                f"enabled={enabled}, seen={seen.total()})"
+            )
+            continue
+        if skill:
+            target = bench.select_skill(skills, skill)
+            flags["on"] = common + bench.override(
+                s for s in skills if s["name"] != target["name"]
+            )
+            try:
+                skills = bench.list_skills(root / "on", flags["on"])
+            except bench.InventoryPending as exc:
+                reason = str(exc)
+                continue
+            filtered = Counter((s["path"], s["name"]) for s in skills)
+            seen |= filtered
+            if filtered != expected or not bench.only_target(skills, target):
+                reason = "Codex did not isolate the selected skill"
+                continue
+        wanted = bench.visible_paths(skills)
+        break
     else:
         raise ValueError(f"{reason} after 3 attempts")
+    catalog = [{"path": str(f), "sha256": file_hash(f)} for f in sorted(wanted)]
+    if target:
+        catalog[0].update(target)
+    if resume:
+        if read(root / "flags.json") != flags or read(root / "catalog.json") != catalog:
+            raise ValueError("Codex skills or flags changed. Use a new id.")
+        return wanted
     save(root / "flags.json", flags)
-    save(
-        root / "catalog.json",
-        [
-            {"path": str(f), "sha256": file_hash(f)}
-            for f in sorted(wanted)
-        ],
-    )
+    save(root / "catalog.json", catalog)
     return wanted
 
 
@@ -86,7 +121,11 @@ def command(flags, model=None, effort=None):
         "workspace-write",
         "--json",
         *([] if resolved_model == "default" else ["-m", resolved_model]),
-        *([] if resolved_effort == "default" else ["-c", 'model_reasoning_effort="' + resolved_effort + '"']),
+        *(
+            []
+            if resolved_effort == "default"
+            else ["-c", 'model_reasoning_effort="' + resolved_effort + '"']
+        ),
         *flags,
         "-",
     ]
@@ -94,12 +133,14 @@ def command(flags, model=None, effort=None):
 
 def confirm_plugins(root, flags):
     """Wait for the frozen inventory to return, without starting a model turn."""
-    expected = frozen_paths(root)
+    expected, target = frozen_catalog(root)
     for delay in (1, 3, 6):
         time.sleep(delay)
         try:
             skills = bench.list_skills(root / "on", flags)
         except bench.InventoryPending:
+            continue
+        if target and not bench.only_target(skills, target):
             continue
         if bench.visible_paths(skills) == expected:
             return
@@ -107,9 +148,17 @@ def confirm_plugins(root, flags):
 
 
 def runtime_probes(root, model=None, effort=None):
-    # Verify the actual CLI sessions, not only debug prompt-input.
-    for arm, flags in read(root / "flags.json").items():
+    """Return both inventories. The caller publishes only after checking the pair."""
+    groups = read(root / "flags.json")
+    if not isinstance(groups, dict) or groups.keys() != {"on", "off"} or not all(
+        isinstance(flags, list) and all(isinstance(flag, str) for flag in flags)
+        for flags in groups.values()
+    ):
+        raise ValueError("Incomplete Codex probe flags")
+    inventories = {}
+    for arm, flags in groups.items():
         for attempt in range(2):
+            check_stop(root)
             run = sp.run(
                 command(flags, model=model, effort=effort),
                 cwd=root / arm,
@@ -129,7 +178,8 @@ def runtime_probes(root, model=None, effort=None):
                     raise
                 save(root / "rejected" / (events[0]["thread_id"] + ".json"), events)
                 confirm_plugins(root, flags)
-        save(root / "evidence" / ("probe" + arm + ".json"), evidence)
+        inventories[arm] = evidence
+    return inventories
 
 
 def solve(root, k, arm, model=None, effort=None):
@@ -140,7 +190,8 @@ def solve(root, k, arm, model=None, effort=None):
 
 
 def trial_events(path):
-    """Keep accounting and command evidence. Full outputs remain in the original trace."""
+    """Keep accounting and command evidence. Full outputs remain in the original
+    trace."""
     events = []
     with path.open(encoding="utf-8-sig", errors="replace") as stream:
         for line in stream:
@@ -154,7 +205,11 @@ def trial_events(path):
                 events.append({"type": kind, "usage": event.get("usage")})
             elif kind == "item.completed":
                 item = event["item"]
-                fields = {key: item[key] for key in ("type", "command", "exit_code") if key in item}
+                fields = {
+                    key: item[key]
+                    for key in ("type", "command", "exit_code")
+                    if key in item
+                }
                 if item.get("type") == "command_execution" and command_failed(item):
                     fields["failed"] = True
                 if item.get("message"):
@@ -163,16 +218,11 @@ def trial_events(path):
     return events
 
 
-def _attempt(root, k, arm, rejected, model=None, effort=None):
-    resolved_model = MODEL if model is None else model
-    resolved_effort = EFFORT if effort is None else effort
+def _run_trial(root, arm, k, cmd, pre, log):
     work = root / arm / k
-    flags = read(root / "flags.json")[arm]
-    pre = read(root / "preflight" / arm / (k + ".json"))
-    cmd = command(flags, model=resolved_model, effort=resolved_effort)
     _py, env = env_for(root, work)
-    log = root / "trace" / arm
     log.mkdir(exist_ok=True, parents=True)
+    check_stop(root)
     started = time.time()
     print(f"start {k} {arm}\n", end="", flush=True)
     with (
@@ -192,34 +242,67 @@ def _attempt(root, k, arm, rejected, model=None, effort=None):
             ).returncode
         except sp.TimeoutExpired:
             code = -1
-    end = time.time()
+    return code, started, time.time()
+
+
+def _prepare_retry(root, arm, k, flags, expected, log, rejected):
+    """Keep the first attempt intact until both plugins and inputs match."""
+    check_stop(root)
+    confirm_plugins(root, flags)
+    check_stop(root)
+    with TemporaryDirectory(dir=root) as tmp, ExitStack() as rollback:
+        stage = Path(tmp) / "work"
+        prepare_work(root, arm, k, destination=stage)
+        check_inputs(stage, expected, arm, k)
+        files = {
+            "work": root / arm / k,
+            k + ".stderr": log / (k + ".stderr"),
+            k + ".jsonl": log / (k + ".jsonl"),
+        }
+        install_work(stage, files, rejected, rollback)
+        check_stop(root)
+        rollback.pop_all()
+
+
+def _attempt(root, k, arm, rejected, model=None, effort=None):
+    resolved_model = MODEL if model is None else model
+    resolved_effort = EFFORT if effort is None else effort
+    flags = read(root / "flags.json")[arm]
+    pre = read(root / "preflight" / arm / (k + ".json"))
+    cmd = command(flags, model=resolved_model, effort=resolved_effort)
+    log = root / "trace" / arm
+    code, started, end = _run_trial(root, arm, k, cmd, pre, log)
     events = trial_events(log / (k + ".jsonl"))
     usages = [
         x["usage"] for x in events if x["type"] == "turn.completed" and x.get("usage")
     ]
-    items = [x["item"] for x in events if x["type"] == "item.completed"]
+    total = (
+        sum(u["input_tokens"] + u["output_tokens"] for u in usages) if usages else None
+    )
     try:
         evidence = inspect_session(root, arm, events)
     except PluginFallback as exc:
         if rejected is None or arm != "on" or code or not usages:
             raise
-        from pilot30 import prepare_work
-
         rejected.mkdir(parents=True)
-        wasted = sum(u["input_tokens"] + u["output_tokens"] for u in usages)
-        save(rejected / "attempt.json", dict(
-            thread=events[0]["thread_id"], reason=str(exc), usage=usages,
-            total=wasted, seconds=round(end - started, 2),
-        ))
-        print(f"Plugin fallback {k} {arm}, excluded {wasted} tokens", flush=True)
-        confirm_plugins(root, flags)
-        work.rename(rejected / "work")
-        for suffix in (".stderr", ".jsonl"):
-            (log / (k + suffix)).rename(rejected / (k + suffix))
-        prepare_work(root, arm, k)
-        return _attempt(root, k, arm, None, model=resolved_model, effort=resolved_effort)
+        save(
+            rejected / "attempt.json",
+            dict(
+                thread=events[0]["thread_id"],
+                reason=str(exc),
+                usage=usages,
+                total=total,
+                seconds=round(end - started, 2),
+            ),
+        )
+        print(f"Plugin fallback {k} {arm}, excluded {total} tokens", flush=True)
+        _prepare_retry(root, arm, k, flags, pre.get("inputs"), log, rejected)
+        return _attempt(
+            root, k, arm, None, model=resolved_model, effort=resolved_effort
+        )
     save(root / "evidence" / arm / (k + ".json"), evidence)
-    steps = [x for x in items if x["type"] == "command_execution"]
+    items = [x["item"] for x in events if x["type"] == "item.completed"]
+    commands = sum(x["type"] == "command_execution" for x in items)
     reads = evidence["read_paths"]
     result = {
         "k": k,
@@ -235,15 +318,14 @@ def _attempt(root, k, arm, rejected, model=None, effort=None):
         "seconds": round(end - started, 2),
         "exit_code": code,
         "usage": usages,
-        "commands": len(steps),
+        "commands": commands,
         "errors": [x.get("message", "")[:250] for x in items if x["type"] == "error"],
-        "total": sum(u["input_tokens"] + u["output_tokens"] for u in usages)
-        if usages
-        else None,
+        "total": total,
     }
     save(root / "runs" / arm / (k + ".json"), result)
     print(
-        f"done {k} {arm} {result['seconds']} {result['total']} {len(steps)} {len(reads)}\n",
+        f"done {k} {arm} {result['seconds']} {result['total']} "
+        f"{commands} {len(reads)}\n",
         end="",
         flush=True,
     )

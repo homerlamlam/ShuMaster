@@ -1,19 +1,42 @@
 """Audit a paired native run, then publish aggregate metrics and per-task evidence."""
 
-import papers
-import skill_choice
 import csv
-import re
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from statistics import mean, median
-from advanced import read, save
+
+import papers
+import skill_choice
 from check_details import speed_checks
-from local_io import atomic_path
-from report_values import ARMS, NETWORK_TASKS, activations, csv_value, skill_records, topic_scores, verified_cases
+from local_io import atomic_csv
+from local_io import read_json as read
+from local_io import write_json as save
+from report_values import (
+    ARMS,
+    NETWORK_TASKS,
+    activations,
+    active_check_count,
+    csv_value,
+    pair_mismatch,
+    read_skills,
+    score_delta,
+    skill_records,
+    topic_scores,
+    verified_cases,
+)
 from results_page import render as render
+from trial_records import (
+    EVIDENCE_METHODS,
+    inventory_matches,
+    inventory_verified,
+    successful_answer,
+    token_metrics,
+    valid_access,
+    valid_inventory,
+)
 
 
 def paired(values):
@@ -28,7 +51,9 @@ def read_names(ev, trace):
     if "confirmed" in ev:
         return ",".join(ev["confirmed"])
     paths = (Path(p.replace("\\", "/")) for p in ev["read_paths"])
-    names = {p.parent.name for p in paths if p.name.lower() == "skill.md" and p.parent.name}
+    names = {
+        p.parent.name for p in paths if p.name.lower() == "skill.md" and p.parent.name
+    }
     if any("$" in name for name in names):
         names = {name for name in names if "$" not in name}
         catalog = {n.lower() for n in ev["names"]}
@@ -53,43 +78,78 @@ def read_names(ev, trace):
 def evidence_counts(group):
     # Older Antigravity evidence pooled both events into confirmed.
     mixed = any(x.get("mixed_evidence") for x in group)
+    reads = activated = recorded = 0
+    for item in group:
+        read = bool(read_skills(item))
+        active = bool(activations(item))
+        reads += read
+        activated += active
+        recorded += read or active
     return dict(
-        reads=None if mixed else sum(bool(x["reads"]) for x in group),
-        activations=None if mixed else sum(bool(activations(x)) for x in group),
-        recorded=sum(bool(skill_records(x)) for x in group),
+        reads=None if mixed else reads,
+        activations=None if mixed else activated,
+        recorded=recorded,
     )
 
 
-def token_metrics(run, agy, *, gemini=False):
-    data = {}
-    totals = []
-    for u in run["usage"]:
-        parts = (u.get("input_tokens"), u.get("output_tokens"), u.get("unclassified_tokens", 0))
-        cache = u.get("cached_input_tokens")
-        if (any(type(v) is not int or v < 0 for v in parts)
-                or (cache is not None and (type(cache) is not int or cache < 0
-                                            or (not agy and cache > parts[0])))):
-            raise ValueError("Invalid token usage")
-        if "total_tokens" in u and u["total_tokens"] != sum(parts):
-            raise ValueError("Inconsistent turn token total")
-        totals.append(sum(parts))
-    if not totals or type(run.get("total")) is not int or run["total"] != sum(totals):
-        raise ValueError("Inconsistent trial token total")
-    for key in ("input_tokens", "cached_input_tokens", "output_tokens"):
-        values = [u.get(key) for u in run["usage"]]
-        data[key] = None if None in values else sum(values)
-    # Old Gemini records merged the unclassified remainder into output.
-    legacy = gemini and any("unclassified_tokens" not in u for u in run["usage"])
-    if legacy:
-        data["output_tokens"] = None
-    data["unclassified_tokens"] = (
-        None if legacy else sum(u.get("unclassified_tokens", 0) for u in run["usage"])
-    )
-    cache, inp, out = (data[k] for k in ("cached_input_tokens", "input_tokens", "output_tokens"))
-    data["uncached_plus_output"] = (
-        None if agy or None in (cache, inp, out) else inp - cache + out
-    )
-    return data
+METHOD_PROVIDERS = {method: agent for agent, method in EVIDENCE_METHODS.items()}
+
+
+def _evidence_client(ev, probe, provider, arm, k):
+    observed = {provider} if provider else set()
+    for record in (ev, probe):
+        if record.get("method") in METHOD_PROVIDERS:
+            observed.add(METHOD_PROVIDERS[record["method"]])
+        if record.get("agy_mask_checked"):
+            observed.add("agy")
+        if record.get("path_hashes_verified"):
+            observed.add("codex")
+        if not valid_access(record, arm):
+            raise ValueError(("invalid skill evidence", arm, k))
+    if len(observed) > 1:
+        raise ValueError(("mixed clients", arm, k))
+    return next(iter(observed), None)
+
+
+def _check_visibility(run, ev, probe, arm, k, client):
+    # Legacy probes may contain only the inventory. An explicit failed check
+    # or a different verification mechanism is never equivalent to omission.
+    for key in ("native_inventory_verified", "path_hashes_verified"):
+        if key in probe and (probe[key] is not True or ev.get(key) is not True):
+            raise ValueError(("unverified probe", arm, k))
+    if not valid_inventory(probe.get("names"), probe.get("count")):
+        raise ValueError(("inventory", arm, k))
+    # Before probes carried verification metadata, a generic native inventory
+    # flag was also used for old Codex exports. Explicit methods take precedence.
+    legacy = probe.keys() == {"names", "count"} and "method" not in ev
+    if client is None or (
+        client == "codex" and legacy and "path_hashes_verified" not in ev
+    ):
+        verified = ev.get("native_inventory_verified") is True
+    else:
+        verified = inventory_verified(ev, client)
+        if client == "agy":
+            verified = verified and inventory_verified(probe, client)
+    if not (
+        verified
+        and inventory_matches(run, ev, sorted(probe["names"]), probe["count"])
+        and (arm != "off" or ev["count"] == 0)
+    ):
+        raise ValueError(("visibility", arm, k))
+
+
+def _check_session(run, ev, probe, arm, k):
+    if (
+        not successful_answer(run)
+        or not run.get("usage")
+        or run.get("arm", arm) != arm
+        or run.get("k", k) != k
+        or ev.get("model", run["model"]) != run["model"]
+        or probe.get("model", run["model"]) != run["model"]
+        or "injected" not in ev
+        or "read_paths" not in ev
+    ):
+        raise ValueError(("session", arm, k))
 
 
 def collect(root, arm, k, probe=None, *, provider=None):
@@ -100,58 +160,10 @@ def collect(root, arm, k, probe=None, *, provider=None):
     grade = read(dest / "score.json")
     if probe is None:
         probe = read(root / "evidence" / ("probe" + arm + ".json"))
-    methods = {"init.skills": "claude", "skills list --all before and after": "gemini",
-               "session paths + SHA256": "codex"}
-    observed = {provider} if provider else set()
-    for record in (ev, probe):
-        if record.get("method") in methods:
-            observed.add(methods[record["method"]])
-        if record.get("agy_mask_checked"):
-            observed.add("agy")
-        if record.get("path_hashes_verified"):
-            observed.add("codex")
-        if (not isinstance(record.get("names"), list)
-                or not all(isinstance(name, str) and name.strip() for name in record["names"])
-                or type(record.get("count")) is not int
-                or len(record["names"]) != record["count"]):
-            raise ValueError(("inventory", arm, k))
-        for key in ("confirmed", "injected", "read_paths"):
-            values = record.get(key, [])
-            if (not isinstance(values, list)
-                    or not all(isinstance(v, str) and v.strip() for v in values)
-                    or (arm == "off" and values)):
-                raise ValueError(("invalid skill evidence", arm, k, key))
-    if len(observed) > 1:
-        raise ValueError(("mixed clients", arm, k))
-    # Legacy probes may contain only the inventory. An explicit failed check
-    # or a different verification mechanism is never equivalent to omission.
-    for key in ("native_inventory_verified", "path_hashes_verified"):
-        if key in probe and (probe[key] is not True or ev.get(key) is not True):
-            raise ValueError(("unverified probe", arm, k))
-    agy = "agy" in observed
-    verified = (
-        all(item.get(key) is True for item in (ev, probe)
-            for key in ("agy_mask_checked", "agy_permissions_checked"))
-        if agy else
-        ev.get("path_hashes_verified") is True or ev.get("native_inventory_verified") is True
-    )
-    if not (
-        verified
-        and type(run.get("skill_count")) is int
-        and ev["count"] == run["skill_count"] == probe["count"]
-        and sorted(ev["names"]) == sorted(probe["names"])
-        and (arm != "off" or ev["count"] == 0)
-    ):
-        raise ValueError(("visibility", arm, k))
-    if (
-        type(run.get("exit_code")) is not int or run["exit_code"] != 0
-        or not run.get("usage")
-        or run.get("arm", arm) != arm or run.get("k", k) != k
-        or ev.get("model", run["model"]) != run["model"]
-        or probe.get("model", run["model"]) != run["model"]
-        or "injected" not in ev or "read_paths" not in ev
-    ):
-        raise ValueError(("session", arm, k))
+    client = _evidence_client(ev, probe, provider, arm, k)
+    agy = client == "agy"
+    _check_visibility(run, ev, probe, arm, k, client)
+    _check_session(run, ev, probe, arm, k)
     tree, result = verified_cases(dest, grade)
     data = {
         key: run[key]
@@ -167,7 +179,7 @@ def collect(root, arm, k, probe=None, *, provider=None):
             "skill_count",
         )
     }
-    data.update(token_metrics(run, agy, gemini="gemini" in observed))
+    data.update(token_metrics(run, agy, gemini=client == "gemini"))
     data["reads"] = read_names(ev, root / "trace" / arm / (k + ".jsonl"))
     if agy and data["reads"] and ev.get("evidence_version") != 2:
         data["mixed_evidence"] = True
@@ -187,15 +199,11 @@ def collect(root, arm, k, probe=None, *, provider=None):
         data["local_fraction"] = grade["fraction"]
     if k in papers.FIELD_TASKS:
         field = grade["field"]
-        values = tree.findall(".//property[@name='field']")
-        if (len(values) != 1 or json.loads(values[0].attrib["value"]) != field
-                or not 0 <= field["points"] <= 100 or grade["score"] != field["points"] / 100):
-            raise ValueError("Invalid field score: " + k)
         data.update(metrics=field["metrics"], continuous=field["points"])
     return data
 
 
-def assignment(row, skill, inventory=()):
+def assignment(row, skill, inventory=(), *, resolved=None):
     for arm in ARMS:
         item = row[arm]
         status = "关闭" if arm == "off" else "自主选择"
@@ -208,125 +216,182 @@ def assignment(row, skill, inventory=()):
                 for name in seen:
                     if name == skill:
                         continue
+                    # Codex may have matched the audit's folder name to a
+                    # different CLI name. Both refer to the one verified path.
+                    if (
+                        resolved
+                        and len(inventory) == 1
+                        and name in (resolved, resolved.split(":", 1)[-1])
+                    ):
+                        aliases[name] = skill
+                        continue
                     try:
                         match = skill_choice.resolve(name, inventory)
                         target = skill_choice.resolve(skill, inventory)
                     except ValueError:
                         continue
-                    qualified = {n.casefold() for n in (name, skill, target) if ":" in n}
+                    qualified = {
+                        n.casefold() for n in (name, skill, target) if ":" in n
+                    }
                     if match == target and len(qualified) <= 1:
                         aliases[name] = skill
                 if aliases:
                     item["skill_aliases"] = aliases
                     seen = skill_records(item)
             status = "有读取或激活记录" if skill in seen else "未检测到指定项读取"
-        item.update(assigned=skill, assignment_status=status, skill_records=", ".join(seen))
+        item.update(
+            assigned=skill, assignment_status=status, skill_records=", ".join(seen)
+        )
 
 
 def normalize(row):
     left, right = [row[a]["cases"] for a in ARMS]
-    if left.keys() != right.keys():
+    total = active_check_count(left, right)
+    if total is None:
         raise ValueError(("test IDs", row["task"]))
-    shared = sum(left[k] == right[k] == "skipped" for k in left)
+    if not total:
+        raise ValueError("No active paired checks")
     for a in ARMS:
         item = row[a]
         item["raw_tests"] = len(left)
-        item["tests"] = len(left) - shared
-        if not item["tests"]:
-            raise ValueError("No active paired checks")
+        item["tests"] = total
         if "local_fraction" in item:
             item["continuous"] = 100 * item["local_fraction"]
         elif "metrics" not in item:
             item["continuous"] = 100 * item["passed"] / item["tests"]
 
 
-def build(root):
-    freeze = read(root / "frozen.json")
-    keys = freeze["chosen"]
-    profile = freeze.get("profile", "pro")
-    spec = papers.path(profile)
-    if len(set(keys)) != len(keys) or freeze != read(spec):
-        raise ValueError("manifest")
-    config = (read(root / "config.json") if (root / "config.json").exists()
-              else dict(provider="codex", workers=6, profile=profile))
-    skill = config.get("skill", "")
-    probes = {arm: read(root / "evidence" / ("probe" + arm + ".json")) for arm in ARMS}
-    rows = []
-    for k in keys:
-        row = dict(task=k, **{a: collect(root, a, k, probes[a], provider=config.get("provider")) for a in ARMS})
-        for field in ("model", "effort", "prompt_hash", "verifier"):
-            if row["on"][field] != row["off"][field]:
-                raise ValueError((k, field))
-        normalize(row)
-        assignment(row, skill, probes["on"]["names"])
-        rows.append(row)
-    metrics = {}
-    for a in ARMS:
-        group = [r[a] for r in rows]
-        m = {
-            key: None
-            if any(x[key] is None for x in group)
-            else sum(x[key] for x in group)
-            for key in (
-                "seconds",
-                "commands",
-                "total",
-                "input_tokens",
-                "cached_input_tokens",
-                "output_tokens",
-                "unclassified_tokens",
-                "uncached_plus_output",
-                "passed",
-                "tests",
-            )
-        }
-        m.update({key: mean(x[key] for x in group) for key in ("score", "continuous")})
-        m.update(
-            median_seconds=median(x["seconds"] for x in group),
-            **evidence_counts(group),
-            full=sum(x["passed"] == x["tests"] for x in group),
+def _config(root, profile):
+    path = root / "config.json"
+    config = read(path) if path.exists() else dict(provider="codex", workers=6)
+    if config.get("profile", profile) != profile:
+        raise ValueError("Report profile differs from frozen paper")
+    return {**config, "profile": profile}
+
+
+def _collect_pair(root, task, config, probes):
+    row = {"task": task}
+    for arm in ARMS:
+        row[arm] = collect(
+            root, arm, task, probes[arm], provider=config.get("provider")
         )
-        metrics[a] = m
+    mismatch = pair_mismatch(row["off"], row["on"])
+    if mismatch:
+        raise ValueError((task, mismatch))
+    normalize(row)
+    assignment(
+        row,
+        config.get("skill", ""),
+        probes["on"]["names"],
+        resolved=config.get("resolved_skill"),
+    )
+    return row
+
+
+def _arm_metrics(group):
+    m = {
+        key: None if any(x[key] is None for x in group) else sum(x[key] for x in group)
+        for key in (
+            "seconds",
+            "commands",
+            "total",
+            "input_tokens",
+            "cached_input_tokens",
+            "output_tokens",
+            "unclassified_tokens",
+            "uncached_plus_output",
+            "passed",
+            "tests",
+        )
+    }
+    m.update({key: mean(x[key] for x in group) for key in ("score", "continuous")})
+    m.update(
+        median_seconds=median(x["seconds"] for x in group),
+        **evidence_counts(group),
+        full=sum(x["passed"] == x["tests"] for x in group),
+    )
+    return m
+
+
+def _summary(rows, profile):
+    metrics = {a: _arm_metrics([r[a] for r in rows]) for a in ARMS}
     for key in ("score", "continuous"):
-        metrics[key] = paired([r["on"][key] - r["off"][key] for r in rows])
+        metrics[key] = paired([score_delta(r, key) for r in rows])
     clean = [r for r in rows if r["task"] not in NETWORK_TASKS]
-    if clean and len(clean) != len(keys):
+    if clean and len(clean) != len(rows):
+        suffix = "_28" if profile == "pro" else "_offline"
         for key in ("score", "continuous"):
-            metrics[key + ("_28" if profile == "pro" else "_offline")] = {a: mean(r[a][key] for r in clean) for a in ARMS}
+            metrics[key + suffix] = {a: mean(r[a][key] for r in clean) for a in ARMS}
     allruns = [r[a] for r in rows for a in ARMS]
     start = min(x["start"] for x in allruns)
     metrics["wall"] = max(x["end"] for x in allruns) - start
     metrics["with_grading"] = max(x["verified"] for x in allruns) - start
-    out = root / "report"
-    out.mkdir(exist_ok=True)
-    agent = config.get("provider", "codex")
-    with atomic_path(out / "pairs.csv") as tmp, tmp.open("w", encoding="utf-8-sig", newline="") as f:
-        flat = [
-            dict(
-                task=r["task"],
-                delta=r["on"]["continuous"] - r["off"]["continuous"],
-                **{
-                    a + "_" + k: json.dumps(v, ensure_ascii=False) if k == "metrics" else v
-                    for a in ARMS
-                    for k, v in r[a].items()
-                    if k not in ("cases", "speed_checks")
-                },
-            )
-            for r in rows
-        ]
-        writer = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for row in flat for k in row)))
+    return metrics
+
+
+def _pair_record(row):
+    """Keep diagnostic names out of CSV. Per-task metrics stay as JSON."""
+    record = dict(task=csv_value(row["task"]), delta=score_delta(row))
+    for arm in ARMS:
+        for key, value in row[arm].items():
+            if key in ("cases", "speed_checks"):
+                continue
+            if key == "metrics":
+                value = json.dumps(value, ensure_ascii=False)
+            record[f"{arm}_{key}"] = csv_value(value)
+    return record
+
+
+def _write_pairs(out, rows):
+    flat = [_pair_record(row) for row in rows]
+    columns = list(dict.fromkeys(key for row in flat for key in row))
+    with atomic_csv(out / "pairs.csv") as stream:
+        writer = csv.DictWriter(stream, fieldnames=columns)
         writer.writeheader()
-        writer.writerows({key: csv_value(v) for key, v in row.items()} for row in flat)
+        writer.writerows(flat)
+
+
+def _write_topics(out, rows, topics):
+    with atomic_csv(out / "topics.csv") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["专项", "题数", "关闭均分", "开启均分", "题号"])
+        for topic, tasks, off, on in topic_scores(rows, topics):
+            writer.writerow(
+                [
+                    csv_value(topic),
+                    len(tasks),
+                    round(off, 3),
+                    round(on, 3),
+                    csv_value(" | ".join(tasks)),
+                ]
+            )
+
+
+def build(root):
+    freeze = read(root / "frozen.json")
+    keys = freeze["chosen"]
+    profile = freeze.get("profile", "pro")
+    if not papers.task_list(keys) or freeze != papers.read(profile):
+        raise ValueError("manifest")
+    config = _config(root, profile)
+    probes = {a: read(root / "evidence" / f"probe{a}.json") for a in ARMS}
+    rows = [_collect_pair(root, task, config, probes) for task in keys]
+    metrics = _summary(rows, profile)
+
+    out = root / "report"
+    _write_pairs(out, rows)
     if profile in papers.DOMAINS:
-        with atomic_path(out / "topics.csv") as tmp, tmp.open("w", encoding="utf-8-sig", newline="") as f:
-            writer = csv.writer(f)
-            writer.writerow(["专项", "题数", "关闭均分", "开启均分", "题号"])
-            for topic, tasks, off, on in topic_scores(rows, freeze["topics"]):
-                writer.writerow([csv_value(topic), len(tasks), round(off, 3), round(on, 3), csv_value(" | ".join(tasks))])
+        _write_topics(out, rows, freeze["topics"])
     render(out, rows, metrics, config)
     save(
         out / "results.json",
-        dict(agent=agent, skill=skill, selection=freeze, summary=metrics, rows=rows),
+        dict(
+            agent=config.get("provider", "codex"),
+            skill=config.get("skill", ""),
+            selection=freeze,
+            summary=metrics,
+            rows=rows,
+        ),
     )
     print(json.dumps(metrics, indent=2))
 
@@ -339,7 +404,8 @@ def local_review(root):
     selection = result["selection"]
     labels = dict(zip(selection["chosen"], selection.get("labels", []), strict=False))
     links = review.build(root, result["rows"], labels)
-    render(out, result["rows"], result["summary"], read(root / "config.json"), links)
+    config = _config(root, selection.get("profile", "pro"))
+    render(out, result["rows"], result["summary"], config, links)
 
 
 if __name__ == "__main__":
