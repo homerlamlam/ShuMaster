@@ -2,6 +2,8 @@
 
 [逐题索引（本地打开）](domains.html) · [专项进度](progress.csv) · [自动评分任务明细](integrated.csv) · [初版交接与历史口径](HANDOFF.md)
 
+> 本文记录 `bank-*` 实验卷及其本地验收，统计数字对应 2026-12-21 整合版。实验卷依赖仓库外素材。仅有公开仓库时，请选[自带素材的核心卷](../README.zh-CN.md#按任务选择)，其中 `dev` 和 `domains-all` 与这里的 `bank-dev` 分开维护。各领域交接文档记录整合前的分工和环境。
+
 ## 先看覆盖，再选卷
 
 共 68 个专项。64 项各有至少 3 道自动评分题，共 1007 道，含原有 42 道和新增 965 道。另 4 项各有 3 至 4 道需人工盲评的任务，共 13 道。两种评分分开保存。距每项 5 道自动评分题还差 88 道。早期的 coverage.csv、catalog.csv 和 index.html 是初版快照。
@@ -18,7 +20,7 @@
 |[数学与运筹学](domains/MAT/HANDOFF.md)|7/7|21|26|0|bank-mat|
 
 1. 下载后用浏览器打开 domains.html。按专项查看题号、来源、理由、考查能力与卷号。可导入本地历史报告，未测项留空。原有题和候选记录保留，其他候选、未授权或待修复题不计入自动题。OfficeQA 仍待授权。
-2. 本机按根目录 README 启动 `python -B doctor.py`，在跑分区选择领域的「分项试测」。每专项按清单顺序取前三题，先保留旧题。选好模型和推理强度后再确认。每题开、关各答一次，另有环境探测。八张试测卷合计 192 题，384 次作答。全量卷号追加 `-all`，金融全量卷单独就有 1132 次作答。试测与全量有重叠。
+2. 在仓库根目录运行 `python -B -X utf8 doctor.py papers --all` 查实验卷及依赖。离线体检页只生成提问，不能启动这些卷。已配置领域素材时，按[跑分确认流程](../AGENTS.md)核对卷号、用量与风险。分项试测按每专项清单顺序取前三题，先保留旧题。每题开、关各答一次，另有环境探测。八张试测卷合计 192 题，384 次作答。全量卷号追加 `-all`，金融全量卷单独就有 1132 次作答。试测与全量有重叠。
 3. 查看每次运行目录中的 `report/index.html`、`report/topics.csv` 和 `report/results.json`。专项分为该专项已测题连续分的算术平均，开关分列。未用 Skill 不扣题分。验收只验证本地题面、输入与评分链路，尚未测量新题的跨模型区分度、耗时或成本。
 4. 同源题仍保留。FIN-07 有 534 条，SCI-09 有 137 条，SEC-03 有 77 条，且有同一任务的不同规模。全卷逐题平均会受大题组影响。比较模型时应固定卷号、推理强度与环境，优先看分项成绩。两道供需冲击旧题仍依赖联网取数。各领域采用的改编、局部评分和原题差异见上表链接，不能直接换算原榜名次。
 
@@ -49,4 +51,4 @@ blind-score.json 仅记录人工分。办公按原量表逐条等权，媒体按
 
 - 先运行 `python -B -X utf8 method/audit_domains.py --resume`。逐题准备、校验输入、执行领域自检并独立检查原样提交不能满分。工程题默认逐题核对隔离虚拟机的参考、错答、原项目、空交付记录，并重新准备输入。此次补跑了 5 道缺独立记录的工程题，另 21 道复用领域会话的四组记录。需要重跑工程题时用 `--only DEV --replay-dev --workers 1`，不要同时加 --resume。浏览器任务耗时较长。
 - 用 `python -B -X utf8 method/blind_domains.py check` 复核 13 份输入和量表。未完成人工评审不产生真实成绩。
-- 全部验收记录齐备后依次运行 `python -B -X utf8 method/domain_forms.py` 和 `python -B -X utf8 method/domain_page.py`。核对 Deferred、专项进度和实际题号后更新 manifest.json。检查每项题量、索引和试卷保持一致，运行 `python -B -X utf8 -m unittest discover -q`。更新清单后可运行 `python -B -X utf8 method/check_domain_pairs.py` 复验新增题的开关输入一致性，并按专项抽检原样交付的判分入口（工程题沿用虚拟机验收）。可追加 `--only FIN` 限定领域。本地验收回执在 runs/domains-acceptance，禁止将个人执行记录及未经许可的素材加入公开仓库。
+- 全部验收记录齐备后依次运行 `python -B -X utf8 method/domain_forms.py` 和 `python -B -X utf8 method/domain_page.py`。核对 Deferred、专项进度和实际题号后，按[开发指南](../docs/CONTRIBUTING.md#常规发布前检查)更新 manifest.json。检查每项题量、索引和试卷保持一致，运行 `python -B -X utf8 -m unittest discover -q`。更新清单后可运行 `python -B -X utf8 method/check_domain_pairs.py` 复验新增题的开关输入一致性，并按专项抽检原样交付的判分入口（工程题沿用虚拟机验收）。可追加 `--only FIN` 限定领域。本地验收回执在 runs/domains-acceptance，禁止将个人执行记录及未经许可的素材加入公开仓库。

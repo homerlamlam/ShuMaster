@@ -20,3 +20,8 @@ ShuMaster's public self-contained benchmark bank (`source/` and `cards/`) includ
 | **LibriSpeech (dev-clean)** | CC BY 4.0 | 5 (`pub-med-librispeech-*`) | https://www.openslr.org/12 |
 | **Terminal-Bench 2.0** | Apache-2.0 | 3 (`pub-sci-tb-*`, `pub-dev-tb-regex-log`) | https://github.com/harbor-framework/terminal-bench-2 |
 | **EvalPlus (HumanEval+)** | Apache-2.0 | 4 (`pub-dev-ev-*`) | https://github.com/evalplus/evalplus |
+| **Microsoft SWE-bench-Live** | [MIT](SWE-bench-Live.txt), upstream MIT / BSD-3-Clause | 8 (`pub-dev-live-*`) | [Dataset](https://huggingface.co/datasets/SWE-bench-Live/SWE-bench-Live) |
+| **Aider Refactor Benchmark** | [Apache-2.0](Aider.txt), upstream BSD-3-Clause | 3 (`pub-dev-aider-*`) | [Exercises](https://github.com/Aider-AI/refactor-benchmark) and [AST verifier](https://github.com/Aider-AI/aider/blob/40a5a88d56c2728f693c0ef25e991699b9d74270/benchmark/refactor_tools.py) |
+| **SWT-Bench Verified** | [SWT-Bench MIT](SWT-Bench.txt), [SWE-bench MIT](SWE-bench.txt), Django BSD-3-Clause | 2 (`pub-dev-swt-*`) | [Dataset](https://huggingface.co/datasets/eth-sri/SWT-bench_Verified_bm25_27k_zsp) |
+
+The [maintenance task index](../dev-upstreams.md) lists the source revisions and local changes. Each new task carries its project's license in `source/<task-id>/LICENSE`. Original test logic is excerpted for local execution. The Aider tests embed the upstream AST checks and resolve the submission from the working directory. The SWT port accepts a Python test file and runs it against two isolated source copies.

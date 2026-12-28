@@ -1,6 +1,7 @@
 * text=auto eol=lf
 cards/** -text
 forms/** -text
+forms/*.json whitespace=cr-at-eol
 source/** -text
 frozen.json -text
 *.png binary
