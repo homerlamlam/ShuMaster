@@ -497,6 +497,17 @@ class WebTests(unittest.TestCase):
             self.assertTrue(page.locator("#reset").evaluate(
                 "b => b.clientWidth >= 4 * parseFloat(getComputedStyle(b).fontSize)"
             ), f"Clear button squeezed at {width}px")
+        page.set_viewport_size({"width": 320, "height": 900})
+        page.evaluate("document.documentElement.style.fontSize = '200%'")
+        self.fits(page)
+        self.assertTrue(page.locator("#reset").evaluate("""b => {
+            const clear = b.getBoundingClientRect()
+            const summary = document.querySelector('#more-filters > summary')
+            const more = summary.getBoundingClientRect()
+            return clear.width >= 4 * parseFloat(getComputedStyle(b).fontSize)
+                && (clear.right <= more.left || clear.bottom <= more.top)
+        }"""), "Enlarged filter controls overlap or shrink")
+        page.evaluate("document.documentElement.style.removeProperty('font-size')")
         page.locator("#reset").click()
         self.assertEqual(page.locator("#list .skill-row").count(), 4)
 
