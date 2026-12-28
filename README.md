@@ -6,7 +6,7 @@
   <img src="./assets/readme/hero.gif" width="100%" alt="ShuMaster: zero-server, 100% local AI Skill static auditor and paired ON/OFF benchmark tool (static fallback: assets/readme/hero.png)">
 </p>
 
-Which Skills show signs of recent use? ShuMaster checks local records. To see how Skills affect your work, compare results on the same tasks with the same model, with Skills on and off.
+Which Skills show signs of recent use? ShuMaster checks local files, catalogs and activity records. To see how Skills affect your work, compare deliverables, time and token use on the same tasks with the same model, with Skills on and off.
 
 ## Run a local audit
 
@@ -16,7 +16,7 @@ Send this line to an agent that can run commands on your computer, such as Codex
 https://github.com/homerlamlam/ShuMaster Please run a static Skill audit on my machine.
 ```
 
-The scanner writes reports and cache files locally. It needs no API key, makes no model calls, uploads no sessions and leaves your Skills untouched. The default sparse clone is about 1–2 MB.
+The scanner writes reports and cache files locally. It needs no API key, makes no model calls, uploads no sessions and leaves your Skills untouched. It uses a sparse clone by default.
 
 **Paired benchmarks consume model credits.** Before starting, your agent will ask you to confirm the model, reasoning effort, task suite, estimated usage and local execution risks.
 
@@ -37,14 +37,27 @@ The scanner writes reports and cache files locally. It needs no API key, makes n
 
 > Screens above are rendered by ShuMaster's built-in offline engines using **synthetic demo data** (report UI is currently in Simplified Chinese; zero real user paths or private runs).
 
-| Capability | Token Cost | Platforms | What It Does |
-|---|---:|---|---|
-| **Static Audit** (`doctor.py`) | 0 | Windows / macOS / Linux | Inventories personal, project (`--workspace`), plugin, and built-in Skills across 16 agent ecosystems plus Claude Desktop configurations and VS Code extension declarations. Tracks 30-day usage traces (incl. Antigravity CLI & Desktop), catalog evidence, heuristic linting, overlaps, and incremental cache |
-| **Optimize & Undo** (`doctor.py optimize / disable / restore`) | 0 | Windows / macOS / Linux | Prioritizes review candidates and describes measurement limits; `disable`/`restore` default to dry-run and move folders reversibly only with `--apply` (never deletes) |
-| **Environment Check** (`doctor.py env`) | 0 | Windows / macOS / Linux | Checks OS, Python, detected agents, tools, and benchmark readiness |
-| **Audit Diff** (`doctor.py diff`) | 0 | Windows / macOS / Linux | Compares two scans after cleanup or two weeks later: added/removed Skills, token delta, recovered descriptions, and whether watched items were used |
-| **Redacted Share** (`doctor.py export-safe`) | 0 | Windows / macOS / Linux | Replaces paths with report-local entry numbers in `index-safe.html` and `audit-safe.json`. Omits descriptions, personal notes, raw warnings and local instructions |
-| **Paired Benchmark** (`run30.py`) | Model usage | Native CLIs (Codex / Claude Code / Gemini CLI / Antigravity) | Runs the same model twice per task (Skills ON vs OFF) and compares objective deliverables, runtime, and tokens; includes scaled estimates for all core forms, Skill fitness matching, shared `.envs/` cache, and `--retry-failed` single-task isolated resume |
+### Choose a task
+
+Run these scripts from the repository root with Python 3.11+ on Windows, macOS or Linux. For example, use `python -B -X utf8 doctor.py papers` to inspect suites. Zero means ShuMaster makes no model calls for that operation. The offline page prepares a prompt for your agent and cannot launch a benchmark.
+
+| Goal | Entry point | Model use | What to check |
+|---|---|---:|---|
+| Find installed Skills and recent activity | `doctor.py scan`, optionally with `--workspace <dir>` | 0 | Open `health/<id>/index.html` to browse the full inventory. Expand history coverage to check for gaps by client. The raw data is in `audit.json` |
+| Understand the [static score](docs/static-scoring.md) | Expand a score or reminder in the local report | 0 | Files and references carry 35 points, overall catalog coverage 30, recent catalog coverage 20 and distinct names 15. Directory status, document length and 90-day history coverage are informational. Missing records do not prove inactivity. A high score does not predict task success. The report flags issues even when a section rounds up to full points. Both copy buttons give the AI one line per issue type, listing each affected Skill once per type and omitting scores |
+| Diagnose missing records | `doctor.py env` | 0 | Check detected clients, Python, decoder support, dependencies and unreadable log counts in the report |
+| Review cleanup candidates | `doctor.py optimize --id <id>` | 0 | Reuse a scan. Preview moving or restoring personal Skill folders with `disable` or `restore`. Add `--apply` only after confirmation |
+| Compare two audits | `doctor.py diff` | 0 | Defaults to the latest two. Set `--old <id> --new <id>` to choose the order. Check scope and discovery errors if the comparison is unavailable |
+| Share an audit | `doctor.py export-safe --id <id>` | 0 | Inspect `index-safe.html` and `audit-safe.json`. Numbers replace paths. Entries with missing paths get separate numbers and no inferred links. Descriptions, notes, raw warnings and local instructions are omitted |
+| Estimate a benchmark | `doctor.py papers` | 0 | Check task count, paired answers, estimates and dependencies. For example, `screen` has 3 tasks, 6 formal answers and 2 additional probes |
+| Compare deliverables | Ask your agent to follow the [consent steps](AGENTS.md) for `run30.py` | Metered | Use one client, model and effort setting for both answers. The two groups use identical prompts. Inspect scores, evidence and cost in `runs/<id>/report/index.html` |
+| Check progress or find a previous run | `doctor.py status --id <id>` or `doctor.py history` | 0 to query | Use `doctor.py stop --id <id>` to request a stop. In-flight requests may still incur charges. After failure, keep the run folder, resolve the cause and reconfirm before resuming |
+
+**Check the scope before moving files.** An audit ID selects a report. Restoring uses the operation ID recorded when disabling a Skill. `doctor.py restore` previews all pending moves by default. Choose either `--id <operation-id>` or `--last` to narrow the scope. Automatic suggestions skip detected sibling dependencies. Check references yourself when targeting a name or path.
+
+**Keep the original version for interrupted runs.** Resume requires the original manifest. The first audit after a parser version change rebuilds the cache. Audits across parser versions cannot be compared directly. Token totals in `status` cover completed formal answers. Probes and failed attempts may incur additional charges.
+
+**A dash (`—`) in a legacy report means the value is unavailable.** History and progress queries withhold final scores if suite identifiers conflict, the task list is malformed, or an answer is missing from a pair. Keep the run folder and compare `frozen.json`, `config.json` and `report/results.json` before taking further action.
 
 <p align="center">
   <img src="./assets/readme/section-start.svg" width="100%" alt="02 Three Steps to Start (One Prompt · 0 Credits)">
@@ -56,13 +69,17 @@ The scanner writes reports and cache files locally. It needs no API key, makes n
 
 1. **Send the repo link to your local AI** (Codex, Claude Code, Gemini CLI, Antigravity, etc.):
    - Prompt: `https://github.com/homerlamlam/ShuMaster Please run a static Skill audit on my machine.`
-   - For static audits only, the agent uses a lightweight sparse clone (~1–2 MB), skipping the 126 MB benchmark asset set.
+   - A sparse clone can skip `source/` and `research/` for static audits. Benchmarks need the complete checkout. The diagram gives an example size. Actual downloads vary by version.
 2. **Review your offline report**:
    - The agent shares up to 3 top findings in chat first, then links the read-only local `health/<scan-id>/index.html` report.
+   - The scanner detects the current client automatically. To specify Antigravity, use `doctor.py scan --agent agy`. Other choices are `claude`, `codex` and `gemini`. Only Codex currently reports measured budget data. Missing directory evidence affects the reminder alone. Name-only listings count as listed.
+   - [Version 0.5.1](docs/static-scoring.md) counts entries expected in today's automatic Codex catalog for both coverage scores. The report explains exclusions for local plugins omitted by the active catalog, explicit-only Skills and cached plugins with unconfirmed activation. Other expected entries missing from the catalog still reduce coverage. Recent coverage requires a confirmed read in the past 30 days and a comparable catalog from the same client today. If a scored item cannot be assessed, the report shows a subtotal and reduces the possible maximum by that item's weight. Other weights stay fixed.
    - To share safely with others, ask it to export a redacted report (`doctor.py export-safe`).
 3. **(Optional) Measure real task impact**:
    - Say: *"I often work with spreadsheets / video / code. Suggest a benchmark suite and tell me the task count and estimated usage first—do not start running yet."*
    - Paired runs begin only after you confirm model, effort, task count, usage estimate, and local code execution risk.
+   - With `--skill <name>`, OFF disables every Skill and ON enables only the selected one. Both arms get the same prompt. An inventory mismatch stops the run. Repeat the same flag when resuming. Without it, ON keeps the usual Skill catalog.
+   - Check the report for evidence that the model read or activated the Skill. Availability alone does not establish use. Antigravity reports its inventory in the probes, and ShuMaster checks workspace masks and tool calls for each answer.
    - Open the per-task results and search for a check or expand a row to compare passes, failures, errors and skips. Details appear for pass-rate scores with matching records from both arms. In the original installation, `doctor.py status --id <run-id>` can summarize changes from existing records without rerunning the suite.
    - On a two-task suite, a drop from 100 to 80 on one task and a tie on the other lower the mean by 10 points. The indexing speedup compares serial and parallel code within one arm. It cannot tell you how much a particular Skill changed performance.
 
@@ -75,27 +92,31 @@ The scanner writes reports and cache files locally. It needs no API key, makes n
 | Quick Screen | `screen` | 3 × 2 | 9 min | 1.06M | No |
 | Quick Run | `quick` | 23 × 2 | 68 min | 8.22M | Yes (silence removal) |
 | Full Reference | `pro` | 30 × 2 | 100 min | 11.72M | Yes (incl. 2 live-data tasks) |
-| Public 8-Domain Suites | `sci` / `med` / `sec` / `ind` / `fin` / `off` / `dev` / `mat` / `domains-all` | 6–29 / 115 × 2 | ~19–357 min* | ~2.16M–41.4M* | `med` & `domains-all` only (`fin` & `domains-all` incl. 2 live-data tasks) |
-| Deliverable Topic Suites | `sheets` / `office` / `code` / `finance` / `science` / `design` / `energy` / `operations` | 2–5 × 2 | ~6–16 min* | ~0.72M–1.80M* | No (`finance` incl. 2 live-data tasks) |
-| Video Editing Tiers | `video-screen` / `video-quick` / `video-pro` / `video-all` | 3 / 10 / 20 / 35 × 2 | ~9–109 min* | ~1.08M–12.6M* | Yes |
+| Public 8-Domain Suites | `sci` / `med` / `sec` / `ind` / `fin` / `off` / `dev` / `mat` / `domains-all` | 6–29 / 128 × 2 | ~19–397 min* | ~2.16M–46.08M* | `med` & `domains-all` only (`fin` & `domains-all` incl. 2 live-data tasks) |
+| Deliverable Topic Suites | `sheets` / `office` / `code` / `finance` / `science` / `design` / `energy` / `operations` | 2–6 × 2 | ~6–19 min* | ~0.72M–2.16M* | No (`finance` incl. 2 live-data tasks) |
+| Video Editing Tiers | `video-screen` / `video-quick` / `video-pro` / `video-all` | 3 / 10 / 20 / 35 × 2 | ~9–108 min* | ~1.08M–12.6M* | Yes |
 | Legacy 64-Task Bank | `all` | 64 × 2 | ~198 min* | ~23.04M* | Yes (incl. 2 live-data tasks) |
+
+`all` combines general and video tasks. `domains-all` combines the eight public domains. They overlap, so adding their counts would double-count tasks. Use `doctor.py papers --all` for experimental suites. Those marked `requires_external_assets` need materials outside the repository.
+
+The 20-task `dev` suite keeps the first seven tasks in order and adds 13 maintenance, refactoring and regression-test tasks. [Sources, versions and grading scope](docs/dev-upstreams.md).
 
 > Empirical estimates (`screen`/`quick`/`pro`) come from four historical Astra rounds; values marked `*` are scaled from historical per-task medians (including cached tokens; excluding setup, dual probes, and grading). Suites with 2 live-data supply/demand tasks automatically include an offline-only comparison sub-score. Each suite is equal-weight scored (0–100) independently and never mixed across suites. Run `doctor.py papers` for the complete list.
 
 ### Privacy & Safety Commitments
 
 - Static audits only read known Skill directories and session logs—they **never modify or delete** any Skill, and never execute commands found inside logs.
-- Paired benchmarks execute model-generated Python code directly in local temporary directories **without container isolation**; do not run in environments containing sensitive secrets.
+- Paired benchmarks send task prompts, tool output and visible Skill information to the selected model service. They execute model-generated Python code locally **without container isolation**. Keep sensitive material out of the environment.
 - Disable and restore default to a preview. Confirmed moves are recorded in `health/undo-log.json` before renaming the folder. After an interruption, keep this log and preview `doctor.py restore`. If a new installation occupies the original location, review both copies. ShuMaster skips the conflict.
-- Regenerate old exports with the updated `doctor.py export-safe` before sharing. Review the Skill and plugin names, activity dates and counts that remain visible. This command covers static audits only. Keep the original reports and per-task benchmark reviews local.
+- Before sharing, run `doctor.py export-safe --id <scan-id>` again and verify the returned scan ID. Review the Skill and plugin names, activity dates and counts that remain visible. This command covers static audits only. Keep the original reports and per-task benchmark reviews local.
 
 ### Documentation
 
 *(Agent protocol, contributor docs, and research pages are currently in Chinese.)*
 
 - Agent execution protocol: [AGENTS.md](AGENTS.md) · Standard Skill entry: [SKILL.md](SKILL.md)
-- Maintenance, task verification & contributing: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
-- Eight-domain integration (experimental, expansion paused): [research/INTEGRATION.md](research/INTEGRATION.md) · [68-item coverage](research/progress.csv) · [offline browser](research/domains.html)
+- [Code paths and architecture](docs/CODEMAP.md) · [Maintenance, verification and contributing](docs/CONTRIBUTING.md)
+- Eight-domain research index (experimental suites requiring external assets): [research/INTEGRATION.md](research/INTEGRATION.md) · [68-item coverage](research/progress.csv) · [offline browser](research/domains.html)
 
 <p align="center">
   <a href="https://github.com/oil-oil/beautify-github-readme"><img src="./assets/readme/made-with-beautify.svg" width="300" alt="README made with beautify-github-readme"></a>
@@ -103,6 +124,4 @@ The scanner writes reports and cache files locally. It needs no API key, makes n
 
 ### Credits & License
 
-Code is licensed under [Apache 2.0](LICENSE). Manifest parsing and selected templates follow [SkillBench License](docs/licenses/SkillBench-LICENSE). Aside from custom video tasks, benchmark tasks and grading assets come from [BenchFlow SkillsBench](https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668) ([upstream license](docs/licenses/SkillsBench-LICENSE)). Scores are for local comparison only and are not an official leaderboard.
-
-[Third-party benchmark sources and licenses](docs/licenses/THIRD_PARTY_LICENSES.md)
+Code is licensed under [Apache 2.0](LICENSE). Manifest parsing and selected templates follow [SkillBench License](docs/licenses/SkillBench-LICENSE). Benchmark tasks and grading assets come from [BenchFlow SkillsBench](https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668) ([upstream license](docs/licenses/SkillsBench-LICENSE)) and [other open-source benchmarks](docs/licenses/THIRD_PARTY_LICENSES.md). The legacy video suites also contain custom tasks. Scores are for local comparison only.

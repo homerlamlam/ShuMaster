@@ -1,65 +1,76 @@
 # 薯大师维护与开发指南
 
-面向仓库维护者、题库开发者与贡献者。普通用户请看 [README.md](../README.md)，AI 执行流程请看 [AGENTS.md](../AGENTS.md)。
+面向仓库维护者、题库开发者与贡献者。[用户功能](../README.zh-CN.md#按任务选择) · [AI 执行协议](../AGENTS.md) · [代码地图与专项测试](CODEMAP.md) · [统计约定](#统计约定)
 
 ## 1. 跨平台与 Git 配置建议
 
-- 全仓文本源码与配置已在 `.gitattributes` 统一为 LF（`* text=auto eol=lf`）。建议同时设置：
-  ```bash
-  git config core.quotepath false
-  ```
-  防止中文路径在终端中显示为八进制转义。
-- 评测用隔离虚拟环境按 `env.txt` / `calculation.txt` 摘要缓存至仓库根目录 `.envs/`（已被 `.gitignore` 忽略）。
+- 在仓库根目录使用 Python 3.11+。静态体检的基础功能只依赖标准库。开发和验收使用合成样本。无参执行 `doctor.py` 会扫描本机，`optimize` 和 `disable` 不指定已有体检时也会重新读取本机数据。
+- [换行规则](../.gitattributes)默认使用 LF。`cards/`、`forms/`、`source/` 与 `frozen.json` 按原始字节保留，用于题面与素材校验。`forms/*.json` 的 `cr-at-eol` 让 Git 识别既有 CRLF，行尾多余空格仍会报错。不要批量转换换行。查看中文路径可用 `git -c core.quotepath=false status --short`。
+- 真实跑分的隔离环境按 `env.txt` / `calculation.txt` 摘要缓存在 `.envs/`。单测优先使用已有开发环境。完整测试依赖以 [CI](../.github/workflows/ci.yml) 为准，含 NumPy、SciPy、Pillow、openpyxl、pytest 和 FFmpeg。缺依赖或系统权限时检查跳过原因，不能把跳过算作通过。
 
 ## 2. 架构与模块职责
 
-> 注：`run30.py`、`pilot30.py`、`grade30.py`、`report30.py`、`advanced.py`、`bench.py`、`native.py`、`official.py` 等文件名为保持历史回传包与协议兼容而保留，实际职责以本表为准。
+从[代码地图](CODEMAP.md)按任务查入口、读写范围、关键函数和最短回归命令。图中保留静态体检与跑分的边界，并单独说明中断恢复顺序。
 
-| 位置 | 职责 |
-|---|---|
-| `doctor.py` | 校验核心发布文件（支持稀疏克隆）、静态体检（`scan`）、环境自检（`env`）、量化瘦身与可逆停用还原（`optimize` / `disable` / `restore`）、对比（`diff`）、脱敏（`export-safe`）、`models`、`papers`、`history`、`status`、`stop` |
-| `scripts/platform_utils.py` | 跨平台 CLI 二进制定位（含编辑器扩展内置 Codex）、共享 `.envs/` 路径、CJK 字体查找、UNC 路径判断 |
-| `scripts/health_clients.py`、`scripts/health_desktop.py`、`scripts/agent_metrics.py` | 常见 Agent 目录、Claude Desktop 清单和 VS Code 扩展声明发现，按来源与读取端分别汇总 |
-| `scripts/health_codex.py`、`scripts/codex_receipts.py`、`scripts/rollout_io.py`、`scripts/health_agy.py`、`scripts/agy_storage.py`、`scripts/health_sessions.py` | Codex、Antigravity、Claude Code 与 Gemini CLI 的本地会话适配，保留格式不支持、读取错误和无法归属的计数 |
-| `scripts/scan_cache.py` | 按规范化路径、文件大小与 `mtime_ns` 驱动的增量扫描持久化缓存 |
-| `scripts/local_profile.py`、`scripts/overlap.py` | 分批读取 Skill 元数据、启发式引用与质量诊断、精确 Jaccard 功能重叠归组 |
-| `scripts/skill_match.py`、`scripts/optimize.py` | 零额度 Skill 题库适配度评估（高/中/低）、优化候选核对及严格可逆的移出/还原执行器 |
-| `scripts/health.py` | Token 估算、可见性判断、预算账单、脱敏导出及两次体检历史对比 |
-| `scripts/audit_share.py` | 生成分享页与分享 JSON 共用的字段子集。用同一份报告内的编号关联同名条目，保留来源与计数，不携带原始路径、文件摘要、备注、指令或告警原文 |
-| `scripts/local_io.py` | 同目录原子替换、按条流式写入报告、跨进程互斥锁和 Windows 文件占用重试 |
-| `scripts/dashboard.py`、`scripts/public_forms.py`、`assets/report.html` | 组装零外联离线体检页（`assets/report.js` 概览、`inventory.js` 清单、`runner.js` 只读选卷提问生成器） |
-| `scripts/web_report.py`、`scripts/model_catalog.py`、`scripts/run_history.py` | 供 AI 读取的结构化 `CHAT_RESULT` 摘要、模型目录探测、进度/剩余时间估算、跨项目历史发现 |
-| `run30.py`、`scripts/papers.py`、`scripts/skill_choice.py` | 原生配对跑分总控（校验、双探针、准备、并发作答、判分、导出及 `--retry-failed` 单题隔离续跑）；`papers.py` 管理全卷白名单、标题、估时与媒体/联网依赖契约 |
-| `scripts/advanced.py`、`scripts/bench.py`、`scripts/skill_evidence.py` | **Codex CLI** 专用：通过 `app-server` 冻结插件清单、隔离运行与会话级读取证据核验 |
-| `scripts/native.py` | **Claude Code & Gemini CLI** 原生隔离运行器与流式 JSON 事件证据提取 |
-| `scripts/antigravity.py` | **Antigravity CLI (`agy`)** 原生隔离运行器（双探针自报清单 + `.agents/skills` 同名屏蔽 + 目录级 `read_file` 权限控制） |
-| `scripts/pilot30.py`、`scripts/grade30.py`、`scripts/official.py`、`scripts/calc_sheets.py` | 任务输入快照准备、交付物隔离拷贝及本地 pytest / IronCalc / 外部领域适配器（`domain_bridge.py` / `local_trials.py`）判分 |
-| `scripts/report30.py`、`scripts/results_page.py`、`scripts/report_values.py` | 校验 XML 与配对成绩、生成离线对比报告 HTML（含零触发/短卷波动/天花板诊断提示）与 CSV |
-| `scripts/check_details.py` | 用两组已核对的检查 ID 和状态解释通过率变化。保留报错、跳过和正负抵消，不重新判分 |
-| `scripts/review.py`、`scripts/share.py`、`compare.py` | 生成本机私有逐题对照页（不进回传包）、1080px 宽的一图流 `share.png` 及多回传包离线校验对比 |
-| `method/domain_page.py`、`assets/library.*` | 生成离线可浏览的扩展题库索引页 |
+- 客户端适配器只采集可核对的事实，汇总层统一判定归属和统计口径。报告、对话和导出消费同一份结果。更改解析语义时检查缓存失效与旧数据兼容。
+- 命令行负责参数和授权边界。把可独立测试的规则放在对应业务模块，外部调用和文件读写集中在适配器。避免让核心规则依赖页面或重复计算。按职责拆分，不按文件行数拆分。
+- 修改公开参数、`CHAT_RESULT`、报告字段或试卷时，先找读取端与旧版样本。用行为测试保护兼容性。需要改变语义时明确版本、迁移影响和回退路径。
+- `tests.test_architecture` 扫描根目录、`scripts/` 和 `method/` 的直接 Python 文件，包含函数内和条件分支中的显式导入，不解析动态生成的代码。发现循环依赖时沿异常列出的模块定位共享规则。`doctor.py` 必须先核验发布文件，再加载项目脚本。
+
+### 文档怎么维护
+
+| 变化 | 在哪里改 | 合并前核对 |
+|---|---|---|
+| 用户任务、参数、用量或限制 | [中文](../README.zh-CN.md)和[英文](../README.md) README | 使用相同的例子，核对真实参数和输出。卷型变动用 `python -B -X utf8 doctor.py papers` 查题数、作答数、探针、估算及依赖 |
+| AI 行为、权限或反复出现的判断错误 | [AGENTS.md](../AGENTS.md)，必要时同步 [SKILL.md](../SKILL.md) | 后者只保留触发条件和关键约束。能用测试或 CI 检查的优先自动化 |
+| 入口、跨模块调用、数据流或验证方式 | [代码地图](CODEMAP.md)和本指南 | 从一个真实问题沿链接找到符号和测试，跑专项，核对图中连线与失败分支 |
+| 统计、题源或判分规则 | [统计约定](#统计约定)、[工程题索引](dev-upstreams.md)或对应题库说明 | 记录适用版本、来源、改编、限制和正反例。旧方案注明状态和替代入口，保留决策依据 |
+
+每个主题保留一个主要维护位置，其他文档用相对链接。操作步骤写明前提、运行位置、预期结果和副作用。合并或归档前搜索引用，区分维护文档、历史材料、题面、第三方许可和生成物。`docs/superpowers/plans/` 记录当时的方案与验收，`research/` 收录研究卷及历史快照，不能据此自动扩题或执行旧命令。纯内部变更无须另写日报。
 
 ## 3. 离线验收与题库维护
 
 ### 常规发布前检查
 
+先记录 `git status --short`、`git diff --stat` 和 `git diff --cached --stat`。修改前跑相关测试。修缺陷要看到同一用例因原问题失败、修复后通过，再验证相邻路径。记录原有失败、跳过和环境差异。
+
+**清单只在发布内容变化时重建。** [重建脚本](../scripts/rebuild_manifest.py) 从 Git 索引选路径，再读取工作区字节。根目录的两份 README、AGENTS、SKILL、`tests/`、`docs/` 和 `.github/` 等不计入清单。`research/`、题面、素材、脚本和页面资源受校验。稀疏副本不能重建完整清单。
+
+1. 在完整的独立副本核清原清单和目标差异。仅暂存审核过的路径，新增运行文件也要逐一纳入。不要在混有他人工作的主目录直接重建，或用批量暂存消除报错。
+2. 执行 `python -B -X utf8 scripts/rebuild_manifest.py`。用 `git diff -- manifest.json` 对照本次文件，确保无意外增删或摘要变化。若正在准备发布，核对后单独暂存 `manifest.json`。旧跑分恢复会核对整份清单摘要，须保留原版本。
+3. 在根目录执行以下离线检查。最后一条核对静态与完整发布清单以及卷型约束，成功时输出 `VERIFY_OK`。
+
 ```bash
-git status --short
-git diff --cached --stat
-python -B -X utf8 scripts/rebuild_manifest.py
-git diff -- manifest.json
-git add -- manifest.json
-python -B -X utf8 -m unittest discover
-python -B -X utf8 -S -m unittest tests.test_audit_contract tests.test_discovery tests.test_parsers tests.test_metrics tests.test_health tests.test_upgrade tests.test_agent_metrics tests.test_rollout_compression tests.test_desktop tests.test_agy_history tests.test_codex_receipts tests.test_rollout_runtime tests.test_undo tests.test_safe_export tests.test_check_details
+python -B -X utf8 -m unittest discover -v
+python -B -X utf8 -S -m unittest tests.test_audit_contract tests.test_discovery tests.test_parsers tests.test_metrics tests.test_audit_score tests.test_health tests.test_upgrade tests.test_agent_metrics tests.test_rollout_compression tests.test_desktop tests.test_agy_history tests.test_codex_receipts tests.test_rollout_runtime tests.test_undo tests.test_safe_export tests.test_check_details
+git diff --check
 git diff --cached --check
 python -B -X utf8 -c "import doctor, run30; doctor.verify(); run30.verify_files(); print('VERIFY_OK')"
 ```
 
-浏览器离线回归使用合成报告，覆盖窄屏至桌面布局、键盘操作、剪贴板受限、历史覆盖、预算告警、清单筛选和导入导出。CI 在 Ubuntu 和 Python 3.12 下用 Chrome 运行。本地安装 Playwright 后可指定已安装的 Chrome 或 Edge。
+报告或界面变化时，用已安装 Playwright 的 Python 跑 `python -B -X utf8 method/audit_web.py --channel msedge`，也可选 `chrome`。脚本在临时目录生成合成报告，覆盖窄屏、桌面、键盘、剪贴板受限、历史覆盖、预算告警、清单筛选及导出。CI 在 Ubuntu 与 Python 3.12 下使用 Chrome。
 
-```bash
-python -B -X utf8 method/audit_web.py --channel msedge
-```
+做等价重构前，用同一组合成输入保存旧结果。统计逻辑逐字段对照，注意区分未知值和零。导出逻辑核对 CSV 表头、JSON 字段、HTML、分享图尺寸和可见内容。同一机器、字体和图像库可做像素比对。单独记录有意修复的异常输入。核对测试名称，避免套件少跑用例。改动的 Python 文件按 [Ruff 配置](../pyproject.toml)运行 `ruff check <文件路径…>`。
+
+交接时区分原有、本次和并行差异，列出实际运行的命令、失败与跳过、尚未验证的风险。未处理的技术债保留问题位置、影响和复查条件，优先沿用现有跟踪记录。
+
+### 新增或修改公开工程题
+
+按[题库维护要求](../AGENTS.md#题库维护)核查来源和授权。题源记录在 [method/dev_upstreams.json](../method/dev_upstreams.json)，题面、输入和判分分别见 `cards/<题号>.md`、`source/<题号>/environment/` 和 `source/<题号>/verifier/`。核对 `forms/dev.json` 与 `forms/domains-all.json` 的顺序与标签。运行 `python -B -X utf8 -m unittest tests.test_dev_upstreams tests.test_papers` 复核题源、输入与卷型关系。另在干净副本复核原始交付、正确交付、空交付和关键错误，区分环境错误与交付失败。计分范围见[工程题索引](dev-upstreams.md)。
+
+### 体检记录顺序
+
+未指定编号时，`diff` 比较最近两份已完成的体检，`export-safe` 选择最近一份。自动编号先按开始时间排序。同一秒内用完成标志 `audit.json` 的修改时间排序，仍相同才按编号稳定排序。手动复制或恢复文件可能改变时间，不能据此确定先后时，用 `diff --old <旧编号> --new <新编号>` 或 `export-safe --id <编号>` 指定目标。分享前核对命令返回的编号。
+
+`optimize`、`disable` 和 `export-safe` 的 `--scan` 是 `--id` 的别名。显式空值、冲突或找不到的编号会报错。目录链接和联接点不作为独立报告。跑分的 `--recent-audit` 只复用最近 300 秒内发布且仍有 `index.html` 的记录，按完成时间选择。`restore` 的 `--id` 指还原日志里的操作编号，可与 `--last`、`--all` 三选一。省略范围表示全部待还原项。
+
+### 恢复与重试
+
+在合成目录跑 `python -B -X utf8 -m unittest tests.test_architecture tests.test_resume tests.test_codex tests.test_agy tests.test_native tests.test_verifier tests.test_history`。确认已完成的作答保留，未作答输入须和 `preflight` 一致。当前记录需有对应客户端的核验字段、唯一会话及可核对的逐轮用量。
+
+首次判分与缓存复用都核对 XML 检查项名称、唯一性和有效结果。首次判分还核对 pytest 退出码，读取缓存时再核对判分规则和判分器摘要。残留 XML 不能证明本次判分成功。`grade30` 先归档不完整的检查目录，再对交付副本判分。单独调用 `official.verify` 时使用新的输出目录。
+
+显式重试按题加锁，整批输入核验成功后才移动原件。移动期间捕获异常或收到停止标记时，程序会按相反顺序尝试回退。两个 Codex 探针均通过且配置匹配后才逐份写入记录。单文件替换不能保证断电或强制退出后整批一致，遇到中断要保留运行目录和 `rejected/`。已发出的请求仍可能计费。
 
 ### 逐项复核
 
@@ -80,7 +91,9 @@ python -B -X utf8 method/audit_web.py --channel msedge
 python -B -X utf8 method/audit_sheet_candidates.py path/to/spreadsheetbench_912_v0.1.tar.gz path/to/spreadsheetbench_verified_400.tar.gz --output screening.json
 ```
 
-### 复算完整卷
+### 复核专业卷的选题
+
+在安装了 NumPy 的独立副本运行。用冻结的候选池重算 30 题的选择，核对与 `frozen.json` 一致后写入 `report/selection.csv`。已有同名文件会被覆盖。此步骤不运行模型或重新判分。
 
 ```bash
 python -B -X utf8 scripts/replay30.py . method/banks.json
@@ -88,11 +101,17 @@ python -B -X utf8 scripts/replay30.py . method/banks.json
 
 ### 回传包离线比较
 
+使用经授权的两个回传包，核对判分版本再比较。在独立目录运行，避免覆盖已有的 `comparison.csv`。
+
 ```bash
 python -B -X utf8 compare.py first-return.zip second-return.zip
 ```
 
 ## 统计约定
+
+- 本机静态体检采用[四项评分标准 v0.5.1](static-scoring.md)。文件与引用占 35 分，整体清单覆盖占 30 分，近期清单覆盖占 20 分，名称区分占 15 分。近 30 天的同端读取与当日清单配对，反复读取只计一次。分项四舍五入到一位小数后相加，未评项目从可评满分移除，其余权重保持不变。目录状态、文档篇幅和 90 天记录覆盖仅作提醒。评分不会改变停用观察名单、配对跑分或原始体检数据。比较总分前先核对版本、范围和可评满分。
+- Codex 的清单例外在扫描时根据当日来源、启用证据和显式调用策略判断。保留 `visibility_by_client` 的原始事实，`codex_catalog_exclusion` 仅影响未匹配的 Codex 整体与近期配对。混合来源或仅有远程缓存不能证明本地来源已被排除。已列出、未识别的原因和其他客户端照常核对。清单项全部排除时未评。历史报告不得借用今天的磁盘状态。异常数量独立于四舍五入，清单例外不进入待修复的未匹配名单。
+- `doctor.py scan --agent agy` 指定 Antigravity，另支持 `claude`、`codex`、`gemini`。省略时自动识别当前客户端，无法确定时目录提醒显示“证据不足”。目录提醒只使用本端当日的超限和简介证据。目前仅 Codex 有预算实测。其他端缺失的字段保留未知，不能套用 Codex 数值，也不能用清单条数或读取次数推算预算。
 
 - 停用与还原共用本地进程锁。每次移动前原子写入含目录标识的记录，再核对路径并在同一文件系统内重命名。进程中断后，预览根据原位和备份处的目录标识推断移动是否完成，保留无法确认的条目供人工核对。旧版记录没有目录标识，首次还原前仍应人工核对。不要丢弃损坏的记录或直接覆盖冲突目录。进程锁仅协调共用同一份记录的薯大师实例，不能阻止第三方软件改写目录或保证断电后的磁盘状态。
 
@@ -108,3 +127,6 @@ python -B -X utf8 compare.py first-return.zip second-return.zip
 - 旧版报告缺少证据时不沿用节省估算和操作命令。移动重复项前重新核对文件内容与启用状态，排除 Roo 模式专用目录。同名目标有歧义时不生成跑分参数。
 - 90 天只是复核门槛。仅对单一 Codex 范围、有当日可见证据、日志观察跨度足够且近 90 天相邻观察间隔不超过 7 天、无错误和未归属事件的情形提供观察建议。7 天是保守的样本密度门槛，不能证明日志完整。共享、项目、系统和非独立目录不自动移出。文档一致不能证明依赖相同。
 - 跑分按题等权，差值为开启减关闭。正式作答总量不含探针和失败重试。读取文件、激活和二者并集分别看，旧记录不强拆。兼容性验收以固定客户端版本的实际样本为准。
+- `status` 和 `history` 共用完成条件。卷型标识须一致，各题有成对的作答且均分相符。旧报告未存选题时仍核对双组和题号唯一性，缺少逐题分数时允许只核对汇总。显式选题列表损坏时保留进行中线索，不累计无法归属的作答和用量。完成后优先读 `summary.with_grading`，缺少时读 `summary.wall`。并发作答时逐题耗时之和不能代表实际经过时间。
+- Antigravity 旧库没有步骤编号时，独立的读取路径只算线索。无法解码的路径或清单单独记错，保留其余有效线索。旧版解析失败的整库记录没有写入缓存，无需为此清空历史缓存。
+- 解析版本 7 会重新核对 Antigravity 中被改写的工具调用。目标被替换后，即使改回原路径也需要新的成功回执。升级后的首次体检重建缓存，旧缓存保留。不同解析版本的体检不推断条目增减。
