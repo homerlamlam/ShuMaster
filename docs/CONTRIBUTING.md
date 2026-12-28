@@ -50,7 +50,7 @@ python -B -X utf8 scripts/rebuild_manifest.py
 git diff -- manifest.json
 git add -- manifest.json
 python -B -X utf8 -m unittest discover
-python -B -X utf8 -S -m unittest test_audit_contract test_discovery test_parsers test_metrics test_health test_upgrade test_agent_metrics test_rollout_compression test_desktop test_agy_history test_codex_receipts test_rollout_runtime test_undo test_safe_export test_check_details
+python -B -X utf8 -S -m unittest tests.test_audit_contract tests.test_discovery tests.test_parsers tests.test_metrics tests.test_health tests.test_upgrade tests.test_agent_metrics tests.test_rollout_compression tests.test_desktop tests.test_agy_history tests.test_codex_receipts tests.test_rollout_runtime tests.test_undo tests.test_safe_export tests.test_check_details
 git diff --cached --check
 python -B -X utf8 -c "import doctor, run30; doctor.verify(); run30.verify_files(); print('VERIFY_OK')"
 ```

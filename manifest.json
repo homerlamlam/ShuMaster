@@ -391,7 +391,7 @@
   "scripts/pilot30.py": "bc028674850461ce302e06c593ac2bf08bdfa9dc274002a5ad5b8c791f4745bf",
   "scripts/platform_utils.py": "7edd88fb49f7b46bd261ed81ae8dfaabc88652c9c2813323e9e851b37a8297ef",
   "scripts/public_forms.py": "ea6d4cae6a16a33766640d062922ae45e3672a7e45cb79cee86f8100a89927e6",
-  "scripts/rebuild_manifest.py": "deb3f92d4c5daca018030e3d3bd7c1543f9e318ad8f39207278696887f0ce9c8",
+  "scripts/rebuild_manifest.py": "31d562dca4b441a0fd45f6b4c687206ffe39f455dd479408b30259ecba3a4d55",
   "scripts/replay30.py": "76b3b402192400fb271d62b69465a4a9a7d6cb05134d5211d28f2d93a0b9803f",
   "scripts/report30.py": "09bcb2b992fd0431f41fa0356b3fe6a336f6217b17b32ff74026852994a93d0b",
   "scripts/report_values.py": "f99b95c99e30ed23792c7afb26ea26887efa7c9160a8aa2bd7458d5322de86bd",

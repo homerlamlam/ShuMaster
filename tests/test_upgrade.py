@@ -485,6 +485,9 @@ class UpgradeTests(unittest.TestCase):
         )
 
         self.assertTrue(rebuild_manifest._is_non_runtime("test_upgrade.py"))
+        self.assertTrue(rebuild_manifest._is_non_runtime("tests/test_upgrade.py"))
+        self.assertTrue(rebuild_manifest._is_non_runtime("tests/__init__.py"))
+        self.assertFalse(rebuild_manifest._is_non_runtime("source/task/verifier/test_outputs.py"))
         self.assertTrue(rebuild_manifest._is_non_runtime("README.md"))
         self.assertTrue(rebuild_manifest._is_non_runtime("docs/CONTRIBUTING.md"))
         self.assertFalse(rebuild_manifest._is_non_runtime("scripts/health.py"))

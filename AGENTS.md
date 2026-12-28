@@ -11,14 +11,14 @@
 - **保护现场。** 并行工作先划定文件范围，动笔前复查冲突。保留他人改动，不批量暂存或回退。不清理 `health/`、`runs/`、`.envs/`，不读私人会话、不动用户 Skill 和凭据。开发验证不调用真实客户端、`probe`、`run`、`resume`，也不无参运行 `doctor.py`。未经授权不外发、提交、推送或发布。
 - **先复现再修复。** 优先补最小单测，跨模块故障补集成或端到端测试。确认同一用例先因目标错误失败、修复后通过，再跑相邻回归。无法复现则给出证据缺口与替代检查，不能靠放宽断言或跳过用例通过。
 - **按职责改动。** 规则放在负责该行为的模块，文件、客户端和进程操作留在边界。先用测试保护原有行为，重构和行为变更分步验证。保持命令行、`CHAT_RESULT`、旧报告与恢复协议兼容。只还与任务直接相关的技术债，其余说明影响和复查条件。
-- **守住模块边界。** 共享规则下沉到独立模块，避免适配器反向导入入口。改动依赖时，若当前版本提供 `test_architecture.py`，运行 `python -B -X utf8 -m unittest test_architecture`。改日志归属、回执匹配或缓存结构时复核 `scan_cache.CACHE_VERSION`，用冷缓存和热缓存检查同一批合成记录，说明跨版本对比影响。
+- **守住模块边界。** 共享规则下沉到独立模块，避免适配器反向导入入口。改动依赖时，若当前版本提供 `tests/test_architecture.py`，运行 `python -B -X utf8 -m unittest tests.test_architecture`。改日志归属、回执匹配或缓存结构时复核 `scan_cache.CACHE_VERSION`，用冷缓存和热缓存检查同一批合成记录，说明跨版本对比影响。
 - **同步与验收。** 用户行为变更同步两份 README，入口、依赖、测试变化同步代码地图，统计口径和发布步骤改开发指南。清理前核对引用和独有内容，删除须获授权。根目录用 Python 3.11+ 跑对应专项，完整回归用 `python -B -X utf8 -m unittest discover`。核心文件变更须按开发指南在独立副本重建并核对 `manifest.json`。收尾检查差异，报告命令、结果、跳过、未验证项及接手位置。
 
 ## 题库维护
 
 - 所有新增评测题必须来自权威开源项目或基准，保留原题、题号、固定版本、原始测试或评分依据及授权信息。不得自行编题或用模型生成的题充数。路径、依赖及交付格式适配需注明差异。
 - 软件工程题加入已有的 `dev` 卷，并同步其在 `domains-all` 中的条目。用干净副本核验原始交付、正例和空交付，分清判分环境问题与作答失败。
-- 题数和依赖以 `scripts/papers.py`、`frozen.json`、`forms/` 为准。同步题面、素材、判分、预览和说明。用 `python -B -X utf8 -m unittest test_papers` 验证。若当前版本包含 `docs/dev-upstreams.md` 和 `test_dev_upstreams.py`，同时核对 dev 题源与判分范围，并运行 `python -B -X utf8 -m unittest test_dev_upstreams`。
+- 题数和依赖以 `scripts/papers.py`、`frozen.json`、`forms/` 为准。同步题面、素材、判分、预览和说明。用 `python -B -X utf8 -m unittest tests.test_papers` 验证。若当前版本包含 `docs/dev-upstreams.md` 和 `tests/test_dev_upstreams.py`，同时核对 dev 题源与判分范围，并运行 `python -B -X utf8 -m unittest tests.test_dev_upstreams`。
 
 ## 1. 用户要求静态体检时（零模型额度）
 

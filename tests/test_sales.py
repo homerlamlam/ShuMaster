@@ -16,7 +16,7 @@ class QuarterTests(unittest.TestCase):
     def test_quarter_cache(self):
         from openpyxl import Workbook, load_workbook
 
-        path = Path(__file__).parent / "source/sales-pivot-analysis/verifier/test_outputs.py"
+        path = Path(__file__).parents[1] / "source/sales-pivot-analysis/verifier/test_outputs.py"
         spec = importlib.util.spec_from_file_location("sales_verifier", path)
         verifier = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(verifier)

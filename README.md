@@ -6,19 +6,26 @@
   <img src="./assets/readme/hero.gif" width="100%" alt="ShuMaster: zero-server, 100% local AI Skill static auditor and paired ON/OFF benchmark tool (static fallback: assets/readme/hero.png)">
 </p>
 
-Inspect local Skill files, recent catalog snapshots and recorded activity. Compare deliverables with Skills ON and OFF using paired tasks.
+Which Skills show signs of recent use? ShuMaster checks local records. To see how Skills affect your work, compare results on the same tasks with the same model, with Skills on and off.
 
-**Coverage.** We check common locations for 16 ecosystems, plus Claude Desktop configurations and VS Code extension declarations. For compressed Codex logs, the scanner tries the current Python first, then checks installed interpreters for working Zstandard support. It never downloads a runtime. `doctor.py env` shows the selected version. Unreadable archives are reported. History adapters cover selected formats for Codex, Claude Code, Gemini CLI and Antigravity. Only Codex and Antigravity have catalog readers. Only Codex reports budget evidence. A discovered file may be disabled. The 30-day window uses local calendar days. Unsupported or missing history is distinct from a scanned history with no matches. Name-only entries still count as listed. Codex host usage, the shared allowance and hypothetical full-description estimates are separate quantities. Do not infer utilization or savings by combining them.
+## Run a local audit
 
-Send this single line to any local AI agent that can run commands (Codex, Claude Code, Gemini CLI, Antigravity, etc.) to start with a **0-credit static audit**:
+Send this line to an agent that can run commands on your computer, such as Codex or Claude Code.
 
 ```text
 https://github.com/homerlamlam/ShuMaster Please run a static Skill audit on my machine.
 ```
 
-- **Zero server, 100% local**: Every scan, log, and report stays on your computer. No raw history is uploaded and no API key is required.
-- **0-credit static audit first**: Defaults to a lightweight sparse clone (~1–2 MB) and read-only scan—no model calls, and no Skills are modified or deleted.
-- **Confirm before spending tokens**: Paired ON/OFF benchmarks run only after you explicitly confirm the model, reasoning effort, suite, estimated usage, and local execution risk.
+The scanner writes reports and cache files locally. It needs no API key, makes no model calls, uploads no sessions and leaves your Skills untouched. The default sparse clone is about 1–2 MB.
+
+**Paired benchmarks consume model credits.** Before starting, your agent will ask you to confirm the model, reasoning effort, task suite, estimated usage and local execution risks.
+
+<details>
+<summary>Which clients are covered, and what counts as evidence of use?</summary>
+
+**Coverage.** We check common locations for 16 ecosystems, plus Claude Desktop configurations and VS Code extension declarations. For compressed Codex logs, the scanner tries the current Python first, then checks installed interpreters for working Zstandard support. It never downloads a runtime. `doctor.py env` shows the selected version. Unreadable archives are reported. History adapters cover selected formats for Codex, Claude Code, Gemini CLI and Antigravity. Only Codex and Antigravity have catalog readers. Only Codex reports budget evidence. A discovered file may be disabled. The 30-day window uses local calendar days. Unsupported or missing history is distinct from a scanned history with no matches. Name-only entries still count as listed. Codex host usage, the shared allowance and hypothetical full-description estimates are separate quantities. Do not infer utilization or savings by combining them.
+
+</details>
 
 <p align="center">
   <img src="./assets/readme/section-proof.svg" width="100%" alt="01 Real Outputs · Audit Before Running (Offline HTML · Zero Server)">
@@ -96,4 +103,6 @@ https://github.com/homerlamlam/ShuMaster Please run a static Skill audit on my m
 
 ### Credits & License
 
-Code is licensed under [Apache 2.0](LICENSE). Manifest parsing and selected templates follow [SkillBench License](SkillBench-LICENSE). Aside from custom video tasks, benchmark tasks and grading assets come from [BenchFlow SkillsBench](https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668) ([upstream license](SkillsBench-LICENSE)). Scores are for local comparison only and are not an official leaderboard.
+Code is licensed under [Apache 2.0](LICENSE). Manifest parsing and selected templates follow [SkillBench License](docs/licenses/SkillBench-LICENSE). Aside from custom video tasks, benchmark tasks and grading assets come from [BenchFlow SkillsBench](https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668) ([upstream license](docs/licenses/SkillsBench-LICENSE)). Scores are for local comparison only and are not an official leaderboard.
+
+[Third-party benchmark sources and licenses](docs/licenses/THIRD_PARTY_LICENSES.md)

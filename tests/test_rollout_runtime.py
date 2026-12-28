@@ -14,7 +14,7 @@ import run30  # noqa: F401
 # isort: split
 import rollout_io
 import rollout_runtime as runtime
-import test_rollout_compression as fixtures
+from tests import test_rollout_compression as fixtures
 
 
 class RuntimeTests(unittest.TestCase):

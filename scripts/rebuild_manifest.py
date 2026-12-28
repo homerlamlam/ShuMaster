@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-NON_RUNTIME_PREFIXES = (".github/", "docs/")
+NON_RUNTIME_PREFIXES = (".github/", "docs/", "tests/")
 NON_RUNTIME_FILES = frozenset({
     ".gitattributes",
     ".gitignore",
@@ -15,9 +15,6 @@ NON_RUNTIME_FILES = frozenset({
     "README.md",
     "README.zh-CN.md",
     "SKILL.md",
-    "SkillBench-LICENSE",
-    "SkillsBench-LICENSE",
-    "THIRD_PARTY_LICENSES.md",
     "pyproject.toml",
 })
 

@@ -6,19 +6,26 @@
   <img src="./assets/readme/zh-CN/hero.gif" width="100%" alt="薯大师 · ShuMaster：零服务端、纯本机的 AI Skill 静态体检与配对效果跑分工具（静态回退见 assets/readme/zh-CN/hero.png）">
 </p>
 
-盘点本机 Skill 文件，核对最近的目录快照和调用证据，再用配对任务比较开启与关闭时的交付结果。
+装了很多 Skill，最近哪些有使用记录？薯大师在本机查找证据。想知道它们对交付质量的影响，还可以用同一模型、同一组任务，比较开关 Skill 后的结果。
 
-**统计范围**　覆盖 16 个生态的常见路径，另查 Claude Desktop 配置和 VS Code 扩展声明。Codex 压缩日志优先用当前 Python 读取，缺解码器时自动探测本机已有的兼容 Python，不联网安装。`doctor.py env` 可查看选用版本，报告会提示未读数量。Codex、Claude Code、Gemini CLI、Antigravity 有部分历史适配，只有 Codex 和 Antigravity 尝试恢复清单，只有 Codex 报告目录预算。识别路径不代表已启用。近 30 天按本地自然日计算，未支持、未获得和查过无匹配分开呈现。仅显示名称也算已列出。Codex 本机用量和多来源共享预算分列，完整简介的模拟值不能用于计算占用率或实际节省量。详见[统计约定](docs/CONTRIBUTING.md#统计约定)。
+## 先做一次本机体检
 
-把下面这句话发给你电脑上能执行命令的 AI（Codex、Claude Code、Gemini CLI、Antigravity 等），即可先做一次**零额度静态体检**：
+把这句话发给能在本机执行命令的 AI 助手（如 Codex 或 Claude Code）。
 
 ```text
 https://github.com/homerlamlam/ShuMaster 帮我做个 Skill 体检。
 ```
 
-- **零服务端、纯本机**：所有扫描、日志和报告只留在你电脑上，不上传原始记录，不需要填 API 密钥。
-- **0 额度静态体检优先**：默认只做静态扫描与轻克隆（约 1–2 MB），不启动模型，不修改或删除任何 Skill。
-- **跑分先确认再花钱**：只有在你明确确认模型、强度、卷型、预计用量和本机执行风险后，才会启动开关 Skill 的配对对照测试。
+体检程序只在本机生成报告和缓存，不调用模型，不上传会话，也不会改动 Skill。默认轻量克隆约 1–2 MB。
+
+**配对跑分会消耗模型额度。** 开始前，助手会请你确认模型、推理强度、卷型、预计用量和本机执行风险。
+
+<details>
+<summary>支持哪些客户端？如何判断 Skill 是否用过？</summary>
+
+**统计范围**　覆盖 16 个生态的常见路径，另查 Claude Desktop 配置和 VS Code 扩展声明。Codex 压缩日志优先用当前 Python 读取，缺解码器时自动探测本机已有的兼容 Python，不联网安装。`doctor.py env` 可查看选用版本，报告会提示未读数量。Codex、Claude Code、Gemini CLI、Antigravity 有部分历史适配，只有 Codex 和 Antigravity 尝试恢复清单，只有 Codex 报告目录预算。识别路径不代表已启用。近 30 天按本地自然日计算，未支持、未获得和查过无匹配分开呈现。仅显示名称也算已列出。Codex 本机用量和多来源共享预算分列，完整简介的模拟值不能用于计算占用率或实际节省量。详见[统计约定](docs/CONTRIBUTING.md#统计约定)。
+
+</details>
 
 <p align="center">
   <img src="./assets/readme/zh-CN/section-proof.svg" width="100%" alt="01 真实产出 · 先看体检再决定（离线 HTML · 零服务端）">
@@ -94,4 +101,6 @@ https://github.com/homerlamlam/ShuMaster 帮我做个 Skill 体检。
 
 ### 来源与许可
 
-代码使用 [Apache 2.0](LICENSE)。清单解析与部分模板沿用 [SkillBench 许可](SkillBench-LICENSE)；除自制视频题外，试题及判分资源来自 [BenchFlow SkillsBench](https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668)（[上游许可](SkillsBench-LICENSE)）。成绩仅供本机对照，不属于官方排行榜。
+代码使用 [Apache 2.0](LICENSE)。清单解析与部分模板沿用 [SkillBench 许可](docs/licenses/SkillBench-LICENSE)；除自制视频题外，试题及判分资源来自 [BenchFlow SkillsBench](https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668)（[上游许可](docs/licenses/SkillsBench-LICENSE)）。成绩仅供本机对照，不属于官方排行榜。
+
+[第三方题库来源与许可](docs/licenses/THIRD_PARTY_LICENSES.md)
