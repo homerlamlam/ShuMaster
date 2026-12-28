@@ -21,8 +21,11 @@ class SafeExportTests(unittest.TestCase):
         for base in (self.home, project):
             doc = base / ".codex/skills/demo/SKILL.md"
             doc.parent.mkdir(parents=True)
-            doc.write_text("---\nname: demo\ndescription: Work on private-memo\n---\n"
-                           "Open scripts/private-invoice.py\n", "utf8")
+            doc.write_text(
+                "---\nname: demo\ndescription: Work on private-memo\n---\n"
+                "Open scripts/private-invoice.py\n",
+                "utf8",
+            )
         self.audit = health.Audit(self.home, workspace=project).run()
 
     def export(self):
@@ -50,22 +53,43 @@ class SafeExportTests(unittest.TestCase):
             self.assertEqual(b["shadow_peers"][0]["path"], a["path"])
 
     def test_alternate_roots_and_unc_are_hidden_without_path_guessing(self):
-        for path in (r"D:\clients\private-dir\.codex\skills\demo\SKILL.md",
-                     r"\\private-dir\share\demo\SKILL.md",
-                     "\\\\?\\C:\\" + "资料\\" * 120 + r"private-dir\SKILL.md",
-                     r"\\?\UNC\private-dir\shared\SKILL.md",
-                     "/mnt/private-dir/skills/demo/SKILL.md",
-                     "file:///Volumes/private-dir/demo/SKILL.md"):
+        for path in (
+            r"D:\clients\private-dir\.codex\skills\demo\SKILL.md",
+            r"\\private-dir\share\demo\SKILL.md",
+            "\\\\?\\C:\\" + "资料\\" * 120 + r"private-dir\SKILL.md",
+            r"\\?\UNC\private-dir\shared\SKILL.md",
+            "/mnt/private-dir/skills/demo/SKILL.md",
+            "file:///Volumes/private-dir/demo/SKILL.md",
+        ):
             with self.subTest(path=path):
                 self.audit["rows"][0]["path"] = path
                 safe = health.sanitize_audit(self.audit, self.home)
                 self.assertFalse("private-dir" in json.dumps(safe))
 
+    def test_unrecorded_paths_do_not_merge_distinct_rows_or_link_unknown_peers(self):
+        for path in ("", None):
+            with self.subTest(path=path):
+                for row in self.audit["rows"]:
+                    row.update(path=path, shadow_peers=[dict(path=path)])
+                for data in self.export():
+                    first, second = data["rows"]
+                    self.assertEqual(first["path"], "条目 1")
+                    self.assertEqual(second["path"], "条目 2")
+                    for row in (first, second):
+                        (peer,) = row["shadow_peers"]
+                        self.assertEqual(peer["path"], "路径已隐藏")
+
     def test_free_text_raw_warnings_and_local_actions_are_private(self):
         row = self.audit["rows"][0]
-        row.update(intro="private-brief", disable_guide={"disable_path": "private-move"},
-                   future_annotation="private-future", quality_tips=["private-advice"])
-        self.audit["visibility"]["codex"].update(cwd="private-cwd", warning="private-warning")
+        row.update(
+            intro="private-brief",
+            disable_guide={"disable_path": "private-move"},
+            future_annotation="private-future",
+            quality_tips=["private-advice"],
+        )
+        self.audit["visibility"]["codex"].update(
+            cwd="private-cwd", warning="private-warning"
+        )
         self.audit["budget"]["overflow_confirmed"] = True
         self.audit["cleanup_plan"]["personal_moves"] = [{"source": "private-source"}]
         self.audit["optimization"]["actions"] = [dict(ai_prompt="private-prompt")]
@@ -104,8 +128,12 @@ class SafeExportTests(unittest.TestCase):
     def test_plugin_sources_are_numbered_consistently_without_market_or_version(self):
         rows = self.audit["rows"]
         for row, market in zip(rows, ("private-company", "public"), strict=True):
-            row.update(plugin="tool", clients=["Codex"], group="插件",
-                       path=f"/plugins/cache/{market}/tool/1.0.0/skills/demo/SKILL.md")
+            row.update(
+                plugin="tool",
+                clients=["Codex"],
+                group="插件",
+                path=f"/plugins/cache/{market}/tool/1.0.0/skills/demo/SKILL.md",
+            )
         health.label_plugins(rows)
         refs = [dict(plugin=r["plugin"], name="demo") for r in rows]
         self.audit["plugins"] = {r["plugin"]: dict(count=1) for r in rows}
@@ -120,9 +148,12 @@ class SafeExportTests(unittest.TestCase):
             self.assertEqual(len(set(names)), 2)
             self.assertTrue(all(name.startswith("tool") for name in names))
             self.assertEqual(set(data["plugins"]), set(names))
-            for group in (data["budget"]["top_plugins"], data["budget"]["top_skills"],
-                          data["overlap_groups"][0]["members"],
-                          data.get("cleanup_plan", data)["unused_plugins"]):
+            for group in (
+                data["budget"]["top_plugins"],
+                data["budget"]["top_skills"],
+                data["overlap_groups"][0]["members"],
+                data.get("cleanup_plan", data)["unused_plugins"],
+            ):
                 self.assertEqual([r["plugin"] for r in group], names)
 
     def test_legacy_reports_keep_diagnostics_but_omit_free_text(self):
@@ -149,8 +180,13 @@ class SafeExportTests(unittest.TestCase):
 
     def test_legacy_text_in_status_or_date_fields_is_not_a_public_label(self):
         row = self.audit["rows"][0]
-        row.update(suggestion="private-note", last="private-client", configuration_source="private-file",
-                   visibility_by_client={"Codex": "private-warning"}, visibility="private-warning")
+        row.update(
+            suggestion="private-note",
+            last="private-client",
+            configuration_source="private-file",
+            visibility_by_client={"Codex": "private-warning"},
+            visibility="private-warning",
+        )
         for data in self.export():
             self.assertFalse("private-" in json.dumps(data))
             self.assertEqual(data["rows"][0]["group"], row["group"])

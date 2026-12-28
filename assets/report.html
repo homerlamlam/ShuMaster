@@ -1,25 +1,27 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-benchmark="off">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>薯大师 · Skill 体检报告</title>
 <style>__THEME__
-__STYLE__</style>
+__STYLE__
+__BANNER_STYLE__
+__SCORE_STYLE__</style>
 </head>
 <body>
 __ICONS__
 <main class="frame">
   <header class="topbar">
-    <div class="brand">薯大师<span class="brand-sub">Skill 体检</span></div>
+    <div class="brand">薯大师<span class="brand-sub">Skill 静态体检</span></div>
     <div class="header-tools">
       <span class="report-date"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><time id="date"></time></span>
       <details id="glossary" class="popover">
         <summary class="link" aria-label="名词说明"><svg class="icon"><use href="#i-info"/></svg><span>名词说明</span></summary>
         <div class="popover-body sheet">
           <dl class="kv">
-            <dt>体检状态</dt><dd>提示检查范围、会话告警及待核对项。历史未知不代表从未使用。</dd>
+            <dt>历史覆盖</dt><dd>各客户端能核对的本地记录范围。历史未知不代表从未使用。</dd>
             <dt>可见性</dt><dd>最近的会话清单里，模型能否看到 Skill 及其用途。</dd>
             <dt>目录容量</dt><dd>本机目录用量和多来源共享预算分别列出，全文估算只用于比较文本体量。</dd>
             <dt>停用观察</dt><dd>个人 Skill 可移出目录两周，随时恢复。插件需整体管理。</dd>
@@ -29,14 +31,15 @@ __ICONS__
       <a class="btn to-suite" href="#advice"><svg class="icon"><use href="#i-bench"/></svg>选卷跑分</a>
     </div>
   </header>
+  <section id="scored" aria-label="静态体检得分" hidden>
+    __BANNER__
+    __SCORE_PANEL__
+  </section>
   <section id="compare" aria-label="体检总览">
     <div class="banner">
       __COAST__
       <div class="hero-content">
-        <div class="hero-title">
-          <h1 id="verdict"></h1>
-          <button id="grade-badge" class="grade-badge" aria-controls="diagnostics" aria-expanded="false" title="查看体检状态" hidden><b id="grade-letter"></b><span id="grade-sub"></span><i class="chevron"></i></button>
-        </div>
+        <h1 id="verdict"></h1>
         <p id="summary"></p>
         <div id="batch-clean"></div>
       </div>
@@ -81,14 +84,14 @@ __ICONS__
             <div id="groups" class="segment" role="group" aria-label="按来源筛选"></div>
             <select id="usage" aria-label="按状态筛选">
               <option value="">全部状态</option>
-              <option value="truncated">Codex 仅显示名称</option>
+              <option value="truncated">仅显示名称</option>
               <option value="visible">最近清单已列出</option>
               <option value="read">有使用记录</option>
               <option value="disable">可停用观察</option>
               <option value="issues">文件异常</option>
               <option value="longdesc">说明偏长</option>
               <option value="copies">同名或重复</option>
-              <option value="desktop">最近 Codex 对话可见</option>
+              <option value="desktop">当前客户端清单可见</option>
               <option value="none">已扫描无匹配</option>
               <option value="unknown">历史未知</option>
             </select>
@@ -132,6 +135,7 @@ __ICONS__
 (() => {
 'use strict'
 __REPORT_JS__
+__SCORE_JS__
 __INVENTORY_JS__
 __RUNNER_JS__
 })()

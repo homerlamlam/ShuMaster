@@ -106,16 +106,62 @@ def _read_path(blob):
     return target if target.lower().endswith("/skill.md") else None
 
 
-def _read_database(db, record):
-    # Newer stores have a step index shared with transcript.jsonl. Old stores
-    # only exposed a loose text hint and cannot establish a successful read.
-    indexed = any(r[1] == "idx" for r in db.execute("pragma table_info(steps)"))
+def _legacy_hint(raw, status):
+    """Without a step index, even an exact path is only a hint."""
+    if status == 3:
+        match = re.fullmatch(rb"(?:read_file|view_file)\s+(.+)", raw)
+        if match and match[1].lower().endswith((b"/skill.md", b"\\skill.md")):
+            return norm(match[1].decode("utf8"))
+    return None
+
+
+def _read_steps(db, record, indexed):
     index = "idx" if indexed else "NULL"
     query = f"select {index},status,step_payload from steps where step_type=132"
+    for idx, status, raw in db.execute(query):
+        if not isinstance(raw, bytes) or b"skill.md" not in raw.lower():
+            continue
+        try:
+            if not indexed:
+                hint = _legacy_hint(raw, status)
+                if hint:
+                    record["candidate_paths"].append(hint)
+                continue
+            path = _read_path(raw)
+            if not path:
+                continue
+            if type(idx) is not int or idx < 0 or type(status) is not int:
+                raise ValueError("invalid tool index or status")
+            record["read_steps"].append([idx, path, status, _timestamp(raw)])
+        except (ValueError, OverflowError, OSError):
+            # A corrupt field must not discard the remaining conversation.
+            record["errors"] += 1
+
+
+def _system_catalog(db, indexed):
+    if not db.execute(
+        "select 1 from sqlite_master where type='table' and name='gen_metadata'"
+    ).fetchone():
+        return None
+    last = db.execute(
+        "select data from gen_metadata order by idx desc limit 1"
+    ).fetchone()
+    if not last or not isinstance(last[0], bytes) or b"<skills>" not in last[0]:
+        return None
+    raw = last[0]
+    if not indexed and raw.lstrip().startswith(b"<skills>"):
+        return raw.decode("utf8")
+    system = _get(raw, 1, 1)
+    return _text(system) if system is not None else None
+
+
+def _read_database(db, record):
+    """Exclude benchmark requests before reading tool steps or the system catalog."""
+    indexed = any(r[1] == "idx" for r in db.execute("pragma table_info(steps)"))
     for (raw,) in db.execute("select step_payload from steps where step_type=14"):
         if isinstance(raw, bytes) and benchmark_request(raw.decode("utf8", "ignore")):
             record["excluded"] = True
-            return
+            return None
     if indexed:
         plan = db.execute(
             "select step_payload from steps where step_type=15 "
@@ -127,42 +173,12 @@ def _read_database(db, record):
             except (ValueError, OverflowError, OSError):
                 record["errors"] += 1
 
-    for idx, status, raw in db.execute(query):
-        if not isinstance(raw, bytes) or b"skill.md" not in raw.lower():
-            continue
-        if not indexed:
-            if status == 3:
-                match = re.fullmatch(rb"(?:read_file|view_file)\s+(.+)", raw)
-                if match and match[1].lower().endswith((b"/skill.md", b"\\skill.md")):
-                    record["candidate_paths"].append(norm(match[1].decode("utf8")))
-            continue
-        try:
-            path = _read_path(raw)
-            if not path:
-                continue
-            if type(idx) is not int or idx < 0 or type(status) is not int:
-                raise ValueError("invalid tool index or status")
-            record["read_steps"].append([idx, path, status, _timestamp(raw)])
-        except (ValueError, OverflowError, OSError):
-            record["errors"] += 1
-
-    if db.execute(
-        "select 1 from sqlite_master where type='table' and name='gen_metadata'"
-    ).fetchone():
-        last = db.execute(
-            "select data from gen_metadata order by idx desc limit 1"
-        ).fetchone()
-        if last and isinstance(last[0], bytes) and b"<skills>" in last[0]:
-            raw = last[0]
-            if not indexed and raw.lstrip().startswith(b"<skills>"):
-                return raw.decode("utf8")
-            try:
-                system = _get(raw, 1, 1)
-                if system is not None:
-                    return _text(system)
-            except ValueError:
-                record["errors"] += 1
-    return None
+    _read_steps(db, record, indexed)
+    try:
+        return _system_catalog(db, indexed)
+    except ValueError:
+        record["errors"] += 1
+        return None
 
 
 def _snapshot(path):

@@ -5,11 +5,9 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 
 if __package__:
-    from . import rollout_runtime
     from .health_sessions import log_files
     from .scan_cache import file_key
 else:
-    import rollout_runtime
     from health_sessions import log_files
     from scan_cache import file_key
 
@@ -43,12 +41,12 @@ def sources(root, stats):
     return paths
 
 
-def iter_records(root, home, stats, cache, seen_keys, parser):
+def iter_records(root, home, stats, cache, seen_keys, parser, *, runtime):
     """Read once per file, preserving precedence across runtimes and cache hits."""
     all_paths = sources(root, stats)
     helper = None
     if stats.get("compressed_found") and zstd is None:
-        helper = rollout_runtime.find_python()
+        helper = runtime.find_python()
         if helper:
             stats["compressed_python"] = helper[1]
         else:
@@ -86,12 +84,16 @@ def iter_records(root, home, stats, cache, seen_keys, parser):
     missing = set()
     for start in range(0, len(archives), 512):
         group = archives[start:start + 512]
-        batch = rollout_runtime.parse(helper[0], [p for p, _ in group], home)
+        batch = runtime.parse(helper[0], [p for p, _ in group], home)
         if batch is None:
             missing.update(p for p, _ in group)
             continue
-        to_parse.extend(group)
-        parsed.extend(batch)
+        for entry, record in zip(group, batch, strict=True):
+            if record is None:
+                missing.add(entry[0])
+            else:
+                to_parse.append(entry)
+                parsed.append(record)
     if missing:
         stats["compressed_unavailable"] = len(missing)
         stats["unsupported"] += len(missing)

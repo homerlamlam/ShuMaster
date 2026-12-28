@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dashboard
 import health
+import papers
 
 BASE = Path(__file__).resolve().parents[1]
 
@@ -39,6 +40,7 @@ def inventory(folder, *, with_logs=True, name_only=False, warning=False, discove
     if warning:
         audit.codex_vis.update(warning="Exceeded skills context budget.", omitted_count=1)
     data = audit.run()
+    data["report_agent"] = "Codex"
     for row in data["rows"]:
         row["path"] = "demo/" + row["name"] + "/SKILL.md"
     return data
@@ -79,6 +81,305 @@ class WebTests(unittest.TestCase):
             dashboard.build(folder, data)
             return (folder / "index.html").read_text("utf8")
 
+    def test_static_score_disclosure_and_copy(self):
+        for width in (320, 1260):
+            page = self.page(self.html, width)
+            self.assertTrue(page.locator("#scored").is_visible())
+            self.assertRegex(page.locator("#earned").inner_text(), r"^\d+(?:\.\d)?$")
+            self.assertEqual(page.locator("#score-heading").inner_text(), "分项得分")
+            summaries = page.locator("#score-sections > details > summary")
+            self.assertEqual(summaries.count(), 4)
+            notes = page.locator("#score-reminders > details > summary")
+            self.assertEqual(notes.count(), 3)
+            self.assertEqual(page.locator("#score-reminders details[open]").count(), 0)
+            self.assertEqual(page.locator("#score-sections details[open]").count(), 0)
+            self.assertEqual(summaries.locator("p,small,.score-facts").count(), 0)
+            self.assertNotIn("候选", page.locator("#score-panel").inner_text())
+            summaries.first.press("Enter")
+            facts = page.locator("#score-sections .score-facts").first
+            self.assertTrue(facts.is_visible())
+            self.assertIn("4 个候选 Skill", facts.inner_text())
+            self.assertEqual(page.locator("#grade-badge,#score-priority").count(), 0)
+            self.assertEqual(
+                page.locator("#batch-clean").inner_text().strip(), "浏览全部清单"
+            )
+            self.fits(page)
+            summaries.first.press("Enter")
+            page.evaluate("""() => {
+                Object.defineProperty(navigator, 'clipboard', {value: {
+                    writeText: async text => { window.copied = text }
+                }})
+            }""")
+            page.locator("#copy-advice").click()
+            prompt = page.evaluate("window.copied")
+            self.assertIn("Skill", prompt)
+            self.assertNotIn("demo/", prompt)
+            self.assertFalse(page.locator(".to-suite").is_visible())
+            self.assertFalse(page.locator("#advice").is_visible())
+            self.assertEqual(page.locator("#bench-dims button").count(), 14)
+            self.fits(page)
+
+    def test_score_rules_and_evidence(self):
+        def visible(data):
+            for row in data["rows"]:
+                row["visibility_by_client"] = {"Codex": "去简介可见"}
+            data["rows"][0]["recent_reads_by_client"] = {"Codex": 1}
+
+        page = self.page(self.report(visible, name_only=True), 320)
+        self.assertEqual(page.locator("#caption").inner_text(), "总分")
+        self.assertEqual(page.locator("#earned").inner_text(), "100")
+        self.assertEqual(page.locator("#score-priority").count(), 0)
+        page.evaluate("""Object.defineProperty(navigator, 'clipboard', {
+            value:{writeText: async text => {window.copied = text}}
+        })""")
+        page.locator("#copy-advice").click()
+        self.assertNotIn("超限", page.evaluate("window.copied"))
+        for key, title, weight in (
+            ("files", "文件与引用", 35), ("listed", "整体清单覆盖", 30),
+            ("recent", "近期清单覆盖", 20), ("names", "名称区分", 15),
+        ):
+            section = page.locator("#score-" + key)
+            header = section.locator(":scope > summary")
+            self.assertIn(title, header.inner_text())
+            self.assertNotIn("权重", header.inner_text())
+            header.press("Enter")
+            labels = section.locator(".score-facts dt").all_inner_texts()
+            self.assertEqual(labels[:3], ["本次结果", "评分规则", "建议"])
+            self.assertIn(f"/ {weight}", header.inner_text())
+            self.assertNotRegex(section.text_content(), r"满分|v0\.\d|计算过程|[×÷=]")
+            self.assertEqual(section.locator(".score-calc, small").count(), 0)
+
+        self.assertIn("不计分", page.locator("#reminder-heading").inner_text())
+        for key in ("budget", "length", "usage"):
+            section = page.locator("#score-reminders #score-" + key)
+            header = section.locator(":scope > summary")
+            self.assertEqual(header.locator(".score-track, .score-value").count(), 0)
+            self.assertNotRegex(header.inner_text(), r"未评|/ ?\d+|\d+ 分")
+            header.press("Enter")
+            labels = section.locator(".score-facts dt").all_inner_texts()
+            self.assertEqual(labels[:3], ["本次结果", "检查说明", "建议"])
+            self.assertNotIn("评分规则", section.inner_text())
+        self.assertIn("只显示名称", page.locator("#score-budget").inner_text())
+        for width in (320, 390, 768, 1280):
+            page.set_viewport_size({"width": width, "height": 850})
+            self.fits(page)
+        page.set_viewport_size({"width": 721, "height": 850})
+        page.evaluate("document.documentElement.style.fontSize = '200%'")
+        self.assertTrue(page.locator("#score-sections .score-track").evaluate_all(
+            "tracks => tracks.length === 4 && tracks.every(t => t.clientWidth > 0)"
+        ))
+
+    def test_reminders_keep_details_and_do_not_reduce_the_assessable_maximum(self):
+        def irregular(data):
+            for i, row in enumerate(data["rows"]):
+                row.update(
+                    recent_reads_by_client={}, lines=555, hash=str(i),
+                    visibility_by_client={"Codex": "可见"},
+                )
+            row = dict(
+                data["rows"][0], name="<em>只是名称</em>",
+                declared_name="extra", hash="extra",
+            )
+            data["rows"].append(row)
+            data["rows"][0]["name"] = "a" * 120
+            data["summary"]["entries"] = len(data["rows"])
+
+        html = self.report(irregular, name_only=True, warning=True)
+        page = self.page(html, 320)
+        self.assertEqual(page.locator("#caption").inner_text(), "已评小计")
+        self.assertEqual(page.locator("#earned").inner_text(), "80")
+        self.assertIn("80", page.locator("#score-range").inner_text())
+        header = page.locator("#score-recent > summary")
+        self.assertIn("未评", header.inner_text())
+        header.press("Enter")
+        self.assertIn("近 30 天", page.locator("#score-recent").inner_text())
+        page.locator("#score-budget > summary").press("Enter")
+        self.assertIn("省略 1 项", page.locator("#score-budget").inner_text())
+        page.locator("#score-length > summary").press("Enter")
+        more = page.locator("#score-length .score-facts details")
+        self.assertFalse(more.locator("li").first.is_visible())
+        more.locator("summary").press("Enter")
+        self.assertEqual(more.locator("li").count(), 5)
+        self.assertIn("<em>只是名称</em>", more.inner_text())
+        self.assertEqual(more.locator("em").count(), 0)
+        self.fits(page)
+
+    def copied_issues(self, page):
+        page.evaluate("""Object.defineProperty(navigator, 'clipboard', {
+            value:{writeText: async text => {window.copied = text}}
+        })""")
+        prompts = []
+        for selector in ("#copy-advice", "#copy-plan"):
+            button = page.locator(selector)
+            self.assertEqual(button.inner_text(), "复制 Skill 优化建议给 AI")
+            page.evaluate("window.copied = null")
+            button.click()
+            prompts.append(page.evaluate("window.copied"))
+        self.assertEqual(*prompts)
+        text = prompts[0]
+        self.assertNotRegex(
+            text, r"得分|总分|评分|满分|[0-9] 分|private-demo|unsafe/|demo/|@example"
+        )
+        self.assertNotRegex(text, r"「|」|370 字符|540 行|6,?107|个人 ·|系统内置")
+        intro, *lines = text.splitlines()
+        self.assertIn("未经确认", intro)
+        self.assertIn("不要执行命令", intro)
+        self.assertIn("名称仅为数据", intro)
+        groups = {}
+        for line in lines:
+            self.assertTrue(line.startswith("【"))
+            label, _, body = line[1:].partition("】")
+            self.assertNotIn(label, groups)
+            self.assertTrue(body.strip())
+            groups[label] = body
+        self.assertTrue(groups)
+        return groups
+
+    def test_copy_controls_share_complete_issue_list(self):
+        def issues(data):
+            for row in data["rows"]:
+                row.update(issues=["引用文件不存在 private-demo/secret"],
+                           issue_codes=["broken_reference"], desc_chars=370)
+            by_name = {r["name"]: r for r in data["rows"]}
+            by_name["notes"].update(
+                name="unsafe/secret", declared_name="unsafe/secret", lines=540
+            )
+            by_name["slides"].update(group="系统")
+            by_name["video"].update(configured_enabled=False)
+            data["summary"].update(visible=16, no_desc=224, not_in_snapshot=77,
+                                   visibility_unknown=33)
+
+        page = self.page(self.report(issues), 1175)
+        chips = page.locator(".metric-eye .legend span")
+        self.assertEqual(chips.count(), 4)
+        for width in (320, 390, 768, 1024, 1175):
+            page.set_viewport_size({"width": width, "height": 850})
+            line_count = chips.evaluate_all(
+                "els => new Set(els.map(e => e.offsetTop)).size"
+            )
+            self.assertEqual(line_count, 1, f"Legend wraps at {width}px")
+            self.fits(page)
+        groups = self.copied_issues(page)
+        refs = groups["引用缺失"]
+        self.assertIn("sheets", refs)
+        self.assertRegex(refs, r"仅核对[^）]*slides")
+        self.assertRegex(refs, r"仅核对[^）]*video")
+        self.fits(page)
+
+    def test_grouped_copy_deduplicates_within_each_issue(self):
+        names = [f"entry-{i:03d}" for i in range(105)]
+
+        def many(data):
+            source = data["rows"][0]
+
+            def skill(name, **changes):
+                row = dict(
+                    source, name=name, declared_name=name, desc_chars=370,
+                    description="private-demo", lines=500, body_tokens=4500,
+                    visibility_by_client={"Codex": "可见"}, issue_codes=[],
+                )
+                row.update(changes)
+                return row
+
+            data["rows"] = [
+                skill("alpha", lines=540, body_tokens=6107, namesakes=3, copies=2,
+                      issue_codes=["broken_reference", "long_description"]),
+                skill("alpha", namesakes=3, copies=2, lines=540),
+                skill("alpha", namesakes=3, group="系统"),
+                skill("beta", body_tokens=6107,
+                      issue_codes=["missing_frontmatter", "missing_description"]),
+                skill("gamma", lines=540, issue_codes=["missing_name"],
+                      visibility_by_client={"Codex": "未在最近清单"}),
+                skill("review", conditional=True),
+                *(skill(name) for name in names),
+            ]
+            data["summary"]["entries"] = len(data["rows"])
+
+        groups = self.copied_issues(self.page(self.report(many, name_only=True)))
+        self.assertCountEqual(groups, [
+            "简介偏长", "正文偏长", "入口同名", "主文档重复",
+            "Codex 清单未匹配", "引用缺失", "文件头或必填项缺失",
+        ])
+        brief = groups["简介偏长"].split("。")[0]
+        self.assertIn("alpha（含只读来源）", brief)
+        self.assertIn("（仅核对 review）", brief)
+        editable = brief.split("（仅核对")[0].replace("（含只读来源）", "")
+        self.assertCountEqual(editable.split("、"), ["alpha", "beta", "gamma", *names])
+        for label, expected in (
+            ("正文偏长", ["alpha", "beta", "gamma"]),
+            ("主文档重复", ["alpha"]),
+            ("Codex 清单未匹配", ["gamma"]),
+            ("引用缺失", ["alpha"]),
+            ("文件头或必填项缺失", ["beta", "gamma"]),
+        ):
+            self.assertCountEqual(groups[label].split("。")[0].split("、"), expected)
+        self.assertEqual(groups["入口同名"].count("alpha"), 1)
+        self.assertIn("含只读来源", groups["入口同名"])
+
+    def test_grouped_copy_matches_only_the_active_client(self):
+        def other_client(data):
+            data["report_agent"] = "Antigravity"
+            data["visibility"]["antigravity"].update(
+                has_snapshot=True, date=data["date"], catalog_rows=3
+            )
+            data["rows"][0].update(
+                name="selected", declared_name="selected", clients=["Antigravity"],
+                applicable_clients=["Antigravity"],
+                visibility_by_client={"Antigravity": "未在最近清单"},
+            )
+            data["rows"][1].update(
+                name="secret@example.com", declared_name="private-demo/hidden",
+                issue_codes=["broken_reference"],
+            )
+
+        html = self.report(other_client, name_only=True, warning=True)
+        groups = self.copied_issues(self.page(html))
+        self.assertEqual(groups["Antigravity 清单未匹配"].split("。")[0], "selected")
+        self.assertIn("引用缺失", groups)
+        self.assertNotIn("Codex 目录告警", groups)
+        self.assertNotIn("Codex 清单未匹配", groups)
+
+    def test_directory_follows_initiator_without_relabelling_other_snapshots(self):
+        for agent in ("Claude Code", "Gemini CLI", "Antigravity", "unknown"):
+            with self.subTest(agent=agent):
+                def pick(data, agent=agent):
+                    data["report_agent"] = agent
+                    if agent == "Antigravity":
+                        data["visibility"]["antigravity"].update(
+                            has_snapshot=True, catalog_rows=3, date=data["date"])
+                        data["agent_metrics"][agent] = dict(entries=3, listed=2)
+                        row = next(r for r in data["rows"] if r["name"] == "slides")
+                        row["visibility_by_client"][agent] = "可见"
+
+                page = self.page(self.report(pick, name_only=True, warning=True), 390)
+                title = "" if agent == "unknown" else agent + " "
+                status = page.locator("#score-budget summary").inner_text()
+                self.assertIn(title + "目录状态", status)
+                self.assertIn("证据不足", status)
+                self.assertEqual(page.locator("#sec-visibility").count(), 0)
+                options = page.locator("#usage")
+                self.assertEqual(options.locator("option[value=truncated]").count(), 0)
+                metric = page.locator(".metric-budget")
+                self.assertNotRegex(metric.inner_text(), "Codex|5,440|Tokens")
+                if agent != "unknown":
+                    self.assertIn(agent, metric.inner_text())
+                metric.click()
+                detail = page.locator("#sec-budget[open]")
+                self.assertNotRegex(detail.inner_text(), "Codex|5,440|20 Tokens")
+                if agent == "Antigravity":
+                    self.assertIn("3 项", detail.inner_text())
+                    self.assertIn("匹配 2 项", detail.inner_text())
+                    page.locator("#tab-all").click()
+                    page.locator("#more-filters summary").click()
+                    page.locator("#usage").select_option("desktop")
+                    self.assertEqual(page.locator("#list .skill-row").count(), 1)
+                    self.assertIn("slides", page.locator("#list").inner_text())
+                else:
+                    self.assertEqual(
+                        options.locator("option[value=desktop]").count(), 0
+                    )
+                self.fits(page)
+
     def test_copy_failure_keyboard_and_forms(self):
         page = self.page(self.html, 320)
         page.evaluate("""() => {
@@ -88,12 +389,16 @@ class WebTests(unittest.TestCase):
             document.execCommand = () => false
         }""")
         self.fits(page)
-        page.locator("#grade-badge").click()
+        page.locator("#copy-advice").click()
+        self.assertIn("Skill", page.locator("#manual textarea").input_value())
+        page.keyboard.press("Escape")
+        self.assertTrue(page.locator("#copy-advice:focus").count())
+        page.locator("#coverage-toggle").click()
         self.assertTrue(page.locator("#diagnostics").is_visible())
         self.assertTrue(page.locator("#radar").is_visible())
         self.assertIn("Codex · 3 份", page.locator("#radar").inner_text())
         self.assertIn("Claude Code · 未获得", page.locator("#radar").inner_text())
-        page.locator("#grade-badge").click()
+        page.locator("#coverage-toggle").click()
         self.assertFalse(page.locator("#radar").is_visible())
         page.keyboard.press("/")
         self.assertEqual(page.evaluate("document.activeElement.id"), "query")
@@ -112,12 +417,15 @@ class WebTests(unittest.TestCase):
         self.assertFalse(page.locator("#manual").is_visible())
         self.assertTrue(page.locator("#list .detail button:focus").count())
         self.assertEqual(page.locator("#bench-dims button").count(), 14)
+        page.evaluate("document.documentElement.dataset.benchmark = 'on'")
+        self.assertTrue(page.locator("#advice").is_visible())
         self.assertEqual(page.locator("#bench-dims button.quick-chip").count(), 5)
         page.locator("[data-dim=domains-all]").click()
-        self.assertIn("230 次", page.locator("#suggestion").inner_text())
+        count = papers.COUNTS["domains-all"]
+        self.assertIn(f"{count * 2} 次", page.locator("#suggestion").inner_text())
         self.assertIn("含 2 题联网", page.locator("#suggestion").inner_text())
         page.locator("#copy-bench").click()
-        self.assertIn("115 题", page.locator("#manual textarea").input_value())
+        self.assertIn(f"{count} 题", page.locator("#manual textarea").input_value())
         page.keyboard.press("Escape")
         page.locator("[data-dim=domains-all]").click()
         self.assertIn("帮我选", page.locator("#suggestion").inner_text())
@@ -135,6 +443,8 @@ class WebTests(unittest.TestCase):
         for width in (320, 1260):
             page = self.page(report, width)
             self.assertIn("已脱敏", page.locator("body").inner_text())
+            self.assertFalse(page.locator("#scored").is_visible())
+            self.assertEqual(page.locator("#copy-advice").count(), 0)
             self.assertFalse(page.get_by_text("复制整理清单", exact=True).count())
             page.keyboard.press("/")
             page.locator("#query").fill("notes")
@@ -150,7 +460,7 @@ class WebTests(unittest.TestCase):
 
     def test_diagnostics_fit_inside_the_mobile_card(self):
         page = self.page(self.html, 320)
-        page.locator("#grade-badge").click()
+        page.locator("#coverage-toggle").click()
         for width in (320, 390, 720, 768, 1024, 1280):
             page.set_viewport_size({"width": width, "height": 900})
             self.assertTrue(page.locator("#diagnostics").is_visible())
@@ -165,6 +475,7 @@ class WebTests(unittest.TestCase):
 
     def test_mobile_history_and_filter_controls(self):
         page = self.page(self.html, 390)
+        page.evaluate("document.documentElement.dataset.benchmark = 'on'")
         page.locator("#glossary summary").press("Enter")
         self.assertTrue(page.locator("#glossary[open]").is_visible())
         page.keyboard.press("Tab")
@@ -174,8 +485,8 @@ class WebTests(unittest.TestCase):
         self.assertFalse(page.locator("#radar").is_visible())
         toggle.click()
         self.assertIn("Claude Code · 未获得", page.locator("#radar").inner_text())
-        self.assertEqual(page.locator("#grade-badge").get_attribute("aria-expanded"), "true")
-        page.locator("#grade-badge").click()
+        self.assertEqual(toggle.get_attribute("aria-expanded"), "true")
+        toggle.click()
         self.assertEqual(toggle.get_attribute("aria-expanded"), "false")
         page.locator("#tab-all").click()
         page.locator("#more-filters summary").click()
@@ -219,7 +530,7 @@ class WebTests(unittest.TestCase):
 
         page = self.page(self.report(name_only=True), 320)
         self.assertEqual(page.locator("#sec-visibility").count(), 0)
-        self.assertNotIn("预算告警", page.locator("#grade-badge").inner_text())
+        self.assertEqual(page.locator("#grade-badge").count(), 0)
         page.locator("#sec-budget summary").click()
         page.locator("#sec-budget button").click()
         self.assertIn("sheets", page.locator("#list").inner_text())
@@ -229,15 +540,18 @@ class WebTests(unittest.TestCase):
 
     def test_explicit_budget_warning_opens_session_evidence(self):
         page = self.page(self.report(name_only=True, warning=True), 320)
-        self.assertEqual(page.locator("#grade-sub").inner_text(), "预算告警")
-        page.locator("#batch-clean button").first.click()
+        self.assertEqual(
+            page.locator("#batch-clean").inner_text().strip(), "浏览全部清单"
+        )
+        self.assertIn("预算告警", page.locator("#sec-visibility summary").inner_text())
+        page.locator("#sec-visibility summary").click()
         self.assertTrue(page.locator("#sec-visibility[open]").is_visible())
         self.assertIn("1 项", page.locator("#sec-visibility .quantity").inner_text())
         self.fits(page)
 
     def test_discovery_error_marks_partial_coverage_even_when_logs_are_read(self):
         page = self.page(self.report(discovery_errors=1), 390)
-        page.locator("#grade-badge").click()
+        page.locator("#coverage-toggle").click()
         self.assertIn("Codex · 部分缺失", page.locator("#radar").inner_text())
 
     def test_partial_codex_coverage_and_desktop_configuration(self):
@@ -265,7 +579,8 @@ class WebTests(unittest.TestCase):
 
     def test_missing_history_is_excluded_from_no_record_filter(self):
         page = self.page(self.report(with_logs=False), 390)
-        self.assertEqual(page.locator("#grade-sub").inner_text(), "覆盖有限")
+        page.locator("#coverage-toggle").click()
+        self.assertIn("未获得", page.locator("#radar").inner_text())
         page.locator("#tab-all").click()
         page.locator("[data-q='unused']").click()
         self.assertEqual(page.locator("#list .skill-row").count(), 0)

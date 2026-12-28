@@ -5,17 +5,20 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
 import run30  # noqa: F401  Register the local scripts directory.
 
 # isort: split
+import audit_score
+import health
 import health_clients
+import health_sessions
+import local_profile
 import platform_utils
 import scan_cache
-
-import health
 
 
 def save(path, body):
@@ -63,6 +66,146 @@ class DiscoveryTests(unittest.TestCase):
             self.assertEqual(
                 {r["name"] for r in a.files.values()}, {"enabled", "global"}
             )
+
+    def test_automatic_catalog_scope_requires_positive_marketplace_evidence(self):
+        cod = self.home / ".codex"
+        cache = cod / "plugins/cache"
+        save(cod / "config.toml", (
+            '[plugins."many@openai-curated"]\nenabled=true\n'
+            '[plugins."few@openai-curated"]\nenabled=true\n'
+            '[plugins."local@other"]\nenabled=true\n'
+        ))
+        local = cache / "openai-curated/many/1/skills"
+        members = [skill(local, f"task-{i}") for i in range(60)]
+        for i in range(2):
+            skill(cache / "openai-curated/few/1/skills", f"other-{i}")
+        remote = skill(cache / "openai-curated-remote/widget/1/skills", "widget")
+        needed = skill(cache / "other/local/1/skills", "needed")
+        manual = skill(cod / "skills", "manual")
+        save(manual.parent / "agents/openai.yaml",
+             "policy:\n  allow_implicit_invocation: false # manual\n")
+        today = date.today().isoformat()
+
+        def scan(paths, when=today):
+            audit = health.Audit(self.home)
+            audit.desktop = (when, paths)
+            audit.events.append(
+                ("Codex", "run", today, health.norm(needed), "读取成功")
+            )
+            audit.codex_vis.update(warning="budget exceeded", omitted_count=1)
+            return audit_score.score_audit(audit.run())
+
+        score = scan([remote, needed])
+        listed = score["sections"][1]
+        self.assertEqual((listed["listed"], listed["pairs"]), (2, 2))
+        self.assertEqual(listed["excluded"], {"local_curated": 62, "explicit_only": 1})
+        self.assertEqual(len(listed["evidence"]), 3)
+        self.assertIn("many", str(listed["evidence"]))
+        self.assertIn("60", str(listed["evidence"]))
+        self.assertEqual(score["total"], 100)
+        self.assertEqual(score["count"], 65)
+        # An active, unrelated package missing during an overflow still loses points.
+        score = scan([remote])
+        self.assertEqual(score["sections"][1]["points"], 15)
+        self.assertEqual(score["sections"][2]["points"], 0)
+        self.assertEqual(score["total"], 65)
+        # A remote cache on disk alone, or a mixed snapshot, cannot exempt 62.
+        for visible in ([needed], [needed, remote, members[0]]):
+            listed = scan(visible)["sections"][1]
+            self.assertEqual(listed["excluded"], {"explicit_only": 1})
+            expected = len(visible) + 62 - (members[0] in visible)
+            self.assertEqual(listed["pairs"], expected)
+        self.assertEqual(scan([remote], "2001-01-01")["maximum"], 50)
+
+    def test_explicit_policy_is_scoped_to_the_direct_yaml_key_and_current_scan(self):
+        cod = self.home / ".codex"
+        base = skill(cod / "skills", "shown")
+        doc = skill(cod / "skills", "hidden")
+        rules = doc.parent / "agents/openai.yaml"
+        for body, exempt in [
+            ("policy:\n  allow_implicit_invocation: false\n", True),
+            ("policy: {allow_implicit_invocation: false}", True),
+            ("policy:\n  allow_implicit_invocation: true", False),
+            ("# policy:\n  allow_implicit_invocation: false", False),
+            ("policy:\n  inner:\n    allow_implicit_invocation: false", False),
+            ("policy:\n  other: true\ninterface:\n  allow_implicit_invocation: false",
+             False),
+            ("interface: |\n  policy:\n    allow_implicit_invocation: false", False),
+            ("policy:\n  allow_implicit_invocation: 'false'", False),
+            ("policy:\n  allow_implicit_invocation: false\n"
+             "  allow_implicit_invocation: true", False),
+        ]:
+            with self.subTest(body=body):
+                save(rules, body)
+                audit = health.Audit(self.home)
+                audit.desktop = (date.today().isoformat(), [base])
+                result = audit.run()
+                # Scoring a saved report never reads today's policy.
+                save(rules, "")
+                listed = audit_score.score_audit(result)["sections"][1]
+                self.assertEqual(listed["points"], 30 if exempt else 15)
+
+    def test_cache_only_plugin_cannot_prove_automatic_availability(self):
+        cod = self.home / ".codex"
+        base = skill(cod / "skills", "shown")
+        path = skill(cod / "plugins/cache/reg/pack/1/skills", "orphan")
+        audit = health.Audit(self.home)
+        audit.desktop = (date.today().isoformat(), [base])
+        audit.add(path, "插件", "Codex", "pack")
+        result = audit.run()
+        listed = audit_score.score_audit(result)["sections"][1]
+        self.assertEqual(listed["excluded"], {"unverified_cache": 1})
+        self.assertEqual((listed["listed"], listed["pairs"]), (1, 1))
+
+    def test_description_estimate_and_long_description_have_distinct_thresholds(self):
+        for length in (220, 221, 300, 301, 435):
+            with self.subTest(length=length):
+                desc = "x" * length
+                path = save(
+                    self.home / "demo/SKILL.md",
+                    f"---\nname: demo\ndescription: {desc}\n---\n\nBody line",
+                )
+                row = local_profile.profile(path)
+                self.assertEqual(row["description"], desc[:420])
+                self.assertEqual(row["fallback_description"], "Body line")
+                self.assertEqual(row["desc_chars"], length)
+                self.assertEqual(row["savable_tokens"] > 0, length > 220)
+                self.assertEqual("long_description" in row["issue_codes"], length > 300)
+
+    def test_missing_header_still_reports_references_once_and_limits_examples(self):
+        body = "\n".join(f"assets/missing-{i}.jpg" for i in range(6))
+        path = save(
+            self.home / "demo/SKILL.md",
+            "description: |\n  one\n  two\nBody\n" + body + "\nassets/missing-0.jpg",
+        )
+        row = local_profile.profile(path)
+        self.assertEqual(row["description"], "one two")
+        self.assertEqual(
+            row["issue_codes"], ["missing_frontmatter", "broken_reference"]
+        )
+        self.assertEqual(len(row["issues"]), 7)
+        self.assertTrue(row["issues"][-2].endswith("assets/missing-4.jpg"))
+        self.assertEqual(row["issues"][-1], "其余缺失引用已省略")
+
+    def test_gemini_rewind_retracts_removed_calls_and_retains_corrected_ones(self):
+        fixed = gem_call("keep", status="pending")
+        path = lines(
+            self.chats / "parent/session-a.jsonl",
+            {"$set": {"sessionId": "child", "messages": [fixed, gem_call("cut")]}},
+            gem_call("later"),
+            {"$rewindTo": "cut"},
+            {"$patch": {"updates": [gem_call("keep")]}},
+            {"$set": {"messages": "malformed"}},
+            gem_call("tail", target="after"),
+        )
+        with path.open(encoding="utf8") as stream:
+            result = health_sessions.gemini_session(stream, path)
+        self.assertEqual(result["sid"], "parent/child")
+        self.assertEqual(result["errors"], 1)
+        self.assertEqual(
+            [(e[1], e[3]) for e in result["events"]],
+            [("call-keep", "demo"), ("call-tail", "after")],
+        )
 
     def test_repository_ancestors_and_other_clients(self):
         root = self.home / "repo"
@@ -128,6 +271,28 @@ class DiscoveryTests(unittest.TestCase):
         a = health.Audit(self.home, workspace=root)
         a.discover()
         self.assertEqual([r["name"] for r in a.files.values()], ["active"])
+
+    def test_shared_personal_roots_are_read_once_and_retain_both_origins(self):
+        agents = skill(self.home / ".config/agents/skills", "portable")
+        gemini = skill(self.home / ".gemini/skills", "visible")
+        audit = health.Audit(self.home)
+        with patch.object(
+            local_profile, "profile", wraps=local_profile.profile
+        ) as read:
+            audit.discover()
+        self.assertCountEqual(
+            [c.args[0] for c in read.call_args_list], [agents, gemini]
+        )
+        for path, sources in (
+            (agents, {"Amp", "Kimi CLI"}),
+            (gemini, {"Gemini CLI", "Antigravity"}),
+        ):
+            with self.subTest(path=path):
+                key = health.norm(path)
+                self.assertEqual(audit.sources[key], sources)
+                self.assertTrue(audit.files[key]["managed"])
+                origins = audit.name_origins[key, path.parent.name]
+                self.assertEqual(origins, {(s, "个人", path) for s in sources})
 
     def test_gemini_custom_home_does_not_redirect_antigravity(self):
         alt = self.home / "other"
@@ -231,6 +396,41 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIs(states[hidden], False)
         self.assertIs(states[other], True)
         self.assertIs(states[self.home / ".codex/skills/by-name/SKILL.md"], False)
+
+    def test_invalid_manifest_filters_do_not_expand_discovery_to_every_skill(self):
+        root = self.home / "repo"
+        for name in ("demo", "excluded"):
+            skill(root / "tools", name)
+        skill(root / "known", "good")
+        for invalid in (
+            {"include_only": "demo"},
+            {"include_only": [None, "demo"]},
+            {"exclude": "excluded"},
+        ):
+            with self.subTest(invalid=invalid):
+                lines(
+                    root / ".agents/skills.json",
+                    {"entries": [dict(invalid, path="tools"), {"path": "known"}]},
+                )
+                audit = health.Audit(self.home, workspace=root)
+                audit.discover()
+                self.assertEqual({v["name"] for v in audit.files.values()}, {"good"})
+                self.assertGreater(audit.errors, 0)
+
+    def test_manifest_respects_global_and_local_exclusions_in_the_same_folder(self):
+        root = self.home / "repo"
+        for name in ("global", "local", "active"):
+            skill(root / "tools", name)
+        lines(
+            root / ".agents/skills.json",
+            {
+                "exclude": ["global"],
+                "entries": [{"path": "tools", "exclude": ["local"]}],
+            },
+        )
+        audit = health.Audit(self.home, workspace=root)
+        audit.discover()
+        self.assertEqual([v["name"] for v in audit.files.values()], ["active"])
 
     def test_antigravity_project_manifest_and_success_times(self):
         root = self.home / "repo"

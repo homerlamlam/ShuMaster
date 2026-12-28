@@ -739,6 +739,26 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(diff["newly_used"][0]["name"], "a")
         self.assertEqual(diff["newly_used"][0]["old_suggestion"], "可停用观察")
 
+    def test_diff_orders_same_second_scans_by_completion_not_random_id(self):
+        import os
+        base = self.root / "health"
+        first = "20261222-101010-fffff"
+        last = "20261222-101010-00001"
+        # A copied, older scan can have a newer file time. An unfinished scan has no marker.
+        for scan_id, entries, tick in (
+            ("20261221-101010-aaaaa", 5, 3), (first, 1, 1), (last, 2, 2)
+        ):
+            marker = base / scan_id / "audit.json"
+            save(marker, json.dumps({"summary": {"entries": entries}, "rows": []}))
+            os.utime(marker, (1_800_000_000 + tick, 1_800_000_000 + tick))
+        save(base / "20261222-101011-11111" / "index.html", "pending")
+
+        result = health.compare_scans(base)
+        self.assertEqual((result["old_id"], result["new_id"]), (first, last))
+        self.assertEqual(result["delta"]["entries"], 1)
+        reverse = health.compare_scans(base, old_id=last, new_id=first)
+        self.assertEqual(reverse["delta"]["entries"], -1)
+
     def test_newly_installed_skill_not_marked_stale(self):
         today = dt.date.today()
         d120 = (today - dt.timedelta(days=120)).isoformat()

@@ -341,6 +341,25 @@ class AntigravityHistoryTests(unittest.TestCase):
         )
         self.assertEqual(self.scan()["summary"]["used"], 0)
 
+    def test_return_to_a_replaced_target_requires_a_fresh_receipt(self):
+        original = request(self.f)
+        replacement = request(self.skill("other"))
+        for plan in (original, replacement):
+            plan["tool_calls"][0]["id"] = "a"
+        success = dict(type="TOOL_RESULT", tool_call_id="a", success=True)
+        cache = self.home / "scan.json"
+        for steps, expected in (
+            ([original, success, original], 1),
+            ([original, success, replacement, original], 0),
+            ([original, success, replacement, original, success], 1),
+        ):
+            with self.subTest(steps=len(steps)):
+                self.transcript(*steps)
+                for _ in range(2):
+                    data = self.scan(cache)
+                    self.assertEqual(data["summary"]["used"], expected)
+                    self.assertEqual(sum(r["reads"] for r in data["rows"]), expected)
+
     def test_unknown_storage_never_promotes_printed_document_paths(self):
         unrelated = step(self.f, self.when, tool="echo", extra=wire(2, "read_file"))
         db = self.database([(2, 132, 3, unrelated)], root=self.cli)
@@ -355,6 +374,41 @@ class AntigravityHistoryTests(unittest.TestCase):
         result = self.scan()
         self.assertEqual(result["rows"][0]["reads"], 1)
         self.assertGreater(result["clients"]["Antigravity"]["errors"], 0)
+
+    def check_legacy_hint(self, *, bad_path=False, catalog=None):
+        root = self.cli / "conversations"
+        root.mkdir(parents=True)
+        db = root / "legacy.db"
+        with closing(sqlite3.connect(db)) as con:
+            con.execute("create table steps(step_type, status, step_payload)")
+            if bad_path:
+                con.execute(
+                    "insert into steps values (132,3,?)",
+                    (b"read_file /broken/\xff/SKILL.md",),
+                )
+            if catalog is not None:
+                con.execute("create table gen_metadata(idx, data)")
+                con.execute("insert into gen_metadata values (1,?)", (catalog,))
+            valid = f"view_file {self.f}".encode()
+            con.execute("insert into steps values (132,3,?)", (valid,))
+            con.commit()
+        parsed = _parse_agy_db_file(db)
+        self.assertTrue(parsed["ok"])
+        self.assertEqual(parsed["errors"], 1)
+        self.assertEqual(len(parsed["candidate_paths"]), 1)
+        self.assertEqual(parsed["read_steps"], [])
+        cache = self.home / "scan.json"
+        for _ in range(2):
+            data = self.scan(cache)
+            row = data["rows"][0]
+            self.assertEqual((row["signals"], row["reads"]), (1, 0))
+            self.assertEqual(data["clients"]["Antigravity"]["errors"], 1)
+
+    def test_bad_legacy_path_keeps_other_hints_but_never_proves_a_read(self):
+        self.check_legacy_hint(bad_path=True)
+
+    def test_bad_legacy_catalog_keeps_other_hints_but_never_proves_a_read(self):
+        self.check_legacy_hint(catalog=b"<skills>\xff</skills>")
 
     def test_bad_sql_status_and_receipt_times_remain_unconfirmed(self):
         raw = step(self.f, self.when)

@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>静态体检试算 · v0.1 历史版 · 薯大师</title>
+<style>
+:root {
+  --paper:#fff; --wash:#f3f7f6; --ink:#122f36; --deep:#073e46; --muted:#536b70;
+  --line:#dce6e4; --accent:#006c68; --gold:#ffcf54; --amber:#884908; --negative:#af372c;
+  --font:"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --digits:"Segoe UI","Helvetica Neue",Arial,var(--font);
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--wash);color:var(--ink);font:1rem/1.6 var(--font);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;container:page / inline-size}
+h1,h2,h3,p,ul{margin:0}
+h1,h2,h3{line-height:1.4;text-wrap:balance}
+button,summary{font:inherit;cursor:pointer;touch-action:manipulation;color:inherit}
+button{background:none;border:none;padding:0;font-weight:600}
+a{color:var(--accent);text-underline-offset:.25em}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+::selection{background:#ffdf86;color:var(--ink)}
+.wrap{width:min(67rem,100% - 4rem);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+.mast,.identity,.panel-title,.switcher,.brand,.start,.modes,.load,.advice,.facts{display:flex;align-items:center;flex-wrap:wrap}
+.mast,.panel-title{justify-content:space-between;gap:1rem;padding-block:1rem}
+.identity{gap:.75rem 1.25rem}
+.brand{gap:.5rem;color:var(--deep);font-size:1.35rem;font-weight:750;line-height:1.35;white-space:nowrap}
+/* Reuse the ShuMaster wordmark and the original coast illustration from assets/. */
+.brand::before{content:"";width:32px;height:36px;flex:none;
+  background:linear-gradient(transparent 41%,var(--deep) 41% 63%,transparent 63%),
+    radial-gradient(ellipse 21% 18% at 50% 60%,var(--deep) 61%,var(--gold) 66% 94%,transparent 100%),
+    linear-gradient(var(--gold) 41%,var(--deep) 41%);
+  clip-path:polygon(0 41%,12% 41%,8% 12%,27% 9%,31% 41%,40% 41%,40% 0,60% 0,60% 41%,69% 41%,73% 9%,92% 12%,88% 41%,100% 41%,89% 91%,86% 97%,80% 100%,20% 100%,14% 97%,11% 91%)}
+h1{font-size:1rem;border-left:1px solid #b7cbca;padding-left:1.25rem;color:var(--muted);font-weight:600}
+.start{gap:1rem;font-size:.9rem}
+.start #rules{color:var(--accent);min-height:2.5rem}
+.start #rules:hover,.start #rules[aria-expanded=true]{text-decoration:underline;text-underline-offset:.25em}
+#guide{max-width:49rem;margin-top:1.2rem;font-size:.93rem;color:var(--muted)}
+#guide p{margin:.45rem 0}
+#guide strong{color:var(--ink)}
+.load{gap:.5rem;padding:.62rem 1rem;background:var(--deep);color:white;border-radius:.55rem}
+.load:hover{background:var(--accent)}
+.load svg{width:1.25rem;height:1.25rem}
+.switcher{gap:.5rem 1.25rem;padding-block:1.15rem;font-size:.9rem}
+.switcher>span{color:var(--muted);font-weight:600}
+.modes{gap:.25rem}
+.modes button{padding:.48rem .9rem;border-radius:.5rem;color:var(--muted);min-height:2.6rem}
+.modes button:hover{background:#e2efeb;color:var(--deep)}
+.modes button[aria-pressed=true]{background:white;box-shadow:0 0 0 1px #a8c8c3;color:var(--accent)}
+#alert{color:var(--negative);padding:.8rem 1rem;background:#fff0ec;border-left:3px solid #c5523d;margin-bottom:1.25rem}
+.sheet{border-radius:1.1rem;background:white;box-shadow:0 0 0 1px var(--line)}
+.hero{position:relative;isolation:isolate;overflow:hidden;background:var(--deep);color:white;border-radius:1.1rem 1.1rem 0 0;display:flex;align-items:center;min-height:11.2rem}
+.coast{position:absolute;z-index:-1;right:0;bottom:0;height:100%;width:auto}
+.score{padding:1.5rem 2.25rem;font-family:var(--digits);max-width:58%}
+.score h2{font-size:1.25rem;line-height:1.35;color:#d1ebe8}
+#earned{display:block;font-size:clamp(3.5rem,7vw,5.4rem);font-weight:700;line-height:1.1;letter-spacing:-.03em}
+.facts{font:.875rem/1.6 var(--font);color:var(--muted);gap:.25rem 1rem}
+#coverage{font-weight:600;color:var(--deep)}
+.advice{padding:1.15rem 2.25rem;gap:.5rem 1.2rem;background:#fff6dd;border-bottom:1px solid #f0e3ba}
+.advice>div{flex:1 1 25rem}
+.advice h3{font-size:1.03rem}
+.advice p{color:#635338;font-size:.92rem;margin-top:.15rem}
+.advice button{font-size:.9rem;color:#784009;min-height:2.5rem}
+.advice button:hover,.link:hover{text-decoration:underline;text-underline-offset:4px}
+.panel{padding:.1rem 2.25rem .8rem}
+.panel-title{padding-block:1.1rem .8rem;border-bottom:1px solid var(--line)}
+.panel-title h2{font-size:1.22rem}
+.legend{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;color:var(--muted);font-size:.82rem;margin-right:auto}
+.legend span::before{content:"";display:inline-block;width:.7rem;height:.55rem;border-radius:.14rem;background:#087972;margin-right:.38rem;vertical-align:.04em}
+.legend .deduct::before{background:#f8dfae}
+.legend .na::before{background:repeating-linear-gradient(-50deg,#87a4a2 0 2px,#e0edec 2px 4px)}
+.link{color:var(--accent);font-size:.9rem;min-height:2.25rem}
+details+details{border-top:1px solid var(--line)}
+details{scroll-margin:1rem}
+summary{list-style:none}
+summary::-webkit-details-marker{display:none}
+.row{display:grid;grid-template-columns:minmax(8.7rem,1.15fr) minmax(6rem,1.95fr) 6.8rem minmax(14rem,2fr) 4rem 1rem;
+  grid-template-areas:"title track points why loss arrow";align-items:center;gap:1.2rem;
+  min-height:4.15rem;padding:.82rem 0;position:relative}
+.row:hover .title,.row:hover .arrow,details[open] .title{color:var(--accent)}
+.title{grid-area:title;font-weight:650;line-height:1.45}
+.track{grid-area:track;height:.65rem;background:#f8dfae;border-radius:.25rem;overflow:hidden}
+.fill{display:block;height:100%;background:#087972;border-radius:.25rem 0 0 .25rem}
+.unknown .track{background:repeating-linear-gradient(-50deg,#d8e3e2 0 4px,#f1f6f5 4px 8px)}
+.points{grid-area:points;display:flex;align-items:baseline;justify-content:flex-end;gap:.4rem;font:500 .97rem/1.3 var(--digits);color:var(--muted);white-space:nowrap}
+.points b{color:var(--ink);font-size:1.45rem;font-weight:680}
+.points small{font-size:.97rem}
+.unknown .points b{font:600 .95rem var(--font);color:var(--muted)}
+.why{grid-area:why;color:var(--muted);font-size:.91rem}
+.loss{grid-area:loss;color:var(--amber);font-weight:600;text-align:right;font-size:.94rem;white-space:nowrap}
+.loss.ok{color:var(--accent);font-size:.9rem}
+.arrow{grid-area:arrow;justify-self:center;width:.55rem;height:.55rem;margin-bottom:.3rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);color:var(--muted)}
+details[open] .arrow{transform:rotate(225deg);margin:.3rem 0 0}
+.detail{padding:.9rem 1.1rem 1.1rem;margin-bottom:1.1rem;background:#f4f8f7;border-radius:.6rem;color:#36555b;font-size:.92rem;line-height:1.75}
+.detail h3{color:var(--deep);font-size:1.04rem;line-height:1.5}
+.detail p{max-width:48rem;margin-top:.38rem}
+.detail ul{padding-left:1.35rem;margin:.65rem 0;color:var(--ink)}
+.detail li+li{margin-top:.25rem}
+.detail .more{min-height:2.3rem}
+footer{color:var(--muted);font-size:.86rem;line-height:1.75;padding:1.2rem .2rem 2.5rem}
+footer p+p{margin-top:.35rem}
+footer strong{color:var(--ink)}
+@container page (max-width:66em){
+  .row{grid-template-columns:minmax(8.6rem,1.2fr) minmax(4rem,1.35fr) 6.5rem minmax(12rem,2fr) 4rem 1rem;column-gap:.85rem}
+  .coast{height:auto;width:63%;mask-image:linear-gradient(transparent,#000 12%)}
+}
+@container page (max-width:58em){
+  .wrap{width:calc(100% - 2.5rem)}
+  .score{max-width:65%;padding:1.5rem}
+  .panel{padding-inline:1.5rem}
+  .advice{padding-inline:1.5rem}
+  .hero{min-height:10.5rem}
+  .row{grid-template-columns:minmax(8.5rem,1.4fr) minmax(4rem,1fr) 6.1rem 4.1rem 1.25rem;
+    grid-template-areas:"title track points loss arrow" "why why why why arrow";row-gap:.35rem}
+  .modes button{padding-inline:.66rem}
+  .switcher{column-gap:.7rem}
+}
+@container page (max-width:45em){
+  .wrap{width:calc(100% - 1.75rem)}
+  .identity{column-gap:.75rem}
+  h1{padding-left:.75rem;font-size:.93rem}
+  .mast{padding-block:.78rem;gap:.65rem 1rem}
+  .start{gap:.65rem}
+  .start #rules{font-size:.86rem}
+  .load{padding:.55rem .75rem}
+  .brand{font-size:1.2rem}
+  .brand::before{width:27px;height:31px}
+  .switcher{padding-block:.88rem}
+  .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:.38rem}
+  .modes button{font-size:.88rem;padding:.48rem .32rem}
+  .hero{min-height:0}
+  .coast{width:62%;right:-10%;bottom:0}
+  .score{padding:1.2rem;max-width:100%;width:100%;background:linear-gradient(90deg,var(--deep) 32%,rgba(7,62,70,.55) 52%,transparent 69%)}
+  .facts{font-size:.84rem;gap:.15rem .75rem}
+  .score h2{font-size:1.1rem}
+  #earned{font-size:3.45rem}
+  .advice{padding:.9rem 1.1rem;gap:.35rem}
+  .advice button{min-height:2rem}
+  .panel{padding-inline:1.1rem}
+  .row{grid-template-columns:minmax(0,1fr) auto auto 1rem;
+    grid-template-areas:"title points loss arrow" "track track track track" "why why why why";
+    gap:.52rem .75rem;padding:.95rem 0}
+  .points{font-size:.92rem}
+  .points b{font-size:1.23rem}
+  .why{font-size:.88rem}
+  .loss{min-width:2.5rem}
+  .panel-title h2{font-size:1.1rem}
+  .panel-title{padding-block:.8rem .55rem;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:.45rem .5rem}
+  .panel-title>div:first-child{display:contents}
+  .panel-title h2{grid-area:1/1;align-self:center}
+  .panel-title .facts{grid-area:2/1/auto/-1}
+  .panel-title button{grid-area:1/2}
+  .panel-title .legend{grid-area:3/1/auto/-1}
+  .legend{order:3;flex-basis:100%}
+  .panel-title{row-gap:.32rem}
+}
+@container page (max-width:31em){
+  .start{justify-content:space-between;width:100%}
+  .switcher>span{font-size:.86rem}
+  .coast{width:84%;right:-16%}
+  .advice>div{flex-basis:100%}
+}
+@container page (max-width:22em){
+  .advice,.panel,.score{padding-inline:.84rem}
+  .coast{display:none}
+  .row{grid-template-columns:minmax(0,1fr) auto 1rem;grid-template-areas:"title title arrow" "points loss loss" "track track track" "why why why"}
+  .points{justify-content:flex-start}
+  .modes{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container page (max-width:17em){
+  .wrap{width:calc(100% - 1rem)}
+  .row{grid-template-columns:minmax(0,1fr) 1rem;grid-template-areas:"title arrow" "points points" "loss loss" "track track" "why why"}
+  .points{flex-wrap:wrap}
+  .loss{text-align:left}
+  .loss:empty{display:none}
+  #earned{font-size:2.7rem}
+  .modes{grid-template-columns:1fr}
+  h1{border:0;padding-left:0}
+}
+@media print{
+  .start,.switcher,button,.coast,.arrow{display:none}
+  .wrap{width:100%}
+  .hero{background:white;min-height:0}
+  .hero,.hero *{color:var(--ink)!important}
+  .row,.detail{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap mast">
+    <div class="identity"><span class="brand">薯大师</span><h1>静态体检试算 · v0.1 历史版</h1></div>
+    <div class="start">
+      <button type="button" id="rules" aria-expanded="false" aria-controls="guide">评分标准</button>
+      <button class="load" type="button" id="load" aria-describedby="privacy">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 14v5q0 2 2 2h12q2 0 2-2v-5"/></svg>
+        载入 audit.json
+      </button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section id="guide" hidden aria-label="评分标准说明">
+    <p><strong>六项共 100 分。</strong> 文件与引用 30 分，近期清单匹配 20 分，名称区分度和 Codex 目录预算各 15 分，文档篇幅、90 天使用覆盖各 10 分。</p>
+    <p>除预算外，各项按「满分 × 通过数 ÷ 可评数」算到小数点后一位，再把显示的得分相加。预算按未见告警、仅有告警、明确省略条目分别给 15、7.5、0 分。展开各项可核对算式和具体条目。</p>
+    <p><strong>总分只计入可评的项目。</strong> 分项区会标明本次可评的满分，未评项不加分也不扣分。系统内置、明确禁用和有条件声明的条目不计入候选。</p>
+    <a href="static-scoring.md" target="_blank" rel="noopener">在新标签页查看完整标准（Markdown）</a>
+  </section>
+  <div class="switcher">
+    <span>切换合成示例</span>
+    <div class="modes" role="group" aria-label="合成示例">
+      <button data-mode="base">初次体检</button>
+      <button data-mode="repaired">修好文件</button>
+      <button data-mode="names">仅列名称</button>
+      <button data-mode="omitted">预算告警</button>
+      <button data-mode="offline">缺少会话</button>
+      <button data-mode="clean">全部通过</button>
+    </div>
+  </div>
+  <noscript>请在启用 JavaScript 的浏览器打开本地页面，或查看随附的评分标准。</noscript>
+  <p id="alert" role="alert" hidden></p>
+  <article id="report" class="sheet" hidden>
+    <div class="hero">
+      <svg class="coast" viewBox="0 0 720 260" fill="none" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#0f5b65"/><stop offset=".5" stop-color="#4ca6a0"/><stop offset=".72" stop-color="#ffe3a0"/>
+    </linearGradient>
+    <linearGradient id="dusk"><stop stop-color="#073e46"/><stop offset=".16" stop-color="#073e46" stop-opacity=".88"/><stop offset=".55" stop-color="#073e46" stop-opacity="0"/></linearGradient>
+    <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#288e8d"/><stop offset="1" stop-color="#07444d"/></linearGradient>
+    <linearGradient id="beam"><stop stop-color="#fff2be" stop-opacity="0"/><stop offset="1" stop-color="#fff3b7" stop-opacity=".64"/></linearGradient>
+    <path id="pine" d="M0 0-5 13h2l-6 11h4l-7 13h24L5 24h4L3 13h2Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h720v260H0z"/>
+  <circle cx="425" cy="142" r="138" fill="#ffe092" opacity=".09"/>
+  <circle cx="425" cy="142" r="117" fill="#ffe092" opacity=".17"/>
+  <circle cx="425" cy="142" r="99" fill="#ffe49c"/>
+  <path fill="#fff0b7" d="M336 119h179l5 12H330zM335 142h188v14H335z"/>
+  <path fill="#b1e2ce" opacity=".45" d="M51 78h150q24-15 44-5t19 5h44q7 4-5 4H51zM527 89h42q9-13 27-7l7 7h31q7 5-1 5H527zm105-58h31q17-14 33 0h24v3h-90z"/>
+  <g fill="#fff8d7">
+    <path d="m260 24 1.6 6 6 1.6-6 1.5-1.6 6-1.6-6-6-1.5 6-1.6zm311 8 1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+    <circle cx="330" cy="22" r="1.6"/><circle cx="193" cy="52" r="2"/><circle cx="518" cy="52" r="1.5"/><circle cx="664" cy="57" r="1.6"/>
+  </g>
+  <path d="M0 161 115 78l39 20 74 32 21-8 35 13 31-7 63 29 77-8 39-18 18 1 62-22 22 4 86-32 38-4v102H0z" fill="#60a29a"/>
+  <path d="m0 112 180-9 25 10 54 27 38 4 44 15 70 7 67-8 35-10 51-16 22-3 62-24 30 1 42-11v79H0z" fill="#2b7a78"/>
+  <path d="M0 150h109l18-21 64 11 31-1 12 6 17 3 5 5 52 14h214l38-7 68-22 51-5 41-23v76H0z" fill="#125961"/>
+  <path d="M0 166h720v94H0z" fill="url(#sea)"/>
+  <g stroke-linecap="round">
+    <path stroke="#8de0cd" stroke-width="2" d="M99 166h419m13 3h21m-27 27h114m8 4h26m-73 5h16m-38-16h35m-94-4h44m-315-2h-41m36 12h-99m23 11h39m-33 10h87m204 0h100"/>
+    <path stroke="#ffe69b" stroke-width="2" d="M281 171h279m-92 5h59m-25 3h64m-241 1h132m21 10h47m-56 12h41"/>
+    <path stroke="#11434b" stroke-width="2.7" d="M289 68q8-2 16 6 3-9 13-12m-35-13q6-1 10 4 2-5 8-7M532 80q7-3 13 2 1-7 8-10"/>
+  </g>
+  <g fill="#0a4349">
+    <use href="#pine" x="584" y="122"/><use href="#pine" x="602" y="130"/>
+    <use href="#pine" x="677" y="112"/><use href="#pine" x="693" y="95"/><use href="#pine" x="709" y="87"/>
+    <path d="m515 174 22-9 26-6 22-10 33-4 9-9 32 5 17-19 44-11v67l-176-3z"/>
+  </g>
+  <path d="m626 79-148-62-11 54 159 12z" fill="url(#beam)"/>
+  <g stroke="#0a4148" stroke-width="2" stroke-linejoin="round">
+    <path d="M637 55v15m-16 6 16-12 16 12z" fill="#faab51"/>
+    <path fill="#ffe396" d="M627 76h20v13h-20z"/>
+    <path d="M631 93h12l8 48-28 6z" fill="#fff5d7"/>
+    <path d="m643 93 8 48-11 3-2-51z" fill="#accec4" stroke="none"/>
+    <path d="M629 105h16l2 11h-20z" fill="#e47443" stroke="none"/>
+    <path d="M620 89h34v5h-34zM634 132h5v11h-5z" fill="#0a4148"/>
+    <path d="M637 99v3m0-25v12m0 30v5m-16-40v5m32-5v5m-32-4h32"/>
+  </g>
+  <g transform="translate(189 147)" fill="#f8ebcc">
+    <path d="M-17 31h34l-5 5H-9zm0-3L0-6v34zm20 0V2l11 26z"/>
+    <path stroke="#92c8bb" stroke-width="2" d="M-37 38h63m-38 5h17"/>
+  </g>
+  <path d="m0 234 201-5 18-4 73 1 50-6 96 5 45-1 77 9 54-12 54 6 52-14v47H0z" fill="#0b5960"/>
+  <path fill="#06323c" d="M0 257q144-14 220-15l28-4 70-5 56-4 124 9 76 4 24-13 34-2 36-20 37-2 15-6v61H0z"/>
+  <path fill="url(#dusk)" d="M0 0h720v260H0z"/>
+  <g fill="#06323c">
+    <use href="#pine" transform="translate(702 151) scale(2.1)"/><use href="#pine" transform="translate(667 180) scale(1.3)"/><use href="#pine" x="638" y="200"/>
+  </g>
+  <path d="m205 244 32-8 51-3 62-4 136 1 50 5 39 14-231-4z" fill="#518581"/>
+  <path d="M256 242h211m7 1h36m-267-2h-15" stroke="#96b09c" stroke-linecap="round" stroke-width="2"/>
+  <g transform="translate(57 9) scale(1.01)">
+  <g stroke="#0b3039" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="m445 184 69-16-32 26 25-3-39 16-23-9z" fill="#50858a"/>
+    <path d="M326 126c-16-12-18-34-8-51 14-27 51-35 78-22 22 10 29 34 30 59 1 14 9 34 24 45l30 27c-9 24-41 35-87 35-47 0-81-20-82-54 0-14 7-26 15-39z" fill="#fffdf6"/>
+    <path d="M407 144q-1 24 27 32l32 7q-20 27-82 29 61 13 92-27c-38-27-46-48-50-69-8-2-18 9-19 28z" stroke="none" fill="#e1eeeb"/>
+    <path d="M382 149c9-20 31-21 48-7 15 13 24 32 55 38-17 11-36 9-48 5l12 8c-27 4-46-2-60-16" fill="#bdd7d7"/>
+    <path d="M410 165c8 10 17 15 27 20"/>
+    <path d="M347 123c-2-6-10-14-23-15-16-1-38 8-49 25q-4 6 3 5l49-8q17-1 20-7z" fill="#ffa826"/>
+    <path d="M298 131q28-9 44-8" stroke-width="2.4"/>
+    <g transform="rotate(-21 304 134)">
+      <rect x="298" y="129" width="12" height="49" rx="2" fill="#ffce35" stroke-width="3"/>
+      <path d="M302 139v31" stroke="#ffec92" stroke-width="2.4"/>
+    </g>
+    <ellipse cx="359" cy="101" rx="5.5" ry="7.5" stroke="none" fill="#0b3039"/>
+    <ellipse cx="371" cy="117" rx="10" ry="4.5" stroke="none" fill="#ffbc8d"/>
+    <path class="cap" d="M316 71c6-25 28-45 59-45s52 15 59 38l-1 13-117-2z" fill="#0c5059"/>
+    <path d="M358 55q4-16 18-28m20 31q-1-15-13-28" stroke-width="2.5"/>
+    <path d="M302 62q54-21 128-6 7 1 7 9l-1 15q-1 6-8 4-57-13-117 1-7 1-8-4l-4-12q-1-5 3-7z" fill="#167276"/>
+    <path d="M314 65l3 13m9-15 3 12m59-14v13m12-12v13m12-12-1 13m13-11-2 13" stroke="#09373e" stroke-width="2.5"/>
+    <rect x="343" y="52" width="30" height="27" rx="5" fill="#ffdb55" stroke-width="3"/>
+    <path d="m349 64 3 9h12l3-9z" fill="#0b3039" stroke="none"/>
+    <path d="m352 65-1-5m7 5v-7m6 7 1-5" stroke-width="2.5"/>
+    <path d="M218 211h194v5q0 7-8 7H232q-11 0-14-12z" fill="#a9b8cc"/>
+    <path d="m218 215-28-72q-2-6 5-6h113q8 0 10 6l27 72z" fill="#285563"/>
+    <path d="M198 143h109q4 0 6 4l22 61" stroke="#75aeae" stroke-width="2.4"/>
+    <path d="M322 217h63" stroke-width="2.5"/>
+    <g transform="translate(259 177) skewX(18)" stroke="#fff8db" stroke-width="3.5">
+      <path d="m-9-3-2-7m10 6v-10m9 11 2-7"/>
+      <path d="M-12 0h24L8 12H-8Z" stroke="none" fill="#fff8db"/>
+    </g>
+    <path d="M176 224h308m11 0h13" stroke-width="3.5"/>
+  </g>
+  </g>
+</svg>
+      <div class="score" role="status" aria-atomic="true">
+        <h2 id="caption">总分</h2>
+        <span id="earned"></span>
+      </div>
+    </div>
+    <div class="advice">
+      <div><h3 id="priority"></h3><p id="explain"></p></div>
+      <button id="jump">查看依据</button>
+    </div>
+    <section class="panel" aria-labelledby="section-title">
+      <div class="panel-title">
+        <div>
+          <h2 id="section-title">分项得分</h2>
+          <div class="facts"><span id="coverage"></span><span id="source"></span><span id="counts"></span></div>
+        </div>
+        <div class="legend" aria-label="条形长度按分值绘制"><span>得分</span><span class="deduct">扣分</span><span class="na" id="na-key">未评</span></div>
+        <button class="link" id="expand">全部展开</button>
+      </div>
+      <div id="dimensions"></div>
+    </section>
+  </article>
+  <footer>
+    <p><strong>评分草案 v0.1</strong>　分项相加得到总分，未评项不计入本次满分。请在相同范围内比较。静态分不能证明实际交付效果。</p>
+    <p id="privacy">试算页只在本地读取你选择的原始 audit.json，不上传、不修改文件。页面会显示 Skill 和插件名，分享前请核对。</p>
+  </footer>
+</main>
+<script>
+'use strict'
+// 试算规则完全依赖一次扫描的结果，不打开条目指向的文件。
+function calculateScore(a) {
+  const deny = message => { throw new Error(message) }
+  const count = n => Number.isSafeInteger(n) && n >= 0
+  const day = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) &&
+    Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s
+  const issueNames = new Map([
+    ['missing_frontmatter', '缺少文件头'], ['missing_name', '缺少名称'],
+    ['missing_description', '缺少简介'], ['broken_reference', '引用的文件不存在']
+  ])
+  if (a?.sanitized) deny('分享版缺少部分依据。请在本机选择原始 audit.json。')
+  if (a?.schema !== 2 || !Array.isArray(a.rows) || !day(a.date) ||
+      a.summary?.entries !== a.rows.length || !count(a.history?.discovery_errors)) {
+    deny('报告版本或统计不完整。请选择当前版本生成的原始 audit.json。')
+  }
+  if (a.history.discovery_errors > 0) deny('目录扫描有异常，可能漏掉条目。先核对原报告的扫描范围。')
+  if (a.rows.some(r => !r || !['个人','项目','插件','系统'].includes(r.group) ||
+       typeof r.name !== 'string' || !r.name.trim() || !Array.isArray(r.clients) ||
+       !r.clients.length || !r.clients.every(c => typeof c === 'string' && c))) {
+    deny('缺少条目名称、来源或客户端信息，无法确定评分范围。')
+  }
+  const rows = a.rows.filter(r => r.group !== '系统' && r.configured_enabled !== false && !r.conditional)
+  if (!rows.length) deny('没有符合条件的 Skill。请核对安装位置、启用状态和项目范围。')
+  if (rows.some(r => !Array.isArray(r.issue_codes) ||
+        r.issue_codes.some(c => !issueNames.has(c) && c !== 'long_description'))) {
+    deny('缺少文件检测结果或发现未识别的问题类型，请核对报告版本。')
+  }
+  const sections = []
+  const label = r => (r.group === '插件' && r.plugin ? r.plugin + ' / ' : '') + r.name
+  const problems = r => [...new Set(r.issue_codes.filter(i => issueNames.has(i)))]
+  // 所有得分均以十分位整数保存。先舍入每一行，再求和。
+  function add(id, title, max, pass, total, detail, rule, action, evidence, skip, formula = '') {
+    const points = total ? Math.round(10 * max * pass / total) : null
+    sections.push({
+      id, title, max, points, total, pass, rule, action, evidence,
+      summary: total ? detail : skip,
+      formula: !total ? '未评，本次满分不含这 ' + max + ' 分。'
+        : formula || max + ' × ' + pass + ' ÷ ' + total + ' = ' + (points / 10) + ' 分'
+    })
+  }
+
+  const failed = rows.filter(r => problems(r).length)
+  add('files','文件与引用',30,rows.length - failed.length,rows.length,
+    failed.length ? rows.length + ' 个文件中有 ' + failed.length + ' 个异常' : rows.length + ' 个文件均通过',
+    '按客户端要求检查文件头、名称、简介和引用。同一文件即使有多处问题也只扣一次。',
+    '先核对缺失的字段和路径。引用如果只是文档里的示例，可保留原文。插件文件交由插件维护者处理。',
+    failed.map(r => label(r) + '　' + problems(r).map(c => issueNames.get(c)).join('、')))
+
+  const vis = a.visibility || {}
+  const history = a.history
+  const overflow = a.budget?.overflow_confirmed
+  const omitted = vis.codex?.omitted_count
+  const observed = c => ['observed','observed_90d'].includes(history.coverage?.[c]?.state)
+  const currentCodex = vis.codex?.has_snapshot === true && history.catalog_date === a.date
+  const agy = vis.antigravity
+  const currentAgy = agy?.has_snapshot === true && agy.date === a.date &&
+    Object.values(agy.sources || {}).every(s => s.file_date === a.date)
+  const ready = {
+    Codex: currentCodex && overflow === false && observed('Codex'),
+    Antigravity: currentAgy && observed('Antigravity')
+  }
+  const unmatched = []
+  let tested = 0, matched = 0, namesOnly = 0, skipped = 0
+  for (const r of rows) {
+    const clients = Object.keys(r.recent_reads_by_client || {}).filter(c =>
+      count(r.recent_reads_by_client[c]) && r.recent_reads_by_client[c] > 0)
+    const known = clients.filter(c => r.group !== '项目' && ready[c] === true &&
+      (r.applicable_clients || r.clients).includes(c) &&
+      ['可见','去简介可见','未在最近清单'].includes(r.visibility_by_client?.[c]))
+    if (!known.length) {
+      if (clients.length || r.recent > 0) skipped++
+      continue
+    }
+    tested++
+    const misses = known.filter(c => r.visibility_by_client[c] === '未在最近清单')
+    if (misses.length) unmatched.push(label(r) + '　在 ' + misses.join('、') + ' 的清单里未匹配')
+    if (known.some(c => r.visibility_by_client[c] === '去简介可见')) namesOnly++
+    matched += 1 - misses.length / known.length
+  }
+  const noList = overflow === true ? '告警可能影响清单，本次不重复扣分' :
+    !currentCodex && !currentAgy ? '未获得当日会话清单' :
+    !ready.Codex && !ready.Antigravity ? '同端记录覆盖不足' : '没有可与当日清单核对的近期记录'
+  add('listed','近期清单匹配',20,matched,tested,
+    tested + ' 项中' + (unmatched.length ? '有 ' + unmatched.length + ' 项未完全匹配' : '全部匹配'),
+    '近 30 天用过的 Skill 只与读取它的客户端对照。只列名称也算匹配。两端都可核对时，各占半项。项目项暂不评。' +
+    (namesOnly ? '其中 ' + namesOnly + ' 项仅列名称。' : '') +
+    (skipped ? '另有 ' + skipped + ' 个近期条目缺少可比清单。' : ''),
+    '核对清单日期、所在项目和启用范围。没有匹配到某项，无法据此断言它被截断或失效。',
+    unmatched, noList)
+
+  const personal = rows.filter(r => r.group === '个人' && !r.managed &&
+    r.clients.length === 1 && r.clients[0] !== '共享')
+  const buckets = new Map()
+  for (const r of personal) {
+    const name = (typeof r.declared_name === 'string' && r.declared_name.trim() || r.name.trim())
+      .normalize('NFC').toLowerCase()
+    const key = JSON.stringify([r.clients[0], name])
+    if (!buckets.has(key)) buckets.set(key, {name, client:r.clients[0], members:[]})
+    buckets.get(key).members.push(r.name)
+  }
+  const conflicts = [...buckets.values()].filter(x => x.members.length > 1)
+  add('names','名称区分度',15,buckets.size,personal.length,
+    personal.length + ' 个入口，' + buckets.size + ' 个不同名称',
+    '只比较同一客户端的独立个人入口。优先看声明名，缺失时看目录名或文件名。三个同名入口只算多出两个。',
+    '核对每个入口的用途和依赖。不同客户端的同名项、仅正文一致或功能相似的条目不扣分。',
+    conflicts.map(b => b.client + ' 中有 ' + b.members.length + ' 项同名「' + b.name + '」' +
+      (new Set(b.members).size > 1 ? '　' + b.members.join('、') : '')),
+    '没有单一客户端的独立个人入口')
+
+  const hasCodex = rows.some(r => (r.applicable_clients || r.clients).includes('Codex'))
+  const reliable = typeof overflow === 'boolean' && (overflow || observed('Codex')) &&
+    (omitted == null || count(omitted)) && !(omitted > 0 && !overflow)
+  const budgetOK = hasCodex && currentCodex && reliable
+  const level = !overflow ? 2 : omitted > 0 ? 0 : 1
+  const budgetReason = !hasCodex ? '没有适用的 Codex 条目' : !currentCodex ?
+    '未获得当日 Codex 清单' : '会话记录不足或不一致'
+  add('budget','Codex 目录预算',15,budgetOK ? level : 0,budgetOK ? 2 : 0,
+    ['会话明确省略 ' + omitted + ' 项','有告警，未确认省略条数','当日清单未见超限告警'][level],
+    '当日记录可核对且未见告警得 15 分，仅确认告警得 7.5 分，明确省略条目得 0 分。',
+    '核对告警原文和目录来源。本机用量与共享预算范围不同，不能推算占用率。仅显示名称不会触发扣分。',
+    [],budgetReason,'按会话证据计 ' + (level * 7.5) + ' 分')
+
+  const editable = rows.filter(r => r.group === '个人' || r.group === '项目')
+  const sized = editable.filter(r => [r.desc_chars,r.lines,r.body_tokens].every(count))
+  const long = []
+  for (const r of sized) {
+    const notes = []
+    if (r.desc_chars > 300 || r.issue_codes.includes('long_description')) notes.push('简介 ' + r.desc_chars + ' 字符')
+    if (r.lines > 500) notes.push('文件 ' + r.lines + ' 行')
+    if (r.body_tokens > 4500) notes.push('约 ' + r.body_tokens + ' Token')
+    if (notes.length) long.push(label(r) + '　' + notes.join('、'))
+  }
+  add('length','文档篇幅',10,sized.length-long.length,sized.length,
+    long.length ? sized.length + ' 项中有 ' + long.length + ' 项偏长' : sized.length + ' 项均在建议长度内',
+    '个人或项目 Skill 的简介超过 300 字符、文件超过 500 行或估算超过 4,500 Token 时标记。每个文件最多计一次。' +
+    (editable.length !== sized.length ? '另有 ' + (editable.length - sized.length) + ' 项缺少长度数据。' : ''),
+    '保留用途和触发条件。只把用到时才需要的详细材料拆出去，必要的说明可以保留。',
+    long,editable.length ? '缺少长度数据' : '没有个人或项目文件')
+
+  const cutoff = new Date(Date.parse(a.date) - 90 * 86400000).toISOString().slice(0,10)
+  const oldEnough = r => r.observed_90d === true && r.old_enough === true &&
+    r.clients.length === 1 && r.clients[0] === 'Codex' && r.visibility_by_client?.Codex === '可见' &&
+    r.copies === 1 && r.namesakes === 1 && !problems(r).length
+  const used = r => r.reads > 0 && day(r.last) && r.last >= cutoff && r.last <= a.date
+  const longWindow = ready.Codex && history.coverage?.Codex?.state === 'observed_90d'
+  const review = []
+  let active = 0
+  if (longWindow) {
+    for (const r of personal) {
+      if (r.single_file || !oldEnough(r)) continue
+      if (used(r)) active++
+      else if (r.suggestion === '可停用观察') review.push(label(r) + '　个人 Skill，可核对是否仍需要')
+    }
+    const plugins = new Map()
+    for (const r of a.rows) {
+      if (r.group !== '插件' || typeof r.plugin !== 'string' || !r.plugin) continue
+      if (!plugins.has(r.plugin)) plugins.set(r.plugin, [])
+      plugins.get(r.plugin).push(r)
+    }
+    const candidates = new Set(a.cleanup_plan?.unused_plugins?.map(p => p.plugin) || [])
+    for (const [name, members] of plugins) {
+      if (!members.every(r => r.configured_enabled !== false && !r.conditional && oldEnough(r))) continue
+      if (members.some(used)) active++
+      else if (candidates.has(name)) review.push(name + '　整个插件只计一次，请按插件核对')
+    }
+  }
+  const objects = active + review.length
+  add('usage','90 天使用覆盖',10,active,objects,
+    objects + ' 个可核对对象中 ' + active + ' 个有记录',
+    '只看符合 90 天观察条件的个人 Skill 和完整插件。每个插件计一次。只有进入观察名单的对象才会因缺少记录失分。',
+    '季节性或备用工具可以保留。先核对用途和使用周期，不需要为了得分调用或卸载它们。',
+    review,overflow ? '告警期间暂停长期判断' : !longWindow ? '未满足 90 天观察条件' : '没有符合长期观察条件的对象')
+
+  const scored = sections.filter(x => x.points != null)
+  const maximum = scored.reduce((sum,x) => sum+x.max,0)
+  const total = scored.reduce((sum,x) => sum+x.points,0)
+  const first = ['budget','files','listed','names','length','usage']
+    .map(id => sections.find(s => s.id === id))
+    .find(s => s.evidence.length || (s.points != null && s.points < 10*s.max))
+  return {sections, maximum, total, first, count:rows.length, entries:a.rows.length,
+          overflow:overflow === true, date:a.date}
+}
+
+// Ten synthetic personal entries. The same cases are reproducible with Audit(temp_home).
+function example(mode) {
+  const clean = mode === 'clean'
+  const offline = mode === 'offline'
+  const limited = mode === 'omitted'
+  const namesOnly = mode === 'names'
+  const fixed = mode === 'repaired' || clean
+  const date = '2026-12-28'
+  const items = ['table-check','pdf-reader','slides','meeting-notes','year-end',
+                 'data-merge','outline','brief-web','brief-mail','brief-print']
+  const rows = items.map((name,i) => {
+    const used = !offline && (i < 4 || i === 9 || clean && i === 4)
+    const same = i >= 7 && !clean
+    const long = !clean && i === 1
+    const codes = long ? ['long_description'] : !fixed && i === 5 ? ['broken_reference']
+      : !fixed && i === 6 ? ['missing_description'] : []
+    const status = offline ? '未知' : i === 9 && !clean ? '未在最近清单' : namesOnly ? '去简介可见' : '可见'
+    return {
+      name,declared_name:same ? 'brief' : name,group:'个人',clients:['Codex'],
+      recent_reads_by_client:used ? {Codex:1} : {}, recent:+used,reads:+used,last:used ? '2026-12-26' : '',
+      issue_codes:codes,desc_chars:long ? 320 : i === 6 && !fixed ? 0 : 25,lines:5,body_tokens:long ? 497 : 37,
+      visibility_by_client:{Codex:status},copies:1,namesakes:same ? 3 : 1,
+      old_enough:i < 5,observed_90d:!offline && !limited,
+      suggestion:i === 4 && !clean && !offline && !limited && !namesOnly ? '可停用观察' : ''
+    }
+  })
+  return {
+    schema:2,date,rows,summary:{entries:rows.length},
+    history:{discovery_errors:0,catalog_date:offline ? '' : date,coverage:{Codex:{state:offline ? 'missing' : 'observed_90d'}}},
+    visibility:{codex:{has_snapshot:!offline,omitted_count:limited ? 1 : null}},
+    budget:{overflow_confirmed:limited}
+  }
+}
+
+const $ = id => document.getElementById(id)
+const modes = [...document.querySelectorAll('[data-mode]')]
+const attach = (parent, type, cls, text) => {
+  const el = document.createElement(type)
+  el.className = cls
+  if (text != null) el.textContent = text
+  parent.append(el)
+  return el
+}
+function dimension(s) {
+  const unknown = s.points == null
+  const gap = unknown ? null : s.max * 10 - s.points
+  const item = attach($('dimensions'),'details',unknown ? 'unknown' : '')
+  item.id = 'item-' + s.id
+  const row = attach(item,'summary','row')
+  attach(row,'span','title',s.title)
+  const track = attach(row,'span','track')
+  track.setAttribute('aria-hidden','true')
+  track.style.width = 100 * s.max / 30 + '%'
+  const fill = attach(track,'span','fill')
+  fill.style.width = unknown ? '0%' : 10*s.points/s.max + '%'
+  const points = attach(row,'span','points')
+  attach(points,'b','',unknown ? '未评' : s.points/10)
+  attach(points,'small','', '/ ' + s.max)
+  attach(row,'span','why',s.summary)
+  attach(row,'span',gap === 0 ? 'loss ok' : 'loss',unknown ? '' : gap ? '−' + gap/10 + ' 分' : s.evidence.length ? '复核' : '满分')
+  attach(row,'span','arrow').setAttribute('aria-hidden','true')
+  const body = attach(item,'div','detail')
+  attach(body,'h3','',s.formula)
+  attach(body,'p','',s.rule)
+  if (s.evidence.length) {
+    const list = attach(body,'ul','')
+    let shown = 0
+    const more = attach(body,'button','link more')
+    function show() {
+      for (const line of s.evidence.slice(shown,shown+10)) attach(list,'li','',line)
+      shown = list.children.length
+      more.hidden = shown >= s.evidence.length
+      more.textContent = '继续查看，剩余 ' + (s.evidence.length - shown) + ' 项'
+    }
+    more.onclick = show
+    show()
+  }
+  attach(body,'p','',s.action)
+  item.ontoggle = refreshButton
+}
+
+function advice(result,mode) {
+  const {first,sections,maximum,overflow} = result
+  const missing = sections.find(s => s.points == null)
+  let title = '已评项目均达到标准'
+  let note = '分数描述这次的文件和记录。实际交付质量需通过同题对照来判断。'
+  let target = first || missing
+  if (first) {
+    const adviceText = {
+      files:['先核对 ' + first.evidence.length + ' 个文件', '从文件头和断链开始，逐条查看具体原因。'],
+      listed:['核对近期用过却未匹配的 Skill', '请先确认是否切换了项目或客户端，再查入口是否启用。'],
+      names:['核对同一客户端里的同名入口', '先弄清每个入口的用途和依赖。相同的名称不能证明可以删除。'],
+      length:['检查偏长的说明和正文', '保留必要信息，只精简重复内容。'],
+      usage:['核对长期无记录的对象', '年终、应急等低频工具可以保留。记录少不代表没有用。']
+    }
+    if (adviceText[first.id]) [title,note] = adviceText[first.id]
+  } else if (maximum < 100) {
+    title = maximum ? '本次只计入有依据的项目' : '缺少可以评分的证据'
+    note = '展开未评项，查看还缺哪些记录。未评部分不计入分母。'
+  }
+  if (mode === 'base') {
+    note = 'data-merge 有一处断链，outline 缺少简介。只修好这两项，总分可增加 6 分。'
+  } else if (mode === 'repaired') {
+    title = '文件分从 24 提高到 30，总分增加 6 分'
+    note = '下一步核对 brief-print。它近期有使用记录，在这次清单里没有匹配到。'
+  } else if (mode === 'names') {
+    title = '只列名称也算匹配'
+    note = '清单仍得 16 分，目录没有告警。缺少完整可见证据，90 天使用覆盖暂不评分。'
+    target = sections.find(s => s.id === 'listed')
+  } else if (mode === 'offline') {
+    title = '没有会话记录，先看 3 项文件检查'
+    note = '文件、名称和篇幅共得 45 分，满分 55 分。其余三项缺少依据，暂未评分。'
+    target = missing
+  }
+  if (overflow) {
+    target = sections.find(s => s.id === 'budget')
+    title = '先核对 Codex 目录预算告警'
+    note = '无法确定具体省略了哪一项。该端的清单匹配暂停计分，避免重复扣分。'
+  }
+  $('priority').textContent = title
+  $('explain').textContent = note
+  $('jump').hidden = !target
+  $('jump').onclick = target ? () => {
+    const item = $('item-' + target.id)
+    item.open = true
+    item.querySelector('summary').focus({preventScroll:true})
+    item.scrollIntoView({block:'nearest'})
+  } : null
+}
+
+const details = () => [...$('dimensions').querySelectorAll('details')]
+function refreshButton() {
+  $('expand').textContent = details().every(x => x.open) ? '全部收起' : '全部展开'
+}
+$('expand').onclick = () => {
+  const all = details()
+  const expand = !all.every(x => x.open)
+  for (const item of all) item.open = expand
+  refreshButton()
+}
+
+function render(result,mode) {
+  const {sections,total,maximum,count,entries,date} = result
+  for (const b of modes) b.setAttribute('aria-pressed',String(b.dataset.mode === mode))
+  $('alert').hidden = true
+  $('report').hidden = false
+  const scored = sections.filter(s => s.points != null)
+  $('na-key').hidden = maximum === 100
+  $('source').textContent = mode ? '合成示例' : '本机报告 · ' + date
+  $('counts').textContent = count + ' 个候选 Skill' + (entries > count ? '（共 ' + entries + ' 个）' : '')
+  $('coverage').textContent = maximum ? '已评 ' + scored.length + ' 项' + (maximum < 100 ? '，本次满分 ' + maximum + ' 分' : '') : '暂无可评项'
+  $('caption').textContent = maximum ? '总分' : '暂未评分'
+  $('earned').textContent = maximum ? total / 10 : '—'
+  $('dimensions').replaceChildren()
+  for (const s of sections) dimension(s)
+  advice(result,mode)
+  refreshButton()
+}
+
+let revision = 0
+function preview(mode) {
+  revision++
+  render(calculateScore(example(mode)),mode)
+}
+for (const btn of modes) btn.onclick = () => preview(btn.dataset.mode)
+$('rules').onclick = () => {
+  $('guide').hidden = !$('guide').hidden
+  $('rules').setAttribute('aria-expanded',String(!$('guide').hidden))
+}
+$('load').onclick = () => $('file').click()
+$('file').onchange = async () => {
+  const file = $('file').files[0]
+  $('file').value = ''
+  if (!file) return
+  const token = ++revision
+  try {
+    const raw = await file.text()
+    if (token !== revision) return
+    const result = calculateScore(JSON.parse(raw.replace(/^\uFEFF/,'')))
+    render(result,null)
+  } catch (err) {
+    if (token !== revision) return
+    $('report').hidden = true
+    $('dimensions').replaceChildren()
+    $('jump').onclick = null
+    for (const b of modes) b.setAttribute('aria-pressed','false')
+    $('alert').textContent = err.constructor === Error ? err.message : '文件格式不完整，请选择本机原始 audit.json。'
+    $('alert').hidden = false
+  }
+}
+preview('base')
+</script>
+</body>
+</html>

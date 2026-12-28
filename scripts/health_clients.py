@@ -7,9 +7,10 @@ import stat
 from pathlib import Path
 
 if __package__:
+    from . import skill_locations
     from .health_agy import (
-        AGY_SKILL_RE,
         _SKILL_PATH_EXTRACT_RE,
+        AGY_SKILL_RE,
         _parse_agy_db_file,
         _parse_agy_transcript,
     )
@@ -33,14 +34,20 @@ if __package__:
         result_ok,
         stamp,
     )
-    from .health_sessions import claude_session, collect_json_sessions, gemini_session, project_index
+    from .health_sessions import (
+        claude_session,
+        collect_json_sessions,
+        gemini_session,
+        project_index,
+    )
     from .local_profile import claude_installs, folder_profiles, profile
     from .platform_utils import scan_path, workspace_roots
     from .scan_cache import ScanCache, file_key
 else:
+    import skill_locations
     from health_agy import (
-        AGY_SKILL_RE,
         _SKILL_PATH_EXTRACT_RE,
+        AGY_SKILL_RE,
         _parse_agy_db_file,
         _parse_agy_transcript,
     )
@@ -64,7 +71,12 @@ else:
         result_ok,
         stamp,
     )
-    from health_sessions import claude_session, collect_json_sessions, gemini_session, project_index
+    from health_sessions import (
+        claude_session,
+        collect_json_sessions,
+        gemini_session,
+        project_index,
+    )
     from local_profile import claude_installs, folder_profiles, profile
     from platform_utils import scan_path, workspace_roots
     from scan_cache import ScanCache, file_key
@@ -94,33 +106,41 @@ __all__ = [
     "visibility_defaults",
 ]
 
-WORKSPACE_SKILL_DIRS = (
-    (".agents/skills", "共享"),
-    (".codex/skills", "Codex"),
-    (".claude/skills", "Claude Code"),
-    (".cursor/skills", "Cursor"),
-    (".windsurf/skills", "Windsurf"),
-    (".gemini/skills", "Gemini CLI"),
-    (".github/skills", "GitHub Copilot"),
-    (".qwen/skills", "Qwen Code"),
-    (".kimi/skills", "Kimi CLI"),
-    (".cline/skills", "Cline"),
-    (".clinerules/skills", "Cline"),
-    (".roo/skills", "Roo Code"),
-    (".opencode/skills", "OpenCode"),
-    (".trae/skills", "Trae"),
-    (".kiro/skills", "Kiro"),
-)
+WORKSPACE_SKILL_DIRS = skill_locations.WORKSPACE_SKILL_DIRS
 
 
-def _scan_subdir(path):
-    """Don't recurse into parked skill trees or junctions (including Python 3.11)."""
-    if path.name.lower().endswith("-disabled") or path.is_symlink():
+def _accept_rollout(rec, seen_pages, stats, compressed):
+    """Count a stored page at most once, keeping continuations of one thread."""
+    if not rec or not rec.get("ok"):
+        stats["errors"] += 1
         return False
-    try:
-        return os.name != "nt" or not path.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
-    except OSError:
+    if rec.get("excluded"):
+        stats["excluded"] += 1
         return False
+    if rec.get("unsupported"):
+        stats["unsupported"] += 1
+        if compressed:
+            stats["compressed_unreadable"] = stats.get("compressed_unreadable", 0) + 1
+        return False
+    page = rec["thread"], tuple(rec.get("page", ()))
+    if page in seen_pages:
+        stats["duplicates"] = stats.get("duplicates", 0) + 1
+        return False
+    seen_pages.add(page)
+    return True
+
+
+def _merge_call(previous, current):
+    """A receipt outranks a hint. Combine the candidates of unresolved hints."""
+    if not previous[4].endswith("线索"):
+        return previous
+    if not current[4].endswith("线索"):
+        return current
+    if len(current) <= 6:
+        return previous
+    prior = previous[6] if len(previous) > 6 else []
+    merged = sorted(set(prior).union(current[6]))
+    return (*current[:6], merged, *current[7:])
 
 
 class ClientScannerMixin:
@@ -155,9 +175,10 @@ class ClientScannerMixin:
 
     def codex(self):
         if __package__:
-            from . import rollout_io
+            from . import rollout_io, rollout_runtime
         else:
             import rollout_io
+            import rollout_runtime
         stats = self.stats["Codex"]
         stats.setdefault("unsupported", 0)
         cache = self._get_cache()
@@ -166,87 +187,86 @@ class ClientScannerMixin:
         identified_calls = {}
         seen_pages = set()
         for path, rec in rollout_io.iter_records(
-            self.cod, self.home, stats, cache, seen_keys, _parse_codex_file
+            self.cod,
+            self.home,
+            stats,
+            cache,
+            seen_keys,
+            _parse_codex_file,
+            runtime=rollout_runtime,
         ):
-            if not rec or not rec.get("ok"):
-                stats["errors"] += 1
+            compressed = rollout_io.compressed(path)
+            if not _accept_rollout(rec, seen_pages, stats, compressed):
                 continue
-            if rec.get("excluded"):
-                stats["excluded"] += 1
-                continue
-            if rec.get("unsupported"):
-                stats["unsupported"] += 1
-                if rollout_io.compressed(path):
-                    stats["compressed_unreadable"] = stats.get("compressed_unreadable", 0) + 1
-                continue
-            thread = rec["thread"]
-            page = thread, tuple(rec.get("page", ()))
-            if page in seen_pages:
-                stats["duplicates"] = stats.get("duplicates", 0) + 1
-                continue
-            seen_pages.add(page)
-            self.seen.add(thread)
-            if page[1]:
-                stats["continuations"] = stats.get("continuations", 0) + 1
-            sid = rec["sid"]
-            self.sources_by_thread.add(sid)
-            stats["scanned"] += 1
-            if rollout_io.compressed(path):
-                stats["compressed_scanned"] = stats.get("compressed_scanned", 0) + 1
-            stats["errors"] += rec.get("errors", 0)
-            day = rec["day"]
-            if day:
-                self.dates.append(day)
-                self.client_dates["Codex"].append(day)
-            for call in rec.get("calls") or ():
-                self.calls.add(tuple(call))
-            cwd = rec["cwd"] if isinstance(rec.get("cwd"), str) else ""
-            if cwd:
-                self.client_cwds["Codex"].add(cwd)
-            ids = rec.get("event_ids") or ()
-            for i, event in enumerate(rec.get("events") or ()):
-                current = (*event, cwd) if cwd and len(event) == 5 else tuple(event)
-                cid = ids[i] if i < len(ids) else None
-                if (isinstance(cid, str) and cid) or type(cid) is int:
-                    identity = sid, cid, event[3]
-                    if identity in identified_calls:
-                        stats["duplicate_calls"] = stats.get("duplicate_calls", 0) + 1
-                        pos = identified_calls[identity]
-                        if self.events[pos][4].endswith("线索") and not current[4].endswith("线索"):
-                            self.events[pos] = current
-                        elif self.events[pos][4].endswith("线索") and len(current) > 6:
-                            previous = self.events[pos]
-                            prior = previous[6] if len(previous) > 6 else []
-                            merged = sorted(set(prior).union(current[6]))
-                            self.events[pos] = (*current[:6], merged, *current[7:])
-                        continue
-                    identified_calls[identity] = len(self.events)
-                self.events.append(current)
-            if not rec.get("has_signal"):
-                continue
-            # A newer warning without a catalog cannot describe an older thread.
-            vis = _deserialize_vis(rec["visibility"])
+            cwd = self._codex_source(rec, stats, compressed)
+            self._codex_events(rec, cwd, identified_calls, stats)
+            if rec.get("has_signal"):
+                latest = self._codex_catalog(rec, cwd, latest)
+
+    def _codex_source(self, rec, stats, compressed):
+        self.seen.add(rec["thread"])
+        if rec.get("page"):
+            stats["continuations"] = stats.get("continuations", 0) + 1
+        self.sources_by_thread.add(rec["sid"])
+        stats["scanned"] += 1
+        if compressed:
+            stats["compressed_scanned"] = stats.get("compressed_scanned", 0) + 1
+        stats["errors"] += rec.get("errors", 0)
+        day = rec["day"]
+        if day:
+            self.dates.append(day)
+            self.client_dates["Codex"].append(day)
+        for call in rec.get("calls") or ():
+            self.calls.add(tuple(call))
+        cwd = rec["cwd"] if isinstance(rec.get("cwd"), str) else ""
+        if cwd:
+            self.client_cwds["Codex"].add(cwd)
+        return cwd
+
+    def _codex_events(self, rec, cwd, identified_calls, stats):
+        ids = rec.get("event_ids") or ()
+        for i, event in enumerate(rec.get("events") or ()):
+            current = (*event, cwd) if cwd and len(event) == 5 else tuple(event)
+            cid = ids[i] if i < len(ids) else None
+            if (isinstance(cid, str) and cid) or type(cid) is int:
+                identity = rec["sid"], cid, event[3]
+                if identity in identified_calls:
+                    stats["duplicate_calls"] = stats.get("duplicate_calls", 0) + 1
+                    pos = identified_calls[identity]
+                    self.events[pos] = _merge_call(self.events[pos], current)
+                    continue
+                identified_calls[identity] = len(self.events)
+            self.events.append(current)
+
+    def _codex_catalog(self, rec, cwd, latest):
+        # A newer warning without a catalog cannot describe an older thread.
+        if self.workspace and norm(cwd) != norm(self.workspace):
+            return latest
+        paths = [Path(p) for p in rec.get("paths") or ()]
+        vis = _deserialize_vis(rec["visibility"])
+        rank = bool(paths), vis["timestamp"], str(rec["thread"])
+        if latest is None or rank > latest:
             vis["cwd"] = cwd
-            if self.workspace and norm(cwd) != norm(self.workspace):
-                continue
-            paths_list = [Path(p) for p in rec.get("paths") or ()]
-            rank = bool(paths_list), vis["timestamp"], str(thread)
-            if latest is None or rank > latest:
-                latest = rank
-                self.codex_vis = vis
-                if paths_list:
-                    self.desktop = vis["timestamp"], paths_list
+            self.codex_vis = vis
+            if paths:
+                self.desktop = vis["timestamp"], paths
+            return rank
+        return latest
 
     def _add_folder(self, base, kind, client, plugin=""):
+        clients = (client,) if isinstance(client, str) else client
         try:
             for entry in folder_profiles(scan_path(base)):
                 if entry is None:
-                    self.errors += 1
+                    self.errors += len(clients)
                     continue
                 path, canonical, details = entry
-                self.add(path, kind, client, plugin, canonical=canonical, details=details)
+                for source in clients:
+                    self.add(
+                        path, kind, source, plugin, canonical=canonical, details=details
+                    )
         except (OSError, RuntimeError):
-            self.errors += 1
+            self.errors += len(clients)
 
     def _add_agy_plugins(self, base, kind):
         if not self._available(base, stat.S_ISDIR):
@@ -297,47 +317,45 @@ class ClientScannerMixin:
 
     def discover(self, workspace=None):
         ws = scan_path(workspace).resolve() if workspace is not None else self.workspace
-        xdg = getattr(self, "xdg", self.home / ".config")
         ag = self.home / ".gemini"
-        for base, client in [
-            (self.home / ".agents/skills", "共享"),
-            (xdg / "agents/skills", "Amp"),
-            (xdg / "agents/skills", "Kimi CLI"),
-            (xdg / "opencode/skills", "OpenCode"),
-            (self.home / ".qwen/skills", "Qwen Code"),
-            (self.home / ".kimi/skills", "Kimi CLI"),
-            (self.home / ".cursor/skills", "Cursor"),
-            (self.home / ".codeium/windsurf/skills", "Windsurf"),
-            (self.home / ".windsurf/skills", "Windsurf"),
-            (self.home / ".copilot/skills", "GitHub Copilot"),
-            (self.home / ".trae/skills", "Trae"),
-            (self.home / ".kiro/skills", "Kiro"),
-            (xdg / "amp/skills", "Amp"),
-            (xdg / "goose/skills", "Goose"),
-            (self.home / ".cline/skills", "Cline"),
-            (self.home / ".roo/skills", "Roo Code"),
-            (self.cod / "skills", "Codex"),
-            (self.claude_dir / "skills", "Claude Code"),
-            (self.gem / "skills", "Gemini CLI"),
-            (ag / "skills", "Antigravity"),
-            (ag / "config/skills", "Antigravity"),
-            (self.agy / "skills", "Antigravity"),
-            (ag / "antigravity/skills", "Antigravity"),
-        ]:
-            self._add_folder(base, "个人", client)
+        self._personal_folders(ag)
+        self._project_folders(ws)
+        self._bundled_folders(ag)
+        self._codex_desktop_entries()
+        self._claude_plugins()
+
+        if __package__:
+            from .health_desktop import discover_desktop
+        else:
+            from health_desktop import discover_desktop
+
+        discover_desktop(self)
+
+    def _personal_folders(self, ag):
+        xdg = getattr(self, "xdg", self.home / ".config")
+        for base, clients in skill_locations.personal_folders(
+            self.home, xdg, self.cod, self.claude_dir, self.gem, self.agy
+        ):
+            self._add_folder(base, "个人", clients)
         if self.gem_home != self.home:
             self._add_folder(self.gem_home / ".agents/skills", "个人", "Gemini CLI")
         self._extra_locations(self.home, "个人", xdg / "opencode/skills", ag / "config")
         for ext in (self.gem / "extensions").glob("*/skills"):
             self._add_folder(ext, "插件", "Gemini CLI", ext.parent.name)
+
+    def _project_folders(self, ws):
         if ws is not None and self._available(ws, stat.S_ISDIR):
             self.project_roots = list(self._roots(ws))
             for root in self.project_roots:
                 for rel, client in WORKSPACE_SKILL_DIRS:
                     self._add_folder(root / rel, "项目", client)
-                self._extra_locations(root, "项目", root / ".opencode/skills", root / ".agents")
+                self._extra_locations(
+                    root, "项目", root / ".opencode/skills", root / ".agents"
+                )
                 for rel in (".agents/plugins", "_agents/plugins"):
                     self._add_agy_plugins(root / rel, "项目")
+
+    def _bundled_folders(self, ag):
         for base, client in [
             (self.cod / "skills/.system", "Codex"),
             (self.agy / "builtin/skills", "Antigravity"),
@@ -358,6 +376,8 @@ class ClientScannerMixin:
             self._add_agy_plugins(base, "插件")
         if getattr(self, "scan_system_roots", False) and os.name == "posix":
             self._add_folder(Path("/etc/codex/skills"), "系统", "Codex")
+
+    def _codex_desktop_entries(self):
         cache = self.cod / "plugins/cache"
         configured = self._codex_settings(cache)
         prefix = norm(cache) + "/"
@@ -365,8 +385,12 @@ class ClientScannerMixin:
             name = norm(f)
             if name.startswith(prefix) and f.is_relative_to(cache):
                 rel = f.relative_to(cache).parts
-                if (len(rel) >= 5 and ".." not in rel and norm(cache.joinpath(*rel[:2])) not in configured
-                        and self._available(f)):
+                if (
+                    len(rel) >= 5
+                    and ".." not in rel
+                    and norm(cache.joinpath(*rel[:2])) not in configured
+                    and self._available(f)
+                ):
                     self.add(f, "插件", "Codex", rel[1])
             key = self.path_key(name)
             if key:
@@ -374,6 +398,8 @@ class ClientScannerMixin:
                 descriptions = self.codex_vis.get("description_by_path", {})
                 if name in descriptions:
                     descriptions[norm(self.files[key]["path"])] = descriptions[name]
+
+    def _claude_plugins(self):
         claude = self.claude_dir / "plugins/installed_plugins.json"
         if self._available(claude):
             try:
@@ -388,13 +414,6 @@ class ClientScannerMixin:
             except (*LOG_ERRORS, OSError):
                 self.errors += 1
 
-        if __package__:
-            from .health_desktop import discover_desktop
-        else:
-            from health_desktop import discover_desktop
-
-        discover_desktop(self)
-
     def _codex_settings(self, cache):
         states = {}
         if self._available(self.cod / "config.toml"):
@@ -406,15 +425,19 @@ class ClientScannerMixin:
                 plugins = config.get("plugins", {})
                 for pid, opts in plugins.items():
                     name, _, registry = pid.partition("@")
-                    if not isinstance(opts, dict) or not isinstance(opts.get("enabled"), bool) or not re.fullmatch(
-                        r"[\w-][\w.-]*@[\w-][\w.-]*", pid
+                    if (
+                        not isinstance(opts, dict)
+                        or not isinstance(opts.get("enabled"), bool)
+                        or not re.fullmatch(r"[\w-][\w.-]*@[\w-][\w.-]*", pid)
                     ):
                         continue
                     p = cache / registry / name
                     states[norm(p)] = opts["enabled"]
                     versions = [v for v in p.glob("*/skills") if v.is_dir()]
                     if versions:
-                        newest = max(versions, key=lambda v: (v.stat().st_mtime_ns, str(v)))
+                        newest = max(
+                            versions, key=lambda v: (v.stat().st_mtime_ns, str(v))
+                        )
                         self._add_folder(newest, "插件", "Codex", name)
                 rules = config.get("skills", {}).get("config", [])
                 for key, row in self.files.items():
@@ -423,21 +446,31 @@ class ClientScannerMixin:
                     path = Path(row["path"])
                     state = None
                     if path.is_relative_to(cache):
-                        state = states.get(norm(cache.joinpath(*path.relative_to(cache).parts[:2])))
-                    # Only one selector is valid per rule. Later matching rules override earlier ones.
+                        state = states.get(
+                            norm(cache.joinpath(*path.relative_to(cache).parts[:2]))
+                        )
+                    # Only one selector is valid per rule. Later matching rules
+                    # override earlier ones.
                     enabled = None
                     for rule in rules:
-                        if not isinstance(rule, dict) or not isinstance(rule.get("enabled"), bool):
+                        if not isinstance(rule, dict) or not isinstance(
+                            rule.get("enabled"), bool
+                        ):
                             continue
                         if ("path" in rule) == ("name" in rule):
                             continue
-                        if (rule.get("name") == (row.get("declared_name") or row["name"])
-                                or self.path_key(rule.get("path", "")) == key):
+                        if (
+                            rule.get("name")
+                            == (row.get("declared_name") or row["name"])
+                            or self.path_key(rule.get("path", "")) == key
+                        ):
                             enabled = rule["enabled"]
                     if state is not None:
                         row["plugin_configured_enabled"] = state
                     if enabled is not None or state is not None:
-                        row["configured_enabled"] = state if enabled is None else enabled and state is not False
+                        row["configured_enabled"] = (
+                            state if enabled is None else enabled and state is not False
+                        )
             except (*LOG_ERRORS, OSError):
                 self.errors += 1
         return states
@@ -445,68 +478,58 @@ class ClientScannerMixin:
     def _extra_locations(self, root, kind, opencode, ag_config):
         for vendor in (".roo", ".agents"):
             for mode in (root / vendor).glob("skills-?*"):
-                if _scan_subdir(mode):
+                if skill_locations.scan_subdir(mode):
                     self._add_folder(mode, kind, "Roo Code")
+        self._opencode_files(opencode, kind)
+        self._agy_manifest(root, kind, ag_config)
+
+    def _opencode_files(self, opencode, kind):
         # Only OpenCode supports these layouts. Don't recurse through directory links.
         if self._available(opencode, stat.S_ISDIR):
             for folder, dirs, names in os.walk(opencode):
                 base = Path(folder)
-                dirs[:] = [n for n in dirs if _scan_subdir(base / n)]
+                dirs[:] = [n for n in dirs if skill_locations.scan_subdir(base / n)]
                 if base == opencode:
                     for name in names:
                         if not name.endswith(".md") or name == "SKILL.md":
                             continue
                         f = base / name
                         try:
-                            self.add(f, kind, "OpenCode", details=profile(f, single_file=True))
+                            self.add(
+                                f,
+                                kind,
+                                "OpenCode",
+                                details=profile(f, single_file=True),
+                            )
                         except (OSError, ValueError, RuntimeError, OverflowError):
                             self.errors += 1
                 elif base.parent != opencode and "SKILL.md" in names:
                     self.add(base / "SKILL.md", kind, "OpenCode")
+
+    def _agy_manifest(self, root, kind, ag_config):
         manifest = ag_config / "skills.json"
-        if self._available(manifest):
+        if not self._available(manifest):
+            return
+        try:
+            data = json.loads(manifest.read_bytes())
+            entries = data.get("entries", [])
+            if not isinstance(entries, list):
+                raise ValueError("Invalid entries")
+            blocked = set(skill_locations.manifest_list(data.get("exclude", [])))
+            boundary = root.resolve()
+        except (*LOG_ERRORS, OSError, RuntimeError):
+            self.errors += 1
+            return
+
+        base = root if kind == "项目" else ag_config
+        for item in entries:
             try:
-                # A project manifest must not redirect a local audit outside that project.
-                base = root if kind == "项目" else ag_config
-                data = json.loads(manifest.read_bytes())
-                entries = data.get("entries", [])
-                if not isinstance(entries, list):
-                    raise ValueError("Invalid entries")
-            except (*LOG_ERRORS, OSError):
+                for file in skill_locations.manifest_files(
+                    base, boundary, item, blocked
+                ):
+                    self.add(file, kind, "Antigravity")
+            except (*LOG_ERRORS, OSError, RuntimeError):
                 self.errors += 1
-                return
-            for item in entries:
-                try:
-                    raw = item["path"]
-                    if not isinstance(raw, str) or Path(raw).anchor or ".." in Path(raw).parts:
-                        self.errors += 1
-                        continue
-                    folder = base / raw
-                    if not folder.resolve().is_relative_to(root.resolve()):
-                        self.errors += 1
-                        continue
-                    only = item.get("include_only")
-                    blocked = set(item.get("exclude", [])) | set(data.get("exclude", []))
-                    if folder.name == "SKILL.md":
-                        folder = folder.parent
-                    if (folder / "SKILL.md").is_file():
-                        names = ["."]
-                    elif isinstance(only, list):
-                        names = only
-                    else:
-                        names = [p.name for p in folder.iterdir() if p.is_dir()]
-                    for name in names:
-                        if Path(name).anchor or ".." in Path(name).parts:
-                            continue
-                        file = folder / name / "SKILL.md"
-                        if any(p.lower().endswith("-disabled") for p in file.relative_to(base).parts):
-                            continue
-                        if name in blocked or file.parent.name in blocked:
-                            continue
-                        if file.is_file() and file.resolve().is_relative_to(root.resolve()):
-                            self.add(file, kind, "Antigravity")
-                except (*LOG_ERRORS, OSError, RuntimeError):
-                    self.errors += 1
 
     def _record(self, path, stats, parser):
         if bench(path):

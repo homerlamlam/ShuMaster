@@ -25,13 +25,15 @@ def sha_file(path, buffer=None):
 
 def _missing(name):
     return RuntimeError(
-        "Missing release file: " + name
-        + " (if using sparse checkout, disable it for benchmarks or download a fresh release zip)"
+        "Missing release file: "
+        + name
+        + " (if using sparse checkout, "
+        "disable it for benchmarks or download a fresh release zip)"
     )
 
 
-def _release_files(root, allow_sparse):
-    """Inspect each parent once. Never traverse a link outside the release."""
+def _manifest_groups(root):
+    """Reject malformed paths even for optional files in sparse releases."""
     directories = {}
     for name, digest in json.loads((root / "manifest.json").read_bytes()).items():
         if "\\" in name or ":" in name or "\x00" in name or any(
@@ -40,32 +42,45 @@ def _release_files(root, allow_sparse):
             raise RuntimeError("Changed release file: " + name)
         directory, _, leaf = name.rpartition("/")
         directories.setdefault(directory, {})[leaf] = (name, digest)
+    return directories
 
-    checked = {"": str(root)}
 
-    def safe_stat(path, info):
-        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-            if not Path(path).resolve(strict=True).is_relative_to(root):
-                raise RuntimeError("Changed release file: " + str(path))
-            return os.stat(path)
-        return info
+def _release_stat(root, path, info):
+    if (
+        stat.S_ISLNK(info.st_mode)
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        if not Path(path).resolve(strict=True).is_relative_to(root):
+            raise RuntimeError("Changed release file: " + str(path))
+        return os.stat(path)
+    return info
 
-    def directory_path(key):
-        if key not in checked:
-            parent, _, leaf = key.rpartition("/")
-            source = directory_path(parent)
-            path = os.path.join(source, leaf) if source else None
-            try:
-                if path and not stat.S_ISDIR(safe_stat(path, os.lstat(path)).st_mode):
-                    path = None
-            except FileNotFoundError:
-                path = None
-            checked[key] = path
+
+def _release_directory(root, key, checked):
+    """Inspect every ancestor once, including missing optional directories."""
+    if key in checked:
         return checked[key]
+    parent, _, leaf = key.rpartition("/")
+    source = _release_directory(root, parent, checked)
+    path = os.path.join(source, leaf) if source else None
+    if path:
+        try:
+            info = _release_stat(root, path, os.lstat(path))
+            if not stat.S_ISDIR(info.st_mode):
+                path = None
+        except FileNotFoundError:
+            path = None
+    checked[key] = path
+    return path
 
+
+def _release_files(root, allow_sparse):
+    """Validate the file type and location before handing off to hash workers."""
+    directories = _manifest_groups(root)
+    checked = {"": str(root)}
     for key, wanted in directories.items():
         optional = allow_sparse and key.partition("/")[0] in ("source", "research")
-        folder = directory_path(key)
+        folder = _release_directory(root, key, checked)
         if not folder:
             if optional:
                 continue
@@ -79,8 +94,12 @@ def _release_files(root, allow_sparse):
         for leaf, (name, digest) in wanted.items():
             path = os.path.join(folder, leaf)
             try:
-                info = entries[leaf].stat(follow_symlinks=False) if leaf in entries else os.lstat(path)
-                info = safe_stat(path, info)
+                info = (
+                    entries[leaf].stat(follow_symlinks=False)
+                    if leaf in entries
+                    else os.lstat(path)
+                )
+                info = _release_stat(root, path, info)
             except FileNotFoundError as exc:
                 if optional:
                     continue
@@ -99,8 +118,11 @@ def _check_files(files):
             raise _missing(name) from exc
         if current != expected:
             raise RuntimeError(
-                "Changed release file: " + name
-                + " (if caused by Git CRLF conversion, set git config core.autocrlf false and re-clone or download a fresh release zip)"
+                "Changed release file: "
+                + name
+                + " (if caused by Git CRLF conversion, "
+                "set git config core.autocrlf false and re-clone "
+                "or download a fresh release zip)"
             )
 
 
@@ -122,10 +144,28 @@ def verify(allow_sparse=True, *, base=None):
         list(pool.map(_check_files, batches))
 
 
-def main(argv=None):
+def _parse_args(argv):
+    """Reject ambiguous selectors before scanning, exporting or moving files."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", nargs="?", default="scan",
-                        choices=("scan", "models", "papers", "history", "status", "stop", "diff", "export-safe", "env", "optimize", "disable", "restore"))
+    parser.add_argument(
+        "action",
+        nargs="?",
+        default="scan",
+        choices=(
+            "scan",
+            "models",
+            "papers",
+            "history",
+            "status",
+            "stop",
+            "diff",
+            "export-safe",
+            "env",
+            "optimize",
+            "disable",
+            "restore",
+        ),
+    )
     parser.add_argument("--id")
     parser.add_argument("--old")
     parser.add_argument("--new")
@@ -141,85 +181,174 @@ def main(argv=None):
     parser.add_argument("--name", action="append", default=[])
     parser.add_argument("--no-open", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    for flag in ("id", "scan", "old", "new"):
+        value = getattr(args, flag)
+        if value is not None and not value.strip():
+            parser.error(f"--{flag} cannot be empty")
+    if args.scan is not None:
+        if args.action not in ("optimize", "disable", "export-safe"):
+            parser.error(
+                "--scan selects an existing audit for optimize, disable or export-safe"
+            )
+        if args.id is not None and args.scan != args.id:
+            parser.error("--scan and --id select different scans")
+        args.id = args.scan
+    if args.action == "restore" and any(
+        (
+            args.name,
+            args.path,
+            args.duplicates,
+            args.old,
+            args.new,
+            args.workspace,
+            args.agent,
+        )
+    ):
+        parser.error("Select a restore operation with --id, --last or --all")
+    if args.apply and args.action not in ("disable", "restore"):
+        parser.error("--apply is only available for disable and restore")
+    if args.action == "disable" and not (args.duplicates or args.path or args.name):
+        parser.error("Specify --duplicates, --name, or --path")
+    return parser, args
+
+
+def _scan_dir(parser, scan_id):
+    from scan_history import resolve_scan
+
+    try:
+        return resolve_scan(BASE / "health", scan_id)
+    except ValueError as exc:
+        parser.error(str(exc))
+
+
+def _audit_for_plan(parser, args):
+    from local_io import read_json
+
+    if args.id is not None:
+        return read_json(_scan_dir(parser, args.id) / "audit.json")
+    import health
+
+    return health.Audit(use_cache=not args.no_cache).run()
+
+
+def _scan_agent(agent):
+    """Use the invoking client, never the set of clients installed on this host."""
+    from platform_utils import BENCHMARK_CLIENTS
+
+    if agent:
+        return BENCHMARK_CLIENTS[agent]
+    signals = {
+        "AGY_CLI": "agy",
+        "CLAUDECODE": "claude",
+        "GEMINI_CLI": "gemini",
+        "CODEX_THREAD_ID": "codex",
+    }
+    hits = [slug for key, slug in signals.items() if os.environ.get(key)]
+    return BENCHMARK_CLIENTS[hits[0]] if len(hits) == 1 else "unknown"
+
+
+def _scan(parser, args):
+    import health
+
+    workspace = None
+    if args.workspace:
+        from platform_utils import scan_path
+
+        ws = scan_path(args.workspace)
+        if not ws.is_dir():
+            parser.error("Workspace directory does not exist: " + args.workspace)
+        workspace = ws.resolve()
+    return health.scan_report(
+        workspace=workspace,
+        use_cache=not args.no_cache,
+        report_agent=_scan_agent(args.agent),
+    )
+
+
+def _disable(parser, args):
+    import optimize
+
+    audit = _audit_for_plan(parser, args)
+    plan = optimize.plan_disable(
+        audit, paths=args.path, names=args.name, duplicates=args.duplicates
+    )
+    try:
+        return optimize.apply_disable(plan, BASE / "health") if args.apply else plan
+    except (OSError, ValueError, RuntimeError) as exc:
+        parser.error(f"停用中断，请保留还原记录并用 restore 预览核对。{exc}")
+
+
+def _restore(parser, args):
+    import optimize
+
+    try:
+        plan = optimize.plan_restore(
+            BASE / "health",
+            op_id=args.id,
+            last=args.last,
+            restore_all=args.all,
+        )
+        return optimize.apply_restore(plan, BASE / "health") if args.apply else plan
+    except (OSError, ValueError, RuntimeError) as exc:
+        parser.error(f"还原中断，请保留还原记录并核对目录状态。{exc}")
+
+
+def _export_safe(parser, args):
+    import health
+
+    target = _scan_dir(parser, args.id)
+    out = health.export_sanitized(target)
+    return dict(
+        id=target.name,
+        safe_report=str(out["report"]),
+        safe_audit=str(out["audit"]),
+        redacted=True,
+        share_notice=(
+            "分享版仍含 Skill 和插件名称、记录日期与使用次数，外发前请人工核对。"
+        ),
+    )
+
+
+def _run_status(parser, args, progress):
+    if not args.id or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", args.id):
+        parser.error("Specify the original run ID")
+    root = BASE / "runs" / args.id
+    if not root.is_dir() or root.resolve() != root:
+        parser.error("Unknown run")
+    result = progress(root)
+    if args.action == "stop" and not result["complete"]:
+        flag = root.parent / (".stop-" + args.id)
+        try:
+            with flag.open("x"):
+                pass
+        except FileExistsError:
+            if not flag.is_file():
+                raise
+        result["stop_requested"] = True
+    return result
+
+
+def main(argv=None):
+    parser, args = _parse_args(argv)
     verify()
     scripts = str(BASE / "scripts")
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
     import web_report
 
-    def _resolve_scan_dir(scan_id=None):
-        health_dir = BASE / "health"
-        if scan_id:
-            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", scan_id):
-                parser.error("Invalid scan ID")
-            target = health_dir / scan_id
-            if not target.is_dir() or target.resolve().parent != health_dir.resolve() or not (target / "audit.json").is_file():
-                parser.error("Unknown scan ID")
-            return target
-        scans = sorted(
-            (p for p in health_dir.iterdir() if p.is_dir() and (p / "audit.json").is_file()),
-            key=lambda p: p.name,
-        ) if health_dir.is_dir() else []
-        if not scans:
-            parser.error("No completed health scans found")
-        return scans[-1]
-
     if args.action == "scan":
-        import health
-        workspace = None
-        if args.workspace:
-            from platform_utils import scan_path
-            ws = scan_path(args.workspace)
-            if not ws.is_dir():
-                parser.error("Workspace directory does not exist: " + args.workspace)
-            workspace = ws.resolve()
-        folder, audit = health.scan_report(workspace=workspace, use_cache=not args.no_cache)
-        result = web_report.summary(folder, audit)
+        result = web_report.summary(*_scan(parser, args))
     elif args.action == "env":
         result = web_report.environment(BASE)
     elif args.action == "optimize":
-        import health, optimize
-        from local_io import read_json
-        health_dir = BASE / "health"
-        has_scan = bool(args.scan or (args.id and args.action == "optimize"))
-        if has_scan:
-            target = _resolve_scan_dir(args.scan or args.id)
-            audit = read_json(target / "audit.json")
-            scan_id = target.name
-        else:
-            audit = health.Audit(use_cache=not args.no_cache).run()
-            scan_id = None
-        plan = optimize.build_optimization_plan(audit)
-        result = dict(scan_id=scan_id, **plan)
-    elif args.action == "disable":
-        import health, optimize
-        from local_io import read_json
-        if not (args.duplicates or args.path or args.name):
-            parser.error("Specify --duplicates, --name, or --path")
-        if args.scan or args.id:
-            target = _resolve_scan_dir(args.scan or args.id)
-            audit = read_json(target / "audit.json")
-        else:
-            audit = health.Audit(use_cache=not args.no_cache).run()
-        plan = optimize.plan_disable(
-            audit, paths=args.path, names=args.name, duplicates=args.duplicates
-        )
-        try:
-            result = optimize.apply_disable(plan, BASE / "health") if args.apply else plan
-        except (OSError, ValueError, RuntimeError) as exc:
-            parser.error(f"停用中断，请保留还原记录并用 restore 预览核对。{exc}")
-    elif args.action == "restore":
         import optimize
-        try:
-            plan = optimize.plan_restore(
-                BASE / "health",
-                op_id=args.id,
-                last=args.last,
-                restore_all=args.all,
-            )
-            result = optimize.apply_restore(plan, BASE / "health") if args.apply else plan
-        except (OSError, ValueError, RuntimeError) as exc:
-            parser.error(f"还原中断，请保留还原记录并核对目录状态。{exc}")
+
+        plan = optimize.build_optimization_plan(_audit_for_plan(parser, args))
+        result = dict(scan_id=args.id, **plan)
+    elif args.action == "disable":
+        result = _disable(parser, args)
+    elif args.action == "restore":
+        result = _restore(parser, args)
     elif args.action == "models":
         if not args.agent:
             parser.error("Specify the current agent with --agent")
@@ -229,35 +358,15 @@ def main(argv=None):
     elif args.action == "diff":
         result = web_report.diff(old_id=args.old, new_id=args.new)
     elif args.action == "export-safe":
-        import health
-        target = _resolve_scan_dir(args.id)
-        out = health.export_sanitized(target)
-        result = dict(
-            id=target.name,
-            safe_report=str(out["report"]),
-            safe_audit=str(out["audit"]),
-            redacted=True,
-            share_notice="分享版仍含 Skill 和插件名称、记录日期与使用次数，外发前请人工核对。",
-        )
+        result = _export_safe(parser, args)
     elif args.action == "history":
         import run_history
-        result, _ = run_history.scan(run_history.projects(BASE), None, run_history.FILES)
+
+        result, _ = run_history.scan(
+            run_history.projects(BASE), None, run_history.FILES
+        )
     else:
-        if not args.id or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", args.id):
-            parser.error("Specify the original run ID")
-        root = BASE / "runs" / args.id
-        if not root.is_dir() or root.resolve() != root:
-            parser.error("Unknown run")
-        result = web_report.progress(root)
-        if args.action == "stop" and not result["complete"]:
-            flag = root.parent / (".stop-" + args.id)
-            try:
-                with flag.open("x"):
-                    pass
-            except FileExistsError:
-                if not flag.is_file():
-                    raise
-            result["stop_requested"] = True
+        result = _run_status(parser, args, web_report.progress)
     print("CHAT_RESULT=" + json.dumps(result), flush=True)
 
 

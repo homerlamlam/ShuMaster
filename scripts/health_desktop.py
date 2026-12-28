@@ -10,10 +10,10 @@ from urllib.parse import unquote, urlsplit
 
 if __package__:
     from .health_common import norm
-    from .platform_utils import scan_path, sqlite_snapshot_uri
+    from .local_io import scan_path, sqlite_snapshot_uri
 else:
     from health_common import norm
-    from platform_utils import scan_path, sqlite_snapshot_uri
+    from local_io import scan_path, sqlite_snapshot_uri
 
 
 def _roots(home):

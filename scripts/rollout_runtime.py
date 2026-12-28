@@ -134,6 +134,73 @@ def _worker():
     json.dump(records, sys.stdout)
 
 
+def _strings(items):
+    return isinstance(items, list) and all(isinstance(s, str) for s in items)
+
+
+def _valid_event(event):
+    if (
+        not isinstance(event, list)
+        or len(event) not in (5, 8)
+        or not _strings(event[:5])
+    ):
+        return False
+    if len(event) == 5:
+        return True
+    return (
+        isinstance(event[5], str)
+        and _strings(event[6])
+        and type(event[7]) in (str, int)
+    )
+
+
+def _valid_record(rec):
+    """Check the worker protocol before deduplication or caching any metadata."""
+    if not isinstance(rec, dict) or type(rec.get("ok")) is not bool:
+        return False
+    if any(
+        type(rec.get(k, False)) is not bool
+        for k in ("unsupported", "excluded", "has_signal")
+    ):
+        return False
+    if not rec["ok"] or rec.get("unsupported") or rec.get("excluded"):
+        return True
+    if not all(isinstance(rec.get(k), str) for k in ("thread", "sid", "cwd", "day")):
+        return False
+    if not isinstance(rec.get("events"), list) or not all(
+        map(_valid_event, rec["events"])
+    ):
+        return False
+    page = rec.get("page", [])
+    if page != [] and not (
+        isinstance(page, list)
+        and len(page) == 3
+        and isinstance(page[0], str)
+        and all(type(v) is int and v >= 0 for v in page[1:])
+    ):
+        return False
+    calls = rec.get("calls", [])
+    ids = rec.get("event_ids", [])
+    if (not isinstance(calls, list) or not isinstance(ids, list)
+            or any(cid is not None and type(cid) not in (str, int) for cid in ids)
+            or type(rec.get("errors", 0)) is not int):
+        return False
+    for call in calls:
+        if not (isinstance(call, list) and len(call) == 3
+                and all(type(v) in (str, int) for v in call)):
+            return False
+    if rec.get("has_signal"):
+        vis = rec.get("visibility")
+        return (
+            isinstance(vis, dict)
+            and isinstance(vis.get("timestamp", ""), str)
+            and _strings(vis.get("hidden_names", []))
+            and _strings(rec.get("paths", []))
+            and isinstance(vis.get("description_by_path", {}), dict)
+        )
+    return True
+
+
 def parse(exe, paths, home):
     """Only metadata crosses the pipe. A failed helper must never imply zero use."""
     request = json.dumps([
@@ -143,12 +210,7 @@ def parse(exe, paths, home):
         results = json.loads(_invoke(exe, _WORKER, request, max(90, len(paths))))
         if not isinstance(results, list) or len(results) != len(paths):
             return None
-        for rec in results:
-            if not isinstance(rec, dict) or type(rec.get("ok")) is not bool:
-                return None
-            if rec["ok"] and not (rec.get("unsupported") or rec.get("excluded")):
-                if not {"thread", "sid", "cwd", "day", "events"} <= rec.keys():
-                    return None
-        return results
+        checked = [rec if _valid_record(rec) else None for rec in results]
+        return checked if any(checked) else None
     except (subprocess.SubprocessError, OSError, ValueError, RecursionError):
         return None

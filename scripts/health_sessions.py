@@ -256,81 +256,45 @@ def _apply_patch(messages, patch):
                     messages[mid] = msg
 
 
-def gemini_session(stream, path):
-    """Reduce the append-only transcript, including replacements and rewind records."""
-    result = dict(errors=0, days=set(), events=[], unsupported=True)
-    messages = {}
-    sid, cwd = path.stem, ""
-    legacy = path.suffix == ".json"
+def _put_message(messages, result, msg, fallback=None):
+    if not isinstance(msg, dict) or not isinstance(msg.get("toolCalls", []), list):
+        result["errors"] += 1
+        return
+    mid = msg.get("id", fallback)
+    kind = msg.get("type", "gemini")
+    if not _identifier(mid) or kind not in (
+        "gemini", "user", "info", "error", "warning", "system"
+    ):
+        result["errors"] += 1
+        return
+    calls = msg.get("toolCalls", []) if kind == "gemini" else []
+    messages[mid] = dict(timestamp=msg.get("timestamp"), toolCalls=calls)
+    result["unsupported"] = False
 
-    def put(msg, fallback=None):
-        if not isinstance(msg, dict) or not isinstance(msg.get("toolCalls", []), list):
-            result["errors"] += 1
-            return
-        mid = msg.get("id", fallback)
-        if not _identifier(mid):
-            result["errors"] += 1
-            return
-        if msg.get("type", "gemini") not in (
-            "gemini",
-            "user",
-            "info",
-            "error",
-            "warning",
-            "system",
-        ):
-            result["errors"] += 1
-            return
-        calls = (
-            msg.get("toolCalls", []) if msg.get("type", "gemini") == "gemini" else []
-        )
-        messages[mid] = dict(timestamp=msg.get("timestamp"), toolCalls=calls)
-        result["unsupported"] = False
 
-    for record in _records(stream, result, legacy):
-        try:
-            if "$rewindTo" in record:
-                target = record["$rewindTo"]
-                if not isinstance(target, str):
-                    raise ValueError("Bad rewind")
-                if target not in messages:
-                    messages.clear()
-                else:
-                    while messages.popitem()[0] != target:
-                        pass
-            elif "$patch" in record:
-                _apply_patch(messages, record["$patch"])
-            elif "id" in record and "type" in record:
-                put(record)
-            else:
-                meta = record.get("$set", record)
-                if not isinstance(meta, dict):
-                    raise ValueError("Malformed metadata")
-                sid = meta.get("sessionId", sid)
-                if isinstance(meta.get("projectHash"), str):
-                    result["project_hash"] = meta["projectHash"]
-                if isinstance(meta.get("cwd"), str):
-                    cwd = meta["cwd"]
-                    if bench(cwd):
-                        return {"excluded": True}
-                if "messages" in meta:
-                    if not isinstance(meta["messages"], list):
-                        raise ValueError("Malformed messages")
-                    if "$set" in record:
-                        messages.clear()
-                    result["unsupported"] = False
-                    for i, msg in enumerate(meta["messages"]):
-                        put(msg, str(i))
-        except LOG_ERRORS:
-            result["errors"] += 1
-    if not _identifier(sid):
-        raise ValueError("Invalid Gemini session ID")
-    # Gemini nests subagents in chats/<parent session>/<child id>. The child
-    # identifier is scoped to its parent, including when migrating .json to .jsonl.
-    if path.parent.parent.name == "chats":
-        sid = f"{path.parent.name}/{sid}"
-    result["sid"] = sid
-    result["cwds"] = [cwd] if cwd else []
+def _rewind(messages, target):
+    """A rewind removes the target itself and every subsequent message."""
+    if not isinstance(target, str):
+        raise ValueError("Bad rewind")
+    if target not in messages:
+        messages.clear()
+    else:
+        while messages.popitem()[0] != target:
+            pass
+
+
+def _update_messages(messages, result, batch, *, replace):
+    if not isinstance(batch, list):
+        raise ValueError("Malformed messages")
+    if replace:
+        messages.clear()
+    result["unsupported"] = False
+    for i, msg in enumerate(batch):
+        _put_message(messages, result, msg, str(i))
+
+
+def _gemini_events(messages, result, sid, cwd):
+    """Resolve calls only after applying every patch, replacement and rewind."""
     for mid, message in messages.items():
         day = _remember(result, message["timestamp"])
         for i, call in enumerate(message["toolCalls"]):
@@ -346,7 +310,48 @@ def gemini_session(stream, path):
                 cid = call.get("id")
                 if not _identifier(cid):
                     cid = f"message:{mid}:{i}"
-                result["events"].append([sid, cid, day, *pair, cwd])
+                yield [sid, cid, day, *pair, cwd]
+
+
+def gemini_session(stream, path):
+    """Reduce the append-only transcript, including replacements and rewind records."""
+    result = dict(errors=0, days=set(), unsupported=True)
+    messages = {}
+    sid, cwd = path.stem, ""
+    for record in _records(stream, result, path.suffix == ".json"):
+        try:
+            if "$rewindTo" in record:
+                _rewind(messages, record["$rewindTo"])
+            elif "$patch" in record:
+                _apply_patch(messages, record["$patch"])
+            elif "id" in record and "type" in record:
+                _put_message(messages, result, record)
+            else:
+                meta = record.get("$set", record)
+                if not isinstance(meta, dict):
+                    raise ValueError("Malformed metadata")
+                sid = meta.get("sessionId", sid)
+                if isinstance(meta.get("projectHash"), str):
+                    result["project_hash"] = meta["projectHash"]
+                if isinstance(meta.get("cwd"), str):
+                    cwd = meta["cwd"]
+                    if bench(cwd):
+                        return {"excluded": True}
+                if "messages" in meta:
+                    _update_messages(
+                        messages, result, meta["messages"], replace="$set" in record
+                    )
+        except LOG_ERRORS:
+            result["errors"] += 1
+    if not _identifier(sid):
+        raise ValueError("Invalid Gemini session ID")
+    # Gemini nests subagents in chats/<parent session>/<child id>. The child
+    # identifier is scoped to its parent, including when migrating .json to .jsonl.
+    if path.parent.parent.name == "chats":
+        sid = f"{path.parent.name}/{sid}"
+    result["sid"] = sid
+    result["cwds"] = [cwd] if cwd else []
+    result["events"] = list(_gemini_events(messages, result, sid, cwd))
     result["days"] = sorted(result["days"])
     return result
 

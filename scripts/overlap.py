@@ -99,107 +99,129 @@ def _bitmap_edges(active, terms, sizes, digests, threshold, root):
         hashes[digest] = forbidden | bit
 
 
-def find_overlap_groups(rows, threshold=0.45, *, limit=15):
-    terms = [tokens(row) for row in rows]
-    frequency = Counter(w for words in terms for w in words)
-    sizes = [len(words) for words in terms]
-    parent = list(range(len(rows)))
-    scores = [0.0] * len(rows)
-    shared = {}
+class _Components:
+    """Keep the best score and evidence attached to each connected component."""
 
-    def root(i):
+    def __init__(self, size):
+        self.parent = list(range(size))
+        self.scores = [0.0] * size
+        self.shared = {}
+
+    def root(self, i):
+        parent = self.parent
         while parent[i] != i:
             parent[i] = parent[parent[i]]
             i = parent[i]
         return i
 
-    # A unique token contributes to union size, never to an intersection.
-    # Equal (length, shared terms) give exactly the same similarity to outsiders.
-    # Collapse only families which meet the threshold internally. Equal hashes
-    # alone never create an edge, even inside one of these families.
-    families = {}
-    digests = [row["hash"] for row in rows]
-    for i, words in enumerate(terms):
-        size = sizes[i]
-        common = frozenset(w for w in words if frequency[w] > 1)
-        terms[i] = common
-        if size < 3 or len(common) < 2:
-            continue
-        score = len(common) / (2 * size - len(common))
-        if score < threshold:
-            continue
-        first = families.setdefault((size, common), i)
-        if first == i:
-            continue
-        parent[i] = first
-        terms[i] = terms[first]
-        if first not in shared and digests[first] != digests[i]:
-            # A family containing two different hashes can match every outsider.
-            digests[first] = object()
-            scores[first] = score
-            shared[first] = set(common)
+    def collapse(self, terms, sizes, digests, threshold, frequency):
+        # A unique token contributes to union size, never to an intersection.
+        # Equal (length, shared terms) give exactly the same similarity to outsiders.
+        # Collapse only families which meet the threshold internally. Equal hashes
+        # alone never create an edge, even inside one of these families.
+        families = {}
+        for i, words in enumerate(terms):
+            size = sizes[i]
+            common = frozenset(w for w in words if frequency[w] > 1)
+            terms[i] = common
+            if size < 3 or len(common) < 2:
+                continue
+            score = len(common) / (2 * size - len(common))
+            if score < threshold:
+                continue
+            first = families.setdefault((size, common), i)
+            if first == i:
+                continue
+            self.parent[i] = first
+            terms[i] = terms[first]
+            if first not in self.shared and digests[first] != digests[i]:
+                # A family containing two different hashes can match every outsider.
+                digests[first] = object()
+                self.scores[first] = score
+                self.shared[first] = set(common)
 
-    del families
-    active = [
-        i
-        for i in range(len(rows))
-        if parent[i] == i and sizes[i] >= 3 and len(terms[i]) >= 2
-    ]
+        return [
+            i
+            for i in range(len(terms))
+            if self.parent[i] == i and sizes[i] >= 3 and len(terms[i]) >= 2
+        ]
+
+    def merge(self, i, j, score, common):
+        # Include evidence from cycles as well as spanning-tree edges.
+        a, b = self.root(i), self.root(j)
+        if a > b:
+            a, b = b, a
+        if a not in self.shared:
+            self.shared[a] = set(common)
+        else:
+            self.shared[a].update(common)
+        if a != b:
+            self.parent[b] = a
+            if b in self.shared:
+                self.shared[a].update(self.shared.pop(b))
+        self.scores[a] = max(self.scores[a], self.scores[b], score)
+
+    def groups(self, rows, limit):
+        members = defaultdict(list)
+        for i, row in enumerate(rows):
+            key = self.root(i)
+            if key in self.shared:
+                members[key].append(row)
+        # Stable ties follow scan order, including scores tied after rounding.
+        keys = sorted(
+            members, key=lambda k: (-len(members[k]), -round(self.scores[k], 2))
+        )
+        return [
+            _group(members[key], self.scores[key], self.shared[key])
+            for key in keys[:limit]
+        ]
+
+
+def _edges(active, terms, sizes, digests, threshold, root, frequency):
     # The prefix index stays linear on open vocabularies. Bound bitmap storage
     # for the vocabulary, hashes, lengths and components before using it.
-    index_bits = (len(frequency) + 3 * len(active)) * len(rows)
+    index_bits = (len(frequency) + 3 * len(active)) * len(terms)
     if (
         len(active) >= 192
-        and len(frequency) <= 3 * len(rows)
+        and len(frequency) <= 3 * len(terms)
         and index_bits <= 128 * 1024 * 1024
         and max(len(terms[i]) for i in active) <= 28
     ):
-        edges = _bitmap_edges(active, terms, sizes, digests, threshold, root)
-    else:
-        edges = _prefix_edges(active, terms, sizes, digests, threshold, frequency)
-    for i, j, score, common in edges:
-        # Include evidence from cycles as well as spanning-tree edges.
-        a, b = root(i), root(j)
-        if a > b:
-            a, b = b, a
-        if a not in shared:
-            shared[a] = set(common)
-        else:
-            shared[a].update(common)
-        if a != b:
-            parent[b] = a
-            if b in shared:
-                shared[a].update(shared.pop(b))
-        scores[a] = max(scores[a], scores[b], score)
+        return _bitmap_edges(active, terms, sizes, digests, threshold, root)
+    return _prefix_edges(active, terms, sizes, digests, threshold, frequency)
 
-    components = defaultdict(list)
-    for i, row in enumerate(rows):
-        key = root(i)
-        if key in shared:
-            components[key].append(row)
-    # Stable ties follow scan order, including scores tied after rounding.
-    groups = []
-    keys = sorted(components, key=lambda k: (-len(components[k]), -round(scores[k], 2)))
+
+def _group(members, score, shared):
     fields = ("name", "group", "plugin", "reads", "recent", "est_tokens")
-    for key in keys[:limit]:
-        members = components[key]
-        used = sum(bool(m["reads"]) for m in members)
-        groups.append(
+    return dict(
+        members=[
             dict(
-                members=[
-                    dict({field: m[field] for field in fields},
-                         history_status=m.get("history_status", "unknown"))
-                    for m in members
-                ],
-                max_similarity=round(scores[key], 2),
-                used_count=used,
-                unused_count=sum(m.get("history_status") == "no_trace" for m in members),
-                lead_count=sum(m.get("history_status") == "lead" for m in members),
-                unknown_count=sum(
-                    not m["reads"] and m.get("history_status", "unknown") == "unknown"
-                    for m in members
-                ),
-                shared_terms=sorted(shared[key])[:5],
+                {field: m[field] for field in fields},
+                history_status=m.get("history_status", "unknown"),
             )
-        )
-    return groups
+            for m in members
+        ],
+        max_similarity=round(score, 2),
+        used_count=sum(bool(m["reads"]) for m in members),
+        unused_count=sum(m.get("history_status") == "no_trace" for m in members),
+        lead_count=sum(m.get("history_status") == "lead" for m in members),
+        unknown_count=sum(
+            not m["reads"] and m.get("history_status", "unknown") == "unknown"
+            for m in members
+        ),
+        shared_terms=sorted(shared)[:5],
+    )
+
+
+def find_overlap_groups(rows, threshold=0.45, *, limit=15):
+    terms = [tokens(row) for row in rows]
+    frequency = Counter(w for words in terms for w in words)
+    sizes = [len(words) for words in terms]
+    digests = [row["hash"] for row in rows]
+    components = _Components(len(rows))
+    active = components.collapse(terms, sizes, digests, threshold, frequency)
+    for edge in _edges(
+        active, terms, sizes, digests, threshold, components.root, frequency
+    ):
+        components.merge(*edge)
+    return components.groups(rows, limit)

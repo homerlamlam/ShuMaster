@@ -122,7 +122,7 @@ def match_skill(row: dict) -> dict:
         return {
             "fit": "中",
             "forms": ["code", "dev"],
-            "note": "通用工程/编码规范类 Skill，建议先用 code（2 题）或 dev（7 题）试测，留意开启组是否实际读取。",
+            "note": "工程维护、重构和回归测试可用 dev 卷，算法与性能优化可用 code 卷。留意开启组是否实际读取。",
         }
 
     return {

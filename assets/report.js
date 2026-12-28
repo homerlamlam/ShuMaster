@@ -2,15 +2,22 @@
 const $ = id => document.getElementById(id)
 const data = JSON.parse($('audit-data').textContent)
 $('audit-data').remove()
-const {rows, summary: stats, history = {}, plugins = {}, budget = {}, overlap_groups: overlaps = [], optimization = {}} = data
+const {rows, summary: stats, history = {}, plugins = {}, directory = {}, overlap_groups: overlaps = [], optimization = {}} = data
 const current = data.schema >= 2
+const agentLabel = directory.label || '当前客户端'
+const isCodex = directory.agent === 'Codex'
+// The legacy budget and token estimates come exclusively from the Codex collector.
+const budget = isCodex ? data.budget || {} : {}
 const optActions = current ? optimization.actions || [] : []
-const optSavings = optimization.token_savings || {}
-const codex = data.visibility?.codex || {}
+const optSavings = isCodex ? optimization.token_savings || {} : {}
 const byGroup = stats.grouped || {}
 const total = rows.length
 const count = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-const nameOnly = r => (r.visibility_by_client?.Codex || r.visibility) === '去简介可见'
+const agentVisibility = r => r.visibility_by_client?.[directory.agent] ??
+  (isCodex && r.desktop ? r.visibility || '可见' : '未知')
+const nameOnly = r => agentVisibility(r) === '去简介可见'
+const agentListed = r => agentVisibility(r) === '可见' || nameOnly(r)
+const hasNamesOnly = directory.has_snapshot && rows.some(nameOnly)
 const longNote = issue => issue.startsWith('简介偏长')
 const fileIssue = r => Array.isArray(r.issue_codes) ? r.issue_codes.some(c => c !== 'long_description') : (r.issues || []).some(issue => !longNote(issue))
 const longDescription = r => Array.isArray(r.issue_codes) ? r.issue_codes.includes('long_description') : (r.issues || []).some(longNote)
@@ -22,13 +29,13 @@ const staleRows = rows.filter(stale)
 const problemRows = rows.filter(problem)
 const longRows = rows.filter(r => longDescription(r) && !problem(r))
 const unusedPlugins = current ? data.unused_plugins || [] : []
-const limited = current && budget.overflow_confirmed === true
-const hostTokens = budget.host_tokens ?? codex.used_tokens
-const hostChars = budget.host_chars ?? codex.used_chars
-const capacityChars = budget.budget_chars ?? codex.budget_chars
+const limited = current && directory.overflow_confirmed === true
+const hostTokens = directory.used_tokens
+const hostChars = directory.used_chars
+const capacityChars = directory.budget_chars
 const listed = stats.listed ?? ((stats.visible || 0) + (stats.no_desc || 0))
-const estimated = budget.estimated_full_tokens || codex.estimated_full_tokens || 0
-const capacity = budget.budget_tokens ?? codex.budget_tokens ?? null
+const estimated = isCodex ? budget.estimated_full_tokens || data.visibility?.codex?.estimated_full_tokens || 0 : 0
+const capacity = directory.budget_tokens
 const canClean = staleRows.length + unusedPlugins.length > 0
 
 function add(parent, tag, value = '', cls = '') {
@@ -123,22 +130,7 @@ function cleanupPrompt() {
   return lines.join('\n')
 }
 
-function grade() {
-  if (!total) return ['—','未扫描']
-  if (!current) return ['i','旧版口径']
-  if (limited) return ['!','预算告警']
-  if (problemRows.length || canClean) return ['!','待核对']
-  if (stats.usage_unknown || stats.visibility_unknown || history.errors || history.unsupported || history.unresolved_events) return ['i','覆盖有限']
-  return ['✓','已检查']
-}
-
 function headline() {
-  const [letter, label] = grade()
-  const badge = $('grade-badge')
-  badge.hidden = !total
-  badge.setAttribute('aria-label', '体检状态 ' + letter + ' ' + label + '，查看详情')
-  $('grade-letter').textContent = letter
-  $('grade-sub').textContent = label
   const title = $('verdict')
   if (!total) {
     title.textContent = '未发现 Skill'
@@ -154,26 +146,15 @@ function headline() {
     if (current && optSavings.known && optSavings.total > 0) add($('summary'), 'span', '预计可省 ' + count(optSavings.total) + ' Tokens', 'opt-pill')
   }
   const actions = $('batch-clean')
-  if (limited) {
-    button(actions, '查看会话预算告警', () => openSection('visibility'), 'btn primary', 'eye')
-  } else if (canClean && !data.sanitized) {
-    const copy = copyButton(actions, cleanupPrompt, '复制整理清单', 'btn primary')
-    copy.title = '一键复制给 AI 批量停用/卸载，确认后再执行'
-  } else if (total) {
+  if (total) {
     button(actions, '浏览全部清单', () => openList(), 'btn primary', 'layer')
   } else {
     copyButton(actions, () => '请帮我核对当前 AI 的 Skill 安装路径和扫描范围，如需扫描项目请先确认 --workspace 路径。', '复制排查请求', 'btn primary')
-  }
-  if (total && !limited && problemRows.length) {
-    const go = button(actions, count(problemRows.length) + ' 项异常或冲突', () => openSection('problem'), 'link issue-jump')
-    go.append(icon('arrow'))
   }
 }
 
 function coverageSummary() {
   const panel = $('radar')
-  const head = add(panel,'b','历史覆盖')
-  head.prepend(icon('clock'))
   for (const [name, c] of Object.entries(data.clients || {})) {
     const coverage = history.coverage?.[name]
     const partial = coverage?.state === 'partial' || c.errors || c.unsupported || coverage?.unresolved
@@ -182,7 +163,7 @@ function coverageSummary() {
   }
   const missing = panel.querySelectorAll('.absent').length
   const partial = panel.querySelectorAll('.partial').length
-  const label = [missing && missing + ' 个客户端未获取', partial && partial + ' 个部分缺失'].filter(Boolean)
+  const label = [missing && missing + ' 端未获取', partial && partial + ' 端部分缺失'].filter(Boolean)
   $('coverage-toggle').querySelector('span').textContent = label.join('，') || '查看详情'
 }
 
@@ -207,6 +188,40 @@ function metric(symbol, label, main, unit, segments, scale, action, warning = fa
   if (!legend.children.length) legend.textContent = '未获得会话清单'
 }
 
+function directorySnapshot() {
+  if (!directory.has_snapshot) return directory.note
+  const parts = []
+  if (directory.date) parts.push(directory.date)
+  if (directory.catalog_rows != null) parts.push('清单 ' + count(directory.catalog_rows) + ' 项')
+  if (directory.listed != null) parts.push('匹配 ' + count(directory.listed) + ' 项')
+  return parts.join(' · ') || '已获得清单'
+}
+
+function directoryCard() {
+  const measured = hostTokens ?? hostChars
+  const matched = directory.listed
+  const value = measured ?? matched ?? directory.catalog_rows
+  const unit = hostTokens != null ? 'Tokens' : hostChars != null ? '字符' :
+    matched != null ? '项匹配' : directory.catalog_rows != null ? '项' : ''
+  const title = (directory.agent ? agentLabel + ' ' : '') + '本机目录'
+  const empty = !directory.agent ? '来源未知' : directory.has_snapshot ? '用量未知' : '未获清单'
+  metric('budget', title, value == null ? empty : count(value), unit,
+    [], 1, () => openSection('budget'), limited)
+  const cell = $('diag-bars').lastElementChild
+  cell.querySelector('.metric-track').hidden = true
+  const legend = cell.querySelector('.legend')
+  if (measured != null || capacity != null || capacityChars != null) {
+    legend.textContent = '多来源共享预算 ' + (capacity != null ? count(capacity) + ' Tokens' : capacityChars != null ? count(capacityChars) + ' 字符' : '未知')
+    add(legend, 'small', directory.current ? '口径不同，无法推算占用率' : '历史快照，仅供参考')
+  } else if (directory.has_snapshot) {
+    legend.textContent = directory.date ? '清单日期 ' + directory.date : '清单日期未知'
+    add(legend, 'small', directory.current ? '未获得目录用量与预算' : '历史快照，仅供参考')
+  } else {
+    legend.textContent = directory.candidates == null ? directory.note : '适用候选 ' + count(directory.candidates) + ' 项'
+    if (directory.recent != null) add(legend, 'small', '近 30 天有记录 ' + count(directory.recent) + ' 项')
+  }
+}
+
 function overview() {
   if (!total) return
   $('overview-panel').hidden = false
@@ -220,16 +235,8 @@ function overview() {
     ['近 30 天',stats.recent,'blue'],['其余记录',stats.used - stats.recent,'sky'],
     ['线索',stats.leads,'sun'],['未匹配',stats.no_trace,'gray'],['未知',stats.usage_unknown,'unknown']
   ],total,() => openList('read'))
-  if (hostTokens != null || hostChars != null || capacity != null || capacityChars != null || limited) {
-    const measured = hostTokens ?? hostChars
-    const suffix = hostTokens != null ? 'Tokens' : hostChars != null ? '字符' : ''
-    metric('budget','Codex 本机目录',measured == null ? '未知' : count(measured),suffix,
-      [],1,() => openSection('budget'),limited)
-    const legend = $('diag-bars').lastElementChild.querySelector('.legend')
-    legend.textContent = '多来源共享预算 ' + (capacity != null ? count(capacity) + ' Tokens' : capacityChars != null ? count(capacityChars) + ' 字符' : '未知')
-    add(legend, 'small', '口径不同，无法推算占用率')
-    $('diag-bars').lastElementChild.querySelector('.metric-track').hidden = true
-  } else {
+  if (current || directory.has_snapshot) directoryCard()
+  else {
     metric('layer','来源构成',count(total),'个 Skill',[
       ['个人',byGroup['个人'],'mint'],['项目',byGroup['项目'],'sun'],
       ['插件',byGroup['插件'],'blue'],['系统',byGroup['系统'],'gray']
@@ -240,7 +247,6 @@ function overview() {
 
 function diagnostics() {
   const box = $('diagnostics')
-  const badge = $('grade-badge')
   function check(title, value, action, tone) {
     const b = button(box, title, action, 'health-check')
     add(b,'span',value,'pill ' + tone)
@@ -257,9 +263,8 @@ function diagnostics() {
     reveal($('tab-plugins'))
   },unusedPlugins.length ? 'warn' : 'good')
   const coverage = $('coverage-toggle')
-  coverage.onclick = badge.onclick = () => {
+  coverage.onclick = () => {
     box.hidden = !box.hidden
-    badge.setAttribute('aria-expanded', String(!box.hidden))
     coverage.setAttribute('aria-expanded', String(!box.hidden))
     $('overview-panel').classList.toggle('expanded', !box.hidden)
   }
@@ -274,9 +279,11 @@ function methodology() {
   add(body, 'p', '含个人、共享、内置和插件目录，指定 --workspace 时包含项目。相同真实路径已去重。' + scope)
   add(body, 'p', [stats.unique_names + ' 个不同名称', stats.duplicate_groups + ' 组重复',
     '扫描 ' + history.logs + ' 份日志', '排除 ' + history.excluded + ' 份',
-    history.codex_sessions + ' 个 Codex 会话' + (history.earliest_codex ? '（自 ' + history.earliest_codex + ' 起）' : ''),
     '异常 ' + history.errors].join(' · '))
-  if (history.catalog_rows) add(body, 'p', '最近 Codex 清单 ' + history.catalog_rows + ' 项，匹配 ' + stats.desktop + ' 项。')
+  if (directory.agent) add(body, 'p', directory.has_snapshot
+    ? agentLabel + ' · ' + directorySnapshot() : directory.note)
+  if (isCodex && history.codex_sessions) add(body, 'p', history.codex_sessions + ' 个 ' + agentLabel +
+    ' 会话' + (history.earliest_codex ? '（自 ' + history.earliest_codex + ' 起）' : ''))
   const clients = Object.entries(data.clients || {}).map(([k, c]) =>
     k + ' ' + c.scanned + ' 份' + (c.excluded ? '，排除 ' + c.excluded : '') + (c.errors ? '，异常 ' + c.errors : ''))
   add(body, 'p', clients.join(' · '))
@@ -303,6 +310,14 @@ document.addEventListener('keydown', e => {
   }
 })
 
+for (const [key, available, label] of [
+  ['truncated', hasNamesOnly, agentLabel + ' 仅显示名称'],
+  ['desktop', directory.has_snapshot, agentLabel + ' 最近清单已列出']
+]) {
+  const option = $('usage').querySelector('[value="' + key + '"]')
+  if (available) option.textContent = label
+  else option.remove()
+}
 headline()
 overview()
 diagnostics()

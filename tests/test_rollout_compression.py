@@ -29,6 +29,70 @@ class RolloutTests(unittest.TestCase):
         )
         self.today = dt.date.today().isoformat()
 
+    def test_continuation_merges_hints_and_prefers_a_success_receipt(self):
+        import rollout_io
+
+        def record(page, signal, paths):
+            events = [
+                [
+                    "Codex",
+                    "s",
+                    self.today,
+                    str(self.skill),
+                    signal,
+                    str(self.home),
+                    paths,
+                ]
+            ]
+            return dict(
+                ok=True, thread="a", page=[page], sid="s", day=self.today,
+                events=events, event_ids=[0], cwd=str(self.home),
+            )
+
+        records = [
+            record(1, "读取线索", ["a"]),
+            record(2, "读取线索", ["b"]),
+            record(3, "读取成功", ["c"]),
+            record(4, "读取线索", ["d"]),
+        ]
+        for count, signal, hints in (
+            (2, "读取线索", ["a", "b"]),
+            (3, "读取成功", ["c"]),
+            (4, "读取成功", ["c"]),
+        ):
+            audit = health.Audit(self.home, use_cache=False)
+            pages = [(self.live / "page.jsonl", r) for r in records[:count]]
+            with self.subTest(count=count), patch.object(
+                rollout_io, "iter_records", return_value=pages
+            ):
+                audit.codex()
+                self.assertEqual(len(audit.events), 1)
+                self.assertEqual(audit.events[0][4], signal)
+                self.assertEqual(audit.events[0][6], hints)
+                self.assertEqual(audit.stats["Codex"]["duplicate_calls"], count - 1)
+
+    def test_workspace_catalog_wins_over_warning_and_unrelated_session(self):
+        import rollout_io
+
+        def record(thread, cwd, timestamp, paths):
+            return dict(
+                ok=True, thread=thread, sid=thread, day=self.today, cwd=str(cwd),
+                paths=paths, visibility={"timestamp": timestamp}, has_signal=True,
+            )
+
+        records = [
+            record("a", self.home, 1, [str(self.skill)]),
+            record("b", self.home, 2, []),
+            record("c", self.home / "other", 3, ["other/SKILL.md"]),
+        ]
+        for batch in (records, records[::-1]):
+            audit = health.Audit(self.home, workspace=self.home, use_cache=False)
+            pages = [(self.live / "page.jsonl", row) for row in batch]
+            with patch.object(rollout_io, "iter_records", return_value=pages):
+                audit.codex()
+            self.assertEqual(audit.desktop, (1, [self.skill]))
+            self.assertEqual(audit.codex_vis["timestamp"], 1)
+
     def rollout(self, thread="thread", call="one", cwd=None):
         def line(kind, **values):
             return (

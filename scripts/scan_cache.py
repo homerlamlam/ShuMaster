@@ -13,7 +13,7 @@ else:
     import platform_utils
     from local_io import read_json, write_json
 
-CACHE_VERSION = 6
+CACHE_VERSION = 7  # Replaced Antigravity calls must not reuse earlier receipts.
 
 
 def local_calendar():
@@ -112,9 +112,14 @@ class ScanCache:
             return
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            write_json(self.path, {
-                "version": CACHE_VERSION, "calendar": self.calendar, "files": self.entries,
-            })
+            write_json(
+                self.path,
+                {
+                    "version": CACHE_VERSION,
+                    "calendar": self.calendar,
+                    "files": self.entries,
+                },
+            )
             self.dirty = False
         except OSError:
             pass

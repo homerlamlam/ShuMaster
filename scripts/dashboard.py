@@ -1,15 +1,18 @@
 """Assemble the local audit page for read-only inspection."""
 
+import base64
 import csv
 import re
 from pathlib import Path
 
 if __package__:
     from . import skill_choice
+    from .audit_score import codex_catalog_note, directory_info, score_audit
     from .local_io import atomic_path, read_json, record_chunks, write_json
     from .public_forms import selector
 else:
     import skill_choice
+    from audit_score import codex_catalog_note, directory_info, score_audit
     from local_io import atomic_path, read_json, record_chunks, write_json
     from public_forms import selector
 
@@ -72,7 +75,7 @@ ROW_FIELDS = (
     "visibility", "visibility_by_client", "history_status", "agy_sources", "suggestion", "action", "evidence", "copies", "namesakes",
     "est_tokens", "shadow_peers", "body_tokens", "lines", "savable_tokens",
     "quality_tips", "bench_match", "configuration_source", "conditional",
-    "recent_reads", "recent_reads_by_client",
+    "recent_reads", "recent_reads_by_client", "desc_chars", "applicable_clients",
 )
 
 
@@ -91,6 +94,8 @@ def report_rows(rows, *, current=True):
             if row.get(key) == 1:
                 row.pop(key)
         if current:
+            if note := codex_catalog_note(source):
+                row["codex_catalog_note"] = note
             if directory := (source.get("disable_guide") or {}).get("disable_path"):
                 row["disable_path"] = directory
             clients = source.get("clients", [])
@@ -119,6 +124,11 @@ def report_data(audit):
     ) if key in audit}
     data["schema"] = audit.get("schema", 1)
     current = data["schema"] == 2
+    data["directory"] = directory_info(audit)
+    data["report_agent"] = data["directory"]["agent"]
+    # Score before report_rows drops zeroes, provenance and date fields.
+    if result := score_audit(audit):
+        data["score"] = result
     data["rows"] = report_rows(audit["rows"], current=current)
     data["unused_plugins"] = (audit.get("cleanup_plan") or {}).get("unused_plugins", []) if current else []
     if not current:
@@ -131,16 +141,34 @@ def build(folder, audit, filename="index.html"):
     if not audit.get("sanitized"):
         describe(folder, audit)
     assets = BASE / "assets"
+    data = report_data(audit)
     template = (assets / "report.html").read_text("utf8")
     for key, file in (
         ("THEME", "theme.css"), ("STYLE", "report.css"), ("ICONS", "icons.html"),
-        ("COAST", "coast.html"), ("REPORT_JS", "report.js"),
+        ("SCORE_STYLE", "score.css"), ("REPORT_JS", "report.js"),
         ("INVENTORY_JS", "inventory.js"), ("RUNNER_JS", "runner.js"),
     ):
         template = template.replace(f"__{key}__", (assets / file).read_text("utf8"))
+    # Keep legacy and sanitized reports compact and free of local scoring data.
+    scored = "score" in data
+    for key, file in (
+        ("COAST", "coast.html"), ("BANNER_STYLE", "banner.css"),
+        ("BANNER", "banner.html"), ("SCORE_PANEL", "score.html"),
+        ("SCORE_JS", "score.js"),
+    ):
+        include = not scored if key == "COAST" else scored
+        content = (assets / file).read_text("utf8") if include else ""
+        template = template.replace(f"__{key}__", content)
+    if scored:
+        image_bytes = (assets / "just-fries.png").read_bytes()
+        image = base64.b64encode(image_bytes).decode("ascii")
+        template = template.replace("__BRAND__", "data:image/png;base64," + image)
     head, tail = template.split("__DATA__")
-    with atomic_path(folder / filename) as tmp, tmp.open("w", encoding="utf8", newline="\n") as f:
+    with (
+        atomic_path(folder / filename) as tmp,
+        tmp.open("w", encoding="utf8", newline="\n") as f,
+    ):
         f.write(head)
-        for chunk in record_chunks(report_data(audit)):
+        for chunk in record_chunks(data):
             f.write(chunk.replace("<", "\\u003c").replace(">", "\\u003e"))
         f.write(tail)

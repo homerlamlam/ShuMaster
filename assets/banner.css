@@ -1,0 +1,106 @@
+/* One original illustration. Set data-design to 1–5 to switch the layout. */
+.jf-hero {
+  --jf-ink:#092469; --jf-sun:#ffcb32; --jf-paper:#fdf5e9;
+  position:relative; isolation:isolate; overflow:hidden;
+  border-radius:1.1rem 1.1rem 0 0;
+  background:var(--jf-paper); color:var(--jf-ink);
+  container:jf / inline-size; print-color-adjust:exact;
+}
+.jf-hero::before,.jf-hero::after {
+  content:""; position:absolute; z-index:-1; pointer-events:none;
+  inset:0 0 0 auto; width:69%;
+}
+.jf-hero::before {background:var(--jf-art) right center / 100% auto no-repeat}
+.jf-hero .score {
+  box-sizing:border-box; position:relative; isolation:isolate;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:max(4px,.45cqw); width:35%; min-height:clamp(104px,22.7vw,266px); min-height:max(104px,22.7cqw);
+  margin:0; padding:1.8cqw 0; background:transparent; text-align:center; white-space:nowrap;
+}
+.jf-hero .score h2 {
+  margin:0; color:inherit; letter-spacing:.09em; text-indent:.09em;
+  font:700 clamp(15px,2vw,23px)/1.25 "Microsoft YaHei UI","PingFang SC",sans-serif;
+  font-size:clamp(15px,2.1cqw,25px);
+}
+.jf-hero .jf-value {
+  display:block; position:relative;
+  font:900 min(11.5vw,138px)/.96 "Segoe UI","Helvetica Neue",Arial,sans-serif;
+  font-size:12.3cqw; font-variant-numeric:lining-nums tabular-nums;
+  letter-spacing:-.045em; padding-right:.045em;
+}
+/* 1 · 薯条黄手绘下划线 */
+.jf-hero[data-design="1"]::before {mask-image:linear-gradient(to right,transparent,#000 9%)}
+.jf-hero[data-design="1"] .score {padding-bottom:3.1cqw}
+.jf-hero[data-design="1"] .jf-value::after {
+  content:""; position:absolute; z-index:-1; left:-4%; width:108%; bottom:-.12em; height:.135em;
+  background:var(--jf-sun); transform:rotate(-2deg); border-radius:52% 48% 16% 18%;
+  clip-path:polygon(0 24%,34% 0,84% 8%,100% 33%,99% 84%,78% 65%,58% 66%,72% 80%,2% 100%);
+}
+/* 2 · 深蓝弧面 */
+.jf-hero[data-design="2"]::after {
+  width:46%; left:-10%; background:var(--jf-ink);
+  border-radius:0 35% 52% 0 / 0 98% 108% 0; transform:scaleY(1.28);
+}
+.jf-hero[data-design="2"] .score {width:33%;color:white}
+.jf-hero[data-design="2"] .jf-value {color:var(--jf-sun);font-size:11.8cqw}
+/* 3 · 右侧票根 */
+.jf-hero[data-design="3"]::before {left:0;width:67%}
+.jf-hero[data-design="3"] .score {margin-left:auto;width:33%;background:var(--jf-sun)}
+.jf-hero[data-design="3"] .score::before {
+  content:""; position:absolute; inset:0 auto 0 0; width:max(1px,.18cqw);
+  background:repeating-linear-gradient(var(--jf-ink) 0 1cqw,transparent 1cqw 1.7cqw); opacity:.6;
+}
+.jf-hero[data-design="3"] .score::after {
+  content:""; position:absolute; inset:0 auto 0 -1.35cqw; width:2.7cqw;
+  background:radial-gradient(circle at center top,white 1.3cqw,transparent 1.35cqw),
+             radial-gradient(circle at center bottom,white 1.3cqw,transparent 1.35cqw);
+}
+/* 4 · 将原图两端分列在中间的圆章旁 */
+.jf-hero[data-design="4"]::before {
+  left:0; width:37%; background-size:77cqw auto; background-position:-7.4cqw center;
+  mask-image:linear-gradient(to right,#000 96%,transparent);
+}
+.jf-hero[data-design="4"]::after {
+  width:36%; background:var(--jf-art) right center / 84cqw auto no-repeat;
+  mask-image:linear-gradient(to left,#000 96%,transparent);
+}
+.jf-hero[data-design="4"] .score {
+  width:27%; min-height:26cqw; margin-inline:auto; padding-bottom:2.8cqw; transform:rotate(-4deg);
+}
+.jf-hero[data-design="4"] .score::before {
+  content:""; position:absolute; inset:2cqw .85cqw; z-index:-1;
+  border-radius:50%; background:var(--jf-sun); border:max(1px,.28cqw) solid var(--jf-ink);
+  box-shadow:.32cqw .48cqw var(--jf-ink);
+}
+.jf-hero[data-design="4"] .score h2 {font-size:max(12px,1.85cqw)}
+.jf-hero[data-design="4"] .jf-value {font-size:8.6cqw}
+/* 5 · 海边明信片 */
+.jf-hero[data-design="5"] {background:#083f48;color:white}
+.jf-hero[data-design="5"]::before {
+  box-sizing:border-box; top:50%; right:4.5%; width:55%; height:19.5cqw;
+  border:.65cqw solid #fffefd; background-color:var(--jf-paper);
+  transform:translateY(-50%) rotate(2.4deg); box-shadow:.32cqw .5cqw #012e37;
+}
+.jf-hero[data-design="5"]::after {
+  top:calc(50% - 10.7cqw); right:26%; width:11%; height:2.8cqw;
+  background:var(--jf-sun); opacity:.94; transform:rotate(-6deg);
+}
+.jf-hero[data-design="5"] .score {width:38%; min-height:max(104px,25cqw); gap:1cqw}
+.jf-hero[data-design="5"] .score h2 {
+  background:var(--jf-sun); color:#083f48; font-size:max(14px,1.95cqw);
+  border-radius:.3em; padding:.08em .55em .18em;
+}
+.jf-hero[data-design="5"] .jf-value {font-size:13.9cqw}
+@container jf (max-width:520px) {
+  .jf-hero .score {min-height:max(104px,28cqw)}
+  .jf-hero[data-design="4"] .score {min-height:max(88px,29cqw);gap:2px}
+  .jf-hero[data-design="4"] .score::before {
+    inset:50% auto auto 50%;width:26.3cqw;height:max(68px,24cqw);transform:translate(-50%,-50%);
+  }
+  .jf-hero[data-design="5"] .score {gap:2cqw}
+}
+@media print {
+  .jf-hero,.jf-hero .score {background:white!important;color:#122f36!important}
+  .jf-hero .jf-value,.jf-hero .score h2 {color:#122f36!important}
+  .jf-hero:not([data-design="4"])::after,.jf-hero .score::before,.jf-hero .score::after {display:none}
+}

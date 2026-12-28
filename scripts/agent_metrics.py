@@ -40,26 +40,32 @@ def exclusive_surface(origins, key):
     return next(iter(sources)) if len(sources) == 1 else None
 
 
-def _counts(events, recent, available):
-    if not events and not available:
-        return dict(
-            used=None, reads=None, recent=None, recent_reads=None, recent_sessions=None
-        )
-    current = [(key, sid) for key, sid, day in events if day and day >= recent]
-    return dict(
-        used=len({key for key, _, _ in events}),
-        reads=len(events),
-        recent=len({key for key, _ in current}),
-        recent_reads=len(current),
-        recent_sessions=len({sid for _, sid in current}),
+def _counts(events, recent, available, *, inventory=None):
+    unknown = not events and not available
+    used, current, sessions = set(), set(), set()
+    reads = 0
+    for key, sid, day in events:
+        used.add(key)
+        if day and day >= recent:
+            current.add(key)
+            sessions.add(sid)
+            reads += 1
+    counts = {}
+    if inventory is not None:
+        counts["recent_external"] = None if unknown else len(current - inventory)
+    counts.update(
+        used=None if unknown else len(used),
+        reads=None if unknown else len(events),
+        recent=None if unknown else len(current),
+        recent_reads=None if unknown else reads,
+        recent_sessions=None if unknown else len(sessions),
     )
+    return counts
 
 
-def client_metrics(audit, hits, recent, today, visibility, origins):
-    """Report observed counts without exposing private session identifiers."""
+def _by_client(audit, hits, recent, today):
     inventory = defaultdict(set)
     usage = defaultdict(list)
-    sessions = set()
     surfaces = defaultdict(list)
     unmapped = Counter()
     for client, _, day, target, kind, *_ in audit.events:
@@ -75,13 +81,33 @@ def client_metrics(audit, hits, recent, today, visibility, origins):
             inventory[client].add(key)
         for client, sid, day, *_ in hits.get(key, ()):
             usage[client].append((key, sid, day))
-            if day and day >= recent:
-                sessions.add((client, sid))
             if client == "Antigravity":
                 surface, _, _ = str(sid).partition(":")
                 if surface in ("desktop", "cli"):
                     surfaces[surface].append((key, sid, day))
+    return inventory, usage, surfaces, unmapped
 
+
+def _surface_counts(audit, keys, origins, snapshots, surfaces, recent):
+    details = {}
+    scanned_surfaces = getattr(audit, "agy_surface_sessions", {})
+    only = Counter(exclusive_surface(origins, key) for key in keys)
+    roots = {s for key in keys for s in origins.get(key, ()) if s}
+    for source in sorted(
+        snapshots.keys() | surfaces.keys() | scanned_surfaces.keys() | roots
+    ):
+        snapshot = snapshots.get(source, {})
+        details[source] = dict(
+            entries=only[None] + only[source],
+            listed=snapshot.get("matched_entries"),
+            **_counts(surfaces[source], recent, scanned_surfaces.get(source)),
+        )
+    return details
+
+
+def client_metrics(audit, hits, recent, today, visibility, origins):
+    """Report observed counts without exposing private session identifiers."""
+    inventory, usage, surfaces, unmapped = _by_client(audit, hits, recent, today)
     observations = {
         "Codex": visibility["codex"],
         "Antigravity": visibility["antigravity"],
@@ -92,7 +118,7 @@ def client_metrics(audit, hits, recent, today, visibility, origins):
         keys = inventory[client]
         candidates = [audit.files[k] for k in keys]
         events = usage[client]
-        counts = _counts(events, recent, client in scanned)
+        counts = _counts(events, recent, client in scanned, inventory=keys)
         seen = None
         if observations.get(client, {}).get("has_snapshot"):
             field = "desktop" if client == "Codex" else "agy_visible"
@@ -111,28 +137,13 @@ def client_metrics(audit, hits, recent, today, visibility, origins):
             ),
             conditional=sum(bool(row.get("conditional")) for row in candidates),
             recent_unmapped_reads=unmapped[client],
-            recent_external=len(
-                {k for k, _, day in events if day and day >= recent} - keys
-            )
-            if counts["recent"] is not None
-            else None,
             **counts,
         )
         if client == "Antigravity":
-            details = {}
-            scanned_surfaces = getattr(audit, "agy_surface_sessions", {})
-            snapshots = observations[client]["sources"]
-            only = Counter(exclusive_surface(origins, key) for key in keys)
-            roots = {s for key in keys for s in origins.get(key, ()) if s}
-            for source in sorted(
-                snapshots.keys() | surfaces.keys() | scanned_surfaces.keys() | roots
-            ):
-                snapshot = snapshots.get(source, {})
-                details[source] = dict(
-                    entries=only[None] + only[source],
-                    listed=snapshot.get("matched_entries"),
-                    **_counts(surfaces[source], recent, scanned_surfaces.get(source)),
-                )
-            record["surfaces"] = details
+            record["surfaces"] = _surface_counts(
+                audit, keys, origins, observations[client]["sources"], surfaces, recent
+            )
         result[client] = record
-    return result, len(sessions)
+    # Session IDs are scoped to clients. Cross-client duplicates count separately.
+    sessions = sum(v["recent_sessions"] or 0 for v in result.values())
+    return result, sessions

@@ -123,6 +123,45 @@ class RuntimeTests(unittest.TestCase):
             ):
                 self.assertIsNone(runtime.parse("exe", [self.archive], Path.home()))
 
+    def test_malformed_decoded_record_does_not_abort_plain_history(self):
+        f = self.fixture
+        f.save(f.live / "plain.jsonl", f.rollout())
+        for changes in (dict(thread=[]), dict(events=[[]]), dict(page=[{}]),
+                        dict(day=None), dict(calls=[["bad", {}]]),
+                        dict(has_signal=True, visibility=None)):
+            f.save(self.archive, json.dumps(changes).encode())
+            reply = dict(ok=True, thread="t", sid="s", cwd="", day="", events=[])
+            reply.update(changes)
+            with (
+                self.subTest(changes=changes),
+                patch.object(rollout_io, "zstd", None),
+                patch.object(
+                    runtime, "find_python", return_value=("fixture", "3.14.7")
+                ),
+                patch.object(
+                    runtime, "_invoke", return_value=json.dumps([reply]).encode()
+                ),
+            ):
+                report = self.scan()
+                self.assertEqual(report["summary"]["recent_reads"], 1)
+                self.assertEqual(
+                    report["clients"]["Codex"]["compressed_unavailable"], 1
+                )
+                self.assertFalse(report["scope"]["compressed_history"])
+
+    def test_one_bad_helper_record_preserves_valid_records_in_the_same_batch(self):
+        f = self.fixture
+        for name in ("a", "b"):
+            f.save(f.archive / (name + ".jsonl.zst"), b"placeholder")
+        reply = [{"ok": True, "excluded": True}, {"ok": True}]
+        with (
+            patch.object(rollout_io, "zstd", None),
+            patch.object(runtime, "find_python", return_value=("fixture", "3.14.7")),
+            patch.object(runtime, "_invoke", return_value=json.dumps(reply).encode()),
+        ):
+            stats = self.scan()["clients"]["Codex"]
+        self.assertEqual((stats["excluded"], stats["compressed_unavailable"]), (1, 1))
+
     def test_multiple_batches_keep_good_results_when_one_worker_fails(self):
         f = self.fixture
         for i in range(513):
