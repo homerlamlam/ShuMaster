@@ -91,6 +91,11 @@
   border-radius:.3em; padding:.08em .55em .18em;
 }
 .jf-hero[data-design="5"] .jf-value {font-size:13.9cqw}
+@container jf (max-width:360px) {
+  .jf-hero[data-design="1"] .score h2 {
+    font-size:clamp(12px,4.4cqw,15px); letter-spacing:0; text-indent:0;
+  }
+}
 @container jf (max-width:520px) {
   .jf-hero .score {min-height:max(104px,28cqw)}
   .jf-hero[data-design="4"] .score {min-height:max(88px,29cqw);gap:2px}

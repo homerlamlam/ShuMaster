@@ -126,7 +126,7 @@ class WebTests(unittest.TestCase):
             data["rows"][0]["recent_reads_by_client"] = {"Codex": 1}
 
         page = self.page(self.report(visible, name_only=True), 320)
-        self.assertEqual(page.locator("#caption").inner_text(), "总分")
+        self.assertEqual(page.locator("#caption").inner_text(), "Skill体检总分为")
         self.assertEqual(page.locator("#earned").inner_text(), "100")
         self.assertEqual(page.locator("#score-priority").count(), 0)
         page.evaluate("""Object.defineProperty(navigator, 'clipboard', {
