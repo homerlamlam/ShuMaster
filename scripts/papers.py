@@ -5,9 +5,10 @@ import json
 from pathlib import Path
 
 if __package__:
-    from . import domain_bridge
+    from . import domain_bridge, question_bank
 else:
     import domain_bridge
+    import question_bank
 
 PUBLIC_DOMAINS = ("sci", "med", "sec", "ind", "fin", "off", "dev", "mat")
 BASE = Path(__file__).resolve().parents[1]
@@ -54,12 +55,16 @@ ESTIMATES = {
 
 
 def path(key):
+    if question_bank.is_local(key):
+        return question_bank.path(key)
     if key not in PROFILES:
         raise ValueError("Unknown form")
     return BASE / ("frozen.json" if key == "pro" else f"forms/{key}.json")
 
 
 def read(key):
+    if question_bank.is_local(key):
+        return question_bank.load(key)
     return json.loads(path(key).read_bytes())
 
 
@@ -69,6 +74,8 @@ COUNTS = {**STANDARD, **{k: len(v["chosen"]) for k, v in SPECIAL.items()}}
 
 def title(profile, default=""):
     """Return the localized display title for any known benchmark profile."""
+    if question_bank.is_local(profile):
+        return read(profile)["title"]
     if profile in STANDARD_TITLES:
         return STANDARD_TITLES[profile]
     if profile in SPECIAL:
@@ -81,6 +88,8 @@ def estimate(profile, *, count=None):
     reference."""
     if profile in ESTIMATES and (count is None or count == STANDARD[profile]):
         return {**ESTIMATES[profile], "estimated": False}
+    if count is None and question_bank.is_local(profile):
+        count = len(read(profile)["chosen"])
     n = COUNTS[profile] if count is None else count
     return {
         "minutes": max(5, round(n * 3.1)),
@@ -138,6 +147,16 @@ def details(profile):
         estimate=estimate(profile, count=len(chosen)),
         needs_media=tasks_need_media(chosen),
         network_count=len(NETWORK_TASKS.intersection(chosen)),
+    )
+
+
+def preview(chosen):
+    question_bank.checked(chosen)
+    return dict(
+        chosen=chosen, count=len(chosen), answers=2 * len(chosen), probes=2,
+        estimate=estimate("custom", count=len(chosen)),
+        needs_media=tasks_need_media(chosen),
+        network_tasks=sorted(NETWORK_TASKS.intersection(chosen)),
     )
 
 
@@ -296,6 +315,9 @@ def validate():
     for key, spec in forms.items():
         _validate_form(key, spec)
     _validate_bank(forms)
+    public = {t for k in CORE_PROFILES for t in forms[k]["chosen"]}
+    if set(question_bank.ITEMS) != public:
+        raise ValueError("Public question index differs from core papers")
     _validate_video(forms)
     local = _local_tasks()
     _validate_trials(forms, local)

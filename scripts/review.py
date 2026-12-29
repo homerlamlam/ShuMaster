@@ -11,10 +11,12 @@ from pathlib import Path
 if __package__:
     from .local_cards import read_card
     from .local_io import read_json
+    from .question_page import source_html
     from .report_values import delta_label, direction
 else:
     from local_cards import read_card
     from local_io import read_json
+    from question_page import source_html
     from report_values import delta_label, direction
 
 MEDIA = {".mp4": "video/mp4", ".webm": "video/webm", ".mp3": "audio/mpeg",
@@ -202,7 +204,10 @@ def _pages(root, rows, labels, dest):
 <div class="difference"><span>开启 Skill 后的分差</span><strong class="{d_cls}">{delta_label(dval)} <small>分</small></strong>
 <div class="jump"><a href="#off">关闭 {off_sc:.2f}</a><a href="#on">开启 {on_sc:.2f}</a></div></div>
 </section>
-<details class="prompt-box info-row"><summary><svg class="icon" aria-hidden="true"><use href="#i-lines"/></svg>查看题目原文<span class="same">{hash_txt}</span></summary><pre>{escape(body)}</pre></details>
+<details class="prompt-box info-row"><summary>
+<svg class="icon" aria-hidden="true"><use href="#i-lines"/></svg>
+查看题目原文<span class="same">{hash_txt}</span></summary>
+<p>{source_html(task)}</p><pre>{escape(body)}</pre></details>
 <main>"""
         for arm, label in (("off", "关闭组"), ("on", "开启组")):
             row = r[arm]

@@ -694,7 +694,9 @@ def scan_report(
         write_records(dest / "audit.json", audit)
     except BaseException:
         # The directory was reserved above. Never remove unrecognized files.
-        for name in ("index.html", "briefs.json", "briefs-needed.json"):
+        for name in (
+            "index.html", "questions.html", "briefs.json", "briefs-needed.json"
+        ):
             with suppress(OSError):
                 (dest / name).unlink()
         with suppress(OSError):

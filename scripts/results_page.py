@@ -3,6 +3,7 @@
 from html import escape
 
 import papers
+import question_page
 from check_details import STATES, paired_checks
 from local_io import write_text
 from report_values import (
@@ -164,6 +165,8 @@ def tasks_table(rows, spec, links, rich, *, records_by_task=None):
             if records_by_task is not None
             else skill_records(row["on"])
         )
+        origin = question_page.source_html(task)
+        attribution = f'<small class="task-source">{origin}</small>' if origin else ""
         search = " ".join([label, task, *records]).lower()
         evidence = _evidence_badge(row["on"], records, rich)
         lines.append(
@@ -171,7 +174,7 @@ def tasks_table(rows, spec, links, rich, *, records_by_task=None):
             f'data-dir="{direction(delta)}" '
             f'data-read="{int(bool(records))}" data-q="{escape(search)}">'
             f'<td><span class="tname" title="{escape(task)}">'
-            f"{escape(label)}</span>{links.get(task, '')}</td>"
+            f"{escape(label)}</span>{links.get(task, '')}{attribution}</td>"
         )
         lines.extend(_score_cells(row, checks, rich))
         # The zero line is centered. Both directions keep the same 100-point scale.
@@ -217,7 +220,10 @@ def bar(label, value, arm):
 
 
 def _introduction(profile, size, is_rich, skill, regraded):
-    if profile in papers.SPECIAL:
+    if papers.question_bank.is_local(profile):
+        title = papers.title(profile)
+        explain = "这套自选题仅反映所选任务的表现，各题等权计分。"
+    elif profile in papers.SPECIAL:
         title = papers.title(profile)
         explain = (
             "本卷覆盖全部工作类型。"
@@ -316,7 +322,9 @@ def _method(profile, provider, skill_count, is_rich, field):
             "遮挡分仅反映测试画面中的文字残留，发布前仍需人工检查。"
             "同卷比较时请核对指定模式和读取证据。</p>"
         )
-    if profile in papers.PUBLIC_FORMS:
+    if papers.question_bank.is_local(profile):
+        source = "自选卷按逐题列出的题源与本地判分规则计分。"
+    elif profile in papers.PUBLIC_FORMS:
         source = "本卷使用仓库内的八领域公开题目。"
     elif profile == "all":
         source = "本卷包含综合题与视频任务。"
@@ -442,7 +450,8 @@ def _headline(m, model, provider):
 
 
 def _task_sections(rows, profile, rich, links, evidence):
-    spec = papers.SPECIAL.get(profile, {})
+    spec = (papers.read(profile) if papers.question_bank.is_local(profile)
+            else papers.SPECIAL.get(profile, {}))
     hint = (
         '<p class="note-line">逐题明细含本机提示词、回复与交付物，请勿直接外发。</p>'
         if links

@@ -74,8 +74,12 @@ def ensure_shared_venv(name):
 def prepare(root, form):
     for env in ("env", "calculation"):
         ensure_shared_venv(env)
-    shutil.copyfile(form, root / "frozen.json")
-    for k in a.read(form)["chosen"]:
+    frozen = root / "frozen.json"
+    shutil.copyfile(form, frozen)
+    selection = a.read(frozen)
+    if papers.question_bank.is_local(form.stem):
+        require(selection == papers.read(form.stem), "Local paper changed")
+    for k in selection["chosen"]:
         if (
             k not in domain_bridge.TASKS
             or not (root / "source" / k / "prompt.txt").is_file()
@@ -159,7 +163,12 @@ def probes(root, runner, config, resume):
         config["skills"] = native.fingerprint([r["sha256"] for r in catalog])
         if config.get("skill"):
             # A dashboard key can be the directory rather than the CLI name.
-            config["resolved_skill"] = catalog[0]["name"]
+            names = [row.get("alias", row["name"]) for row in catalog]
+            mapping = dict(zip(names, [row["name"] for row in catalog], strict=True))
+            config["resolved_skill"] = skill_choice.pack([
+                mapping[skill_choice.resolve(n, names)]
+                for n in skill_choice.group(config["skill"])
+            ])
     config["counts"] = {arm: item["count"] for arm, item in ev.items()}
     config["evidence"] = ev["on"]["method"]
     if config["provider"] == "agy":
@@ -355,14 +364,21 @@ def export_report(root, cfg, python=None):
     )
 
 
+def _form(key):
+    if key == "video":
+        return "video-screen"
+    if key not in papers.PROFILES and not papers.question_bank.is_local(key):
+        raise argparse.ArgumentTypeError("Unknown form or local paper ID")
+    return key
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("mode", choices=["audit", "check", "probe", "run", "resume"])
     p.add_argument(
         "--agent", choices=["auto", "claude", "gemini", "codex", "agy"], default="auto"
     )
-    p.add_argument("--form", choices=papers.PROFILES,
-                   type=lambda key: "video-screen" if key == "video" else key)
+    p.add_argument("--form", type=_form, help="Built-in form or saved/draft paper ID")
     p.add_argument("--confirmed", action="store_true",
                    help="Agent confirms explicit consent in the current conversation")
     p.add_argument(
@@ -371,7 +387,8 @@ def parse_args(argv=None):
         help="Reuse the last local scan for up to 5 minutes",
     )
     p.add_argument(
-        "--skill", help="Enable only this Skill in ON and disable all Skills in OFF"
+        "--skill", action="append",
+        help="Repeat for the ON allowlist. OFF always disables all.",
     )
     p.add_argument("--model", default="default")
     p.add_argument("--effort", default="default")
@@ -387,9 +404,10 @@ def parse_args(argv=None):
     args = p.parse_args(argv)
     if args.retry_failed and args.mode != "resume":
         p.error("--retry-failed can only be used with resume")
-    if args.skill is not None and not skill_choice.valid(args.skill):
-        p.error("Invalid Skill name")
-    args.skill = args.skill or ""
+    try:
+        args.skill = skill_choice.pack(args.skill or [])
+    except ValueError as e:
+        p.error(str(e))
     if args.mode in ("run", "resume") and not args.form:
         p.error("Select a paper with --form")
     return args
@@ -531,6 +549,8 @@ def main():
     forms = verify_files()
     if args.mode == "audit":
         return _audit(args)
+    if papers.question_bank.is_local(args.form):
+        forms[args.form] = papers.read(args.form)
     selected = forms[args.form or "screen"]["chosen"]
     _check_assets(args, selected)
     root = BASE / "runs" / args.id
@@ -545,6 +565,8 @@ def _run(args, root, selected):
     profile = args.form or "screen"
     form = papers.path(profile)
     config = _configuration(args, profile, form)
+    if papers.question_bank.is_local(profile):
+        require(papers.read(profile)["chosen"] == selected, "Local paper changed")
     resume = args.mode == "resume"
     if resume:
         previous = _resume_config(args, root, config, form)
@@ -594,7 +616,7 @@ def _run(args, root, selected):
         return
     if not resume:
         prepare(root, form)
-        resolved_skill = config.get("resolved_skill") or skill_choice.resolve(
+        resolved_skill = config.get("resolved_skill") or skill_choice.resolve_group(
             args.skill, config["inventory"]["on"]
         )
         pilot30.setup(root, native=agent if runner else False, skill=resolved_skill)

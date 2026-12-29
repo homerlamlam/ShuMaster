@@ -171,18 +171,17 @@ def _layout(meta, skill, evidence, font):
     used = evidence.counts
     mode = "由模型自主选择 Skill"
     ordered = sorted(used, key=lambda n: (-used[n], n))
+    targets = skill.split(",") if skill else []
     if skill:
-        mode = (
-            "整卷指定同一项 Skill"
-            if skill in used
-            else "未检测到指定项的读取或注入记录"
-        )
-        ordered = [skill] + [name for name in ordered if name != skill]
+        mode = "整卷指定同一项 Skill" if len(targets) == 1 else "整卷限定同一组 Skill"
+        if not evidence.for_target(skill):
+            mode = "未检测到指定项的读取或注入记录"
+        ordered = targets + [name for name in ordered if name not in targets]
     if used.total() > evidence.recorded:
         mode += "，同一题可记录多项 Skill"
     records = []
     for name in ordered:
-        label = ("指定   " if name == skill else "") + name
+        label = ("指定   " if name in targets else "") + name
         records.append((list(_wrap(label, 33, font, INNER - 230)), used[name]))
     return _Layout(target_lines, meta_lines, mode, records)
 

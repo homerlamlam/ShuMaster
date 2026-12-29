@@ -54,6 +54,13 @@ python -B -X utf8 -c "import doctor, run30; doctor.verify(); run30.verify_files(
 
 交接时区分原有、本次和并行差异，列出实际运行的命令、失败与跳过、尚未验证的风险。未处理的技术债保留问题位置、影响和复查条件，优先沿用现有跟踪记录。
 
+### 公开题库和本地试卷
+
+- [题卡索引](../method/questions.json) 的键须与全部核心卷 `chosen` 的并集相等。每题核对 `cards/<题号>.md` 中的实际输入、交付和适配，维护标题、领域代码、专项、能力标签和简介。`source` 包含来源名、上游题号或样本标识和链接。既有自制题指向本地题卡，新增题仍须遵守上游要求。不要把同一任务在不同固定卷中的重复出现计为新题。
+- Agent 给出按相关度排序的题号。默认轻量取不同专项代表数平方根向上取整，最多五题。中等每专项一题，只有一个专项时取题量平方根向上取整。完全使用全部匹配题。用户编辑后按最终列表冻结。用量按原估算模型计算，试卷等权且只在同题同口径下比较。
+- `runs/.papers/` 属于本地数据。快照绑定有序题号、标题、来源及发布清单中题面与素材摘要，按内容编号，校验失败时不接受替代题。执行和恢复另核对整份发布清单、目标 Skill 和客户端配置。同组内多项 Skill 可能只使用其中部分，读取证据按题去重。开关分差只能解释整组效果。
+- 用 `python -B -X utf8 -m unittest tests.test_question_bank tests.test_papers tests.test_native tests.test_resume tests.test_web` 核对。用合成报告检查任务、领域、单项、复测、固定卷五种入口及题面来源、复制回退和窄屏布局。
+
 ### 新增或修改公开工程题
 
 按[题库维护要求](../AGENTS.md#题库维护)核查来源和授权。题源记录在 [method/dev_upstreams.json](../method/dev_upstreams.json)，题面、输入和判分分别见 `cards/<题号>.md`、`source/<题号>/environment/` 和 `source/<题号>/verifier/`。核对 `forms/dev.json` 与 `forms/domains-all.json` 的顺序与标签。运行 `python -B -X utf8 -m unittest tests.test_dev_upstreams tests.test_papers` 复核题源、输入与卷型关系。另在干净副本复核原始交付、正确交付、空交付和关键错误，区分环境错误与交付失败。计分范围见[工程题索引](dev-upstreams.md)。

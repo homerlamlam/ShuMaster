@@ -151,18 +151,23 @@ def local_names():
 
 
 def targeted_permissions(wd, skill):
-    """Never grant a whole skills root when only one subdirectory is in scope."""
+    """Grant only selected subdirectories, never the whole root."""
     allowed = set()
     denied = [wd / ".agents/skills"]
+    targets = skill_choice.group(skill)
     for base in directories():
-        target = base / skill
-        if not (target / "SKILL.md").is_file():
+        chosen = {base / n for n in targets if (base / n / "SKILL.md").is_file()}
+        if not chosen:
             denied.append(base)
             continue
-        allowed.add(target)
-        denied.extend(p.parent for p in base.glob("*/SKILL.md") if p.parent != target)
+        allowed.update(chosen)
+        denied.extend(
+            p.parent for p in base.glob("*/SKILL.md") if p.parent not in chosen
+        )
     resolved = {p.resolve() for p in allowed}
-    require(len(resolved) <= 1, "Ambiguous agy skill directory")
+    for name in targets:
+        require(len({p.resolve() for p in allowed if p.name == name}) <= 1,
+                "Ambiguous agy skill directory")
     return {
         "allow": [f"command({COMMAND})", *_read_rules(allowed | resolved)],
         "deny": _read_rules(denied),
@@ -380,7 +385,7 @@ class Antigravity(Native):
             require(self.local == local_names(), "Local skill folders changed")
         blocked = self.blocked if arm == "off" else []
         if arm == "on" and target:
-            blocked = [name for name in self.blocked if name != target]
+            blocked = sorted(set(self.blocked) - set(skill_choice.group(target)))
             settings = {"permissions": targeted_permissions(wd, target)}
         elif arm == "on":
             settings = {
@@ -477,7 +482,7 @@ class Antigravity(Native):
         if self.skill:
             # Mask non-targets before even the first ON probe can see them.
             self.blocked = sorted(self.local | BUILTINS)
-            self.skill = skill_choice.resolve(self.skill, self.blocked)
+            self.skill = skill_choice.resolve_group(self.skill, self.blocked)
         self.catalog = {}
         evidence = {}
         for arm in ("on", "off"):
@@ -516,7 +521,8 @@ class Antigravity(Native):
             if arm == "on":
                 require(ev["count"] > 0, "Empty agy skill probe")
                 require(
-                    not self.skill or ev["names"] == [self.skill],
+                    not self.skill
+                    or ev["names"] == sorted(skill_choice.group(self.skill)),
                     "Could not isolate the selected agy skill. "
                     "Aborting before benchmark.",
                 )

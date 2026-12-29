@@ -60,7 +60,7 @@ def load_report(data, cfg):
     if type(count) is not int or count <= 0:
         raise ValueError("Invalid inventory count")
     profile = data["selection"].get("profile", "pro")
-    if profile not in papers.PROFILES:
+    if profile not in papers.PROFILES and not papers.question_bank.is_local(profile):
         raise ValueError("Invalid form")
     if (
         cfg.get("profile", "pro") != profile

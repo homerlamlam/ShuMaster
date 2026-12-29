@@ -132,9 +132,8 @@ def select_skill(skills, requested):
 
 def only_target(skills, target):
     """The CLI can enable additional explicit-only skills missing from the prompt."""
-    return [(s["name"], s["path"]) for s in skills if s["enabled"]] == [
-        (target["name"], target["path"])
-    ]
+    enabled = sorted((s["name"], s["path"]) for s in skills if s["enabled"])
+    return enabled == sorted((t["name"], t["path"]) for t in target)
 
 
 def override(skills):

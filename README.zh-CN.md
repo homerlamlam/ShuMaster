@@ -37,6 +37,26 @@ https://github.com/homerlamlam/ShuMaster 帮我做个 Skill 体检。
 
 > 以上界面由仓库内置渲染引擎基于**合成示例数据**生成，不含任何真实用户路径或私有跑分记录。
 
+### 从体检到一套自己的试卷
+
+直接在原对话说「我平时按定稿剪口播、修字幕和配乐，帮我挑题，先看题面和来源」。也可以指定某个 Skill 或一个领域。体检报告的「选卷跑分」能复制同类请求，旁边的题库链接可查看、搜索和勾选原题。页面只生成指令。
+
+[159 道公开题](method/questions.json)按题号去重，包含八领域固定卷的 128 题和另外 31 道视频题。媒体领域能查到 40 题，其中有 5 道英文听写题。每题列出领域、专项、能力标签、简介与出处。查阅原题时注意本地适配和上游评测的区别。
+
+1. Agent 结合实际需要推荐 Skill，用户可以勾选、只测一项或选择全量。在匹配题目中按覆盖范围选择轻量、中等、完全版，允许增删和换题。完全版只含相关题。缺少合适题目时会指出缺口。
+2. 选好题后可在本机保存。下次说「复测我保存的口播后期」，核对原卷再选择模型和 Skill。任务与顺序固定，每次开跑都要单独确认配置、用量和风险。
+3. 查看、组卷、保存不启动模型评测。下面是可由 Agent 执行的例子。
+
+```bash
+python -B -X utf8 doctor.py questions --domain med --query "口播"
+python -B -X utf8 doctor.py questions --tasks field-rough,field-captions --detail
+python -B -X utf8 doctor.py compose --tasks field-rough,field-captions,video-silence-remover,field-mix,video-duck
+python -B -X utf8 doctor.py compose --tasks field-rough,field-captions,field-mix --save --title "口播后期"
+python -B -X utf8 doctor.py saved
+```
+
+`compose` 默认预览三档。用 `--tier light`、`--tier medium` 或 `--tier full` 取其中一档，省略时保留指定顺序的全部题目。`--save` 收藏，`--draft` 固定本次卷供执行和恢复。两种文件均在 `runs/.papers/` 内。用 `doctor.py saved --id <编号>` 核对，返回的 `profile` 可用于 `run30.py` 的 `--form`。存卷不包含个人清单、提示词对话或授权。请保留原版本和本地文件。
+
 ### 按任务选择
 
 在仓库根目录使用 Python 3.11+，例如 `python -B -X utf8 doctor.py papers`。静态功能支持 Windows、macOS 和 Linux。表中的 0 表示薯大师自身不发起模型请求。离线页面只生成给 AI 的提问，不能直接启动跑分。
@@ -78,7 +98,7 @@ https://github.com/homerlamlam/ShuMaster 帮我做个 Skill 体检。
 3. **（可选）测实际效果**：
    - 说：「我常做表格 / 视频 / 写代码，帮我选一套卷，先告诉我题数和预计用量，别直接开跑。」
    - 确认模型、强度、题数、预计用量和本机代码执行风险后，AI 才会开始跑分。
-   - 用 `--skill <名称>` 定向跑分时，关闭组禁用全部 Skill，开启组只启用指定项。两组题面相同。若清单不符，跑分会停止。恢复时沿用相同参数。不指定时，开启组仍由模型在原有清单中自主选择。
+   - 用 `--skill <名称>` 定向跑分时，关闭组禁用全部 Skill，开启组只启用指定项。多项可重复传参，例如 `--skill editor --skill captions`，模型在所选范围内按需使用。两组题面相同。若清单不符，跑分会停止。恢复时沿用相同参数。不指定时，开启组仍由模型在原有清单中自主选择。
    - 只启用一个 Skill 不能保证模型实际使用了它。请查看报告中的读取或激活记录。Antigravity 的清单依据探针自报，逐题另检查屏蔽文件与工具调用。
    - 在「逐题成绩」里搜索检查名，或展开题目下的检查列表，对照两组的通过、未通过、报错和跳过。仅按通过率计分且两组记录可核对的题目提供这份明细。旧报告可在原项目用 `doctor.py status --id <编号>` 查询已有的检查差异，无需重跑。
    - 例如，两题卷中一题从 100 降到 80，另一题持平，均分就下降 10 分。建索引加速倍率比较的是同组内串行与并行的用时，不能用它推算开关 Skill 的速度差，也不能把分差归因于某个 Skill。

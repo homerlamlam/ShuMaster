@@ -208,7 +208,25 @@ def assignment(row, skill, inventory=(), *, resolved=None):
         item = row[arm]
         status = "关闭" if arm == "off" else "自主选择"
         seen = skill_records(item)
-        if arm == "on" and skill:
+        if arm == "on" and skill and "," in skill:
+            targets = skill_choice.group(skill)
+            scope = skill_choice.resolve_group(skill, list(inventory))
+            scoped = skill_choice.group(scope)
+            actual = skill_choice.group(resolved) if resolved else scoped
+            by_name = dict(zip(scoped, targets, strict=True))
+            by_name.update(zip(actual, targets, strict=True))
+            aliases = {}
+            for name in seen:
+                try:
+                    match = skill_choice.resolve(name, list(by_name))
+                except ValueError:
+                    continue
+                aliases[name] = by_name[match]
+            item["skill_aliases"] = aliases
+            seen = skill_records(item)
+            count = len(set(targets).intersection(seen))
+            status = f"检测到 {count}/{len(targets)} 项读取或激活"
+        elif arm == "on" and skill:
             # The prompt uses the resolved inventory name. Retain original read
             # paths and activations while grouping unique aliases for display.
             if inventory:

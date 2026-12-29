@@ -171,6 +171,14 @@ kbd {border:1px solid var(--border);border-radius:5px;padding:0 6px;background:v
 #suite-title .icon {color:var(--accent)}
 .suite-tip,#suggestion {font-size:.875rem;color:var(--muted);line-height:1.7}
 .suite-tip {margin:10px 0 0}
+html[data-benchmark="off"] .to-suite,html[data-benchmark="off"] #advice {display:none!important}
+html[data-benchmark="off"] .report-layout {grid-template-columns:minmax(0,1fr)}
+#open-bank {display:inline-flex;align-items:center;min-height:44px;font-size:.9rem}
+#paper-prefs {display:grid;gap:14px;margin:4px 0 18px;grid-template-columns:minmax(0,1fr)}
+#paper-prefs label {display:grid;gap:6px;font-weight:600;font-size:.9rem;min-width:0}
+#paper-prefs :is(select,textarea) {width:100%;max-width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:8px;background:white;min-height:44px;font-weight:400;text-overflow:ellipsis;resize:vertical}
+#paper-prefs #save-field {display:flex;align-items:center;gap:9px;font-weight:400;cursor:pointer;min-height:36px}
+#paper-save {width:18px;height:18px;accent-color:var(--accent);flex:none}
 #bench-dims {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 18px}
 #bench-dims h3 {grid-column:1/-1;margin:14px 0 2px;font-size:.875rem}
 .dim-chip {position:relative;border:1px solid var(--line);border-radius:9px;background:white;padding:9px 10px;display:grid;align-content:center;gap:3px;text-align:left;font-size:.875rem;line-height:1.45}

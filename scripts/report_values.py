@@ -121,6 +121,11 @@ class SkillEvidence(NamedTuple):
     recorded: int
 
     def for_target(self, skill):
+        if skill and "," in skill:
+            targets = set(skill.split(","))
+            return sum(
+                not targets.isdisjoint(names) for names in self.by_task.values()
+            )
         return self.counts[skill] if skill else self.recorded
 
 

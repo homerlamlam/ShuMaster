@@ -1,11 +1,33 @@
 """Optional per-run instruction, independent of the selected paper."""
 
-from collections import Counter
 import re
+from collections import Counter
 
 
 def valid(name):
     return isinstance(name, str) and bool(re.fullmatch(r"[^\W_][\w.:-]{0,127}", name))
+
+
+def pack(names):
+    if not all(valid(n) for n in names):
+        raise ValueError("Invalid Skill name")
+    if len({n.casefold() for n in names}) != len(names):
+        raise ValueError("Duplicate Skill name")
+    return ",".join(names)
+
+
+def group(selection):
+    if not selection:
+        return []
+    if not isinstance(selection, str):
+        raise ValueError("Invalid Skill selection")
+    names = selection.split(",")
+    pack(names)
+    return names
+
+
+def resolve_group(selection, inventory):
+    return pack([resolve(n, inventory) for n in group(selection)])
 
 
 def choices(rows):
@@ -43,8 +65,12 @@ def check(name, inventory):
 def instruction(name):
     if not name:
         return ""
-    if not valid(name):
-        raise ValueError("Invalid Skill name")
+    if len(group(name)) > 1:
+        return (
+            f"\n\n本题限定的 Skill 范围为 {name}。仅可从初始清单中的这些项按需选择，"
+            "使用前读取相应 SKILL.md。若清单中无可用项则直接作答，"
+            "禁止搜索、安装或使用范围外的 Skill。不得联网、安装依赖或改变交付要求。"
+        )
     return (
         f"\n\n本题指定使用 {name}。如果初始可用 Skill 清单中列出了它，"
         "请在开始制作前读取该 Skill 的完整 SKILL.md，并在本题中应用适用的本地工作流程。"

@@ -155,6 +155,9 @@ def _parse_args(argv):
             "scan",
             "models",
             "papers",
+            "questions",
+            "compose",
+            "saved",
             "history",
             "status",
             "stop",
@@ -166,6 +169,15 @@ def _parse_args(argv):
             "restore",
         ),
     )
+    parser.add_argument("--domain", help="Public domain code, e.g. med")
+    parser.add_argument("--query", help="Keywords separated by spaces or commas")
+    parser.add_argument("--tasks", help="Ordered comma-separated public task IDs")
+    parser.add_argument("--detail", action="store_true", help="Include task text")
+    parser.add_argument("--title", help="Local paper title")
+    parser.add_argument("--tier", choices=("light", "medium", "full"))
+    publish = parser.add_mutually_exclusive_group()
+    publish.add_argument("--save", action="store_true", help="Save a local paper")
+    publish.add_argument("--draft", action="store_true", help="Freeze once for a run")
     parser.add_argument("--id")
     parser.add_argument("--old")
     parser.add_argument("--new")
@@ -181,6 +193,22 @@ def _parse_args(argv):
     parser.add_argument("--name", action="append", default=[])
     parser.add_argument("--no-open", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.action != "compose" and (
+        args.title is not None or args.tier or args.save or args.draft
+    ):
+        parser.error("--title, --tier, --save and --draft require compose")
+    if args.action != "questions" and (
+        args.domain is not None or args.query is not None or args.detail
+    ):
+        parser.error("--domain, --query and --detail require questions")
+    if args.tasks is not None and args.action not in ("questions", "compose"):
+        parser.error("--tasks requires questions or compose")
+    if args.action == "compose" and not args.tasks:
+        parser.error("Specify --tasks in relevance order")
+    if args.detail and not args.tasks:
+        parser.error("Use --tasks with --detail to inspect selected task text")
+    if args.tasks is not None and (args.domain is not None or args.query is not None):
+        parser.error("Use exact IDs or search filters separately")
     for flag in ("id", "scan", "old", "new"):
         value = getattr(args, flag)
         if value is not None and not value.strip():
@@ -328,6 +356,40 @@ def _run_status(parser, args, progress):
     return result
 
 
+def _library(args):
+    import papers
+    import question_bank as bank
+
+    if args.action == "saved":
+        if not args.id:
+            return dict(papers=list(bank.saved()))
+        spec = bank.load(args.id)
+        return dict(paper=spec, preview=papers.preview(spec["chosen"]))
+    keys = None
+    if args.tasks is not None:
+        keys = bank.checked([t.strip() for t in args.tasks.split(",")])
+    if args.action == "questions":
+        if args.domain is not None and args.domain not in papers.PUBLIC_DOMAINS:
+            raise ValueError("Unknown domain. Use " + ", ".join(papers.PUBLIC_DOMAINS))
+        rows = ([bank.question(k, detail=args.detail) for k in keys] if keys
+                else bank.search(args.domain, args.query or ""))
+        for row in rows:
+            row.update(domain_title=papers.title(row["domain"]),
+                       needs_media=papers.tasks_need_media([row["id"]]),
+                       needs_network=row["id"] in papers.NETWORK_TASKS)
+        return dict(count=len(rows), total=len(bank.ITEMS), questions=rows)
+    groups = bank.tiers(keys)
+    chosen = groups[args.tier or "full"]
+    result = dict(tiers={k: papers.preview(v) for k, v in groups.items()},
+                  preview=papers.preview(chosen),
+                  questions=[bank.question(k) for k in chosen])
+    if args.save or args.draft:
+        spec = bank.store(chosen, args.title or "自选试卷", saved=args.save)
+        result.update(profile=spec["profile"], title=spec["title"], saved=args.save,
+                      path=str(bank.path(spec["profile"])))
+    return result
+
+
 def main(argv=None):
     parser, args = _parse_args(argv)
     verify()
@@ -353,6 +415,11 @@ def main(argv=None):
         if not args.agent:
             parser.error("Specify the current agent with --agent")
         result = web_report.models(args.agent)
+    elif args.action in ("questions", "compose", "saved"):
+        try:
+            result = _library(args)
+        except (OSError, ValueError) as e:
+            parser.error(str(e))
     elif args.action == "papers":
         result = web_report.papers_info(include_experimental=args.all)
     elif args.action == "diff":

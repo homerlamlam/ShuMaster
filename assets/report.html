@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-benchmark="off">
+<html lang="zh-CN" data-benchmark="on">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -104,8 +104,38 @@ __ICONS__
   </section>
   <aside id="advice" class="sheet" tabindex="-1" aria-labelledby="suite-title">
     <h2 id="suite-title"><svg class="icon" aria-hidden="true"><use href="#i-bench"/></svg>选卷跑分</h2>
-    <p class="suite-tip">开关 Skill 各跑一轮，对比得分和用量。<br>时间按串行估算，确认后才会运行。</p>
-    <div id="bench-dims" role="group" aria-label="选择跑分领域"></div>
+    <p class="suite-tip">把需求发给你的 Agent，先挑题，再决定是否跑分。</p>
+    <a id="open-bank" href="questions.html" target="_blank" rel="noopener">浏览题库和来源 ↗</a>
+    <div id="paper-prefs">
+      <label>想怎么测
+        <select id="paper-mode">
+          <option value="need">描述实际任务</option>
+          <option value="domain">按领域选题</option>
+          <option value="skill">指定 Skill</option>
+          <option value="saved">复测已保存的试卷</option>
+          <option value="fixed">使用原有固定卷</option>
+        </select>
+      </label>
+      <label id="domain-field" hidden>选择领域<select id="paper-domain"></select></label>
+      <label id="target-field" hidden>选择 Skill<select id="paper-skill"></select></label>
+      <label id="need-field">日常任务或返工最多的环节（可选）
+        <textarea id="paper-need" rows="3" maxlength="600" placeholder="比如，按定稿剪掉口误，校准已有字幕"></textarea>
+      </label>
+      <label id="size-field">题量偏好
+        <select id="paper-size">
+          <option value="">先看三档题目和用量</option>
+          <option>轻量</option><option>中等</option><option>完全</option>
+        </select>
+      </label>
+      <label id="scope-field">开启组
+        <select id="paper-scope">
+          <option value="suggest">由 Agent 推荐，我来勾选</option>
+          <option value="all">全部可用 Skill</option>
+        </select>
+      </label>
+      <label id="save-field"><input id="paper-save" type="checkbox"> 定稿后保存试卷，方便复测</label>
+    </div>
+    <div id="bench-dims" role="group" aria-label="选择固定卷" hidden></div>
     <div class="bench-choice">
       <p id="suggestion" aria-live="polite"></p>
       <button id="copy-bench" class="btn primary"><svg class="icon"><use href="#i-copy"/></svg>复制问 AI 跑分</button>

@@ -110,9 +110,11 @@ def arguments(agent, model, effort, arm, skill=""):
         if arm == "off":
             opts += ["--disable-slash-commands"]
         if skill:
-            require(skill_choice.valid(skill), "Invalid Claude Skill name")
+            skill_choice.group(skill)
             opts += ["--input-format", "stream-json"]
-        skill_tool = f",Skill({skill})" if skill else ",Skill"
+        skill_tool = "".join(
+            f",Skill({n})" for n in skill_choice.group(skill)
+        ) or ",Skill"
         return [
             *opts,
             "--print",
@@ -199,13 +201,11 @@ def claude_target(exe, wd, env, skill):
     names = [cmd["name"] for cmd in response["commands"]]
     # Model-only skills may be absent from the slash command menu. Only
     # init.skills from a restricted session can confirm that exact name.
-    if not any(
-        n.casefold() == skill.casefold()
-        or n.partition(":")[2].casefold() == skill.casefold()
-        for n in names
-    ):
-        return skill
-    return skill_choice.resolve(skill, names)
+    known = {s.casefold() for n in names for s in (n, n.partition(":")[2])}
+    return skill_choice.pack([
+        skill_choice.resolve(n, names) if n.casefold() in known else n
+        for n in skill_choice.group(skill)
+    ])
 
 
 def skill_file_name(path):
@@ -460,9 +460,9 @@ class Native:
                 # entries disabled even if workspace lists replace user lists.
                 write_json(path, options)
                 enabled, disabled = gemini_catalog(self.exe, wd, env)
-                self.skill = skill_choice.resolve(self.skill, enabled)
+                self.skill = skill_choice.resolve_group(self.skill, enabled)
                 self.gemini_disabled = sorted(
-                    (set(enabled) | set(disabled)) - {self.skill}
+                    (set(enabled) | set(disabled)) - set(skill_choice.group(self.skill))
                 )
             options["skills"]["disabled"] = self.gemini_disabled
         write_json(path, options)
@@ -471,7 +471,8 @@ class Native:
         require(arm != "off" or not names, "Gemini control has visible skills")
         if arm == "on" and self.skill:
             require(
-                names == [self.skill], "Gemini could not isolate the selected Skill"
+                sorted(names) == sorted(skill_choice.group(self.skill)),
+                "Gemini could not isolate the selected Skill"
             )
         if (self.root / "config.json").exists():
             expected = (
@@ -541,7 +542,7 @@ class Native:
             *arguments(self.agent, self.model, self.effort, arm, self.skill),
         ]
         scoped = self.agent == "claude" and bool(self.skill)
-        allowed = [self.skill] if arm == "on" else []
+        allowed = skill_choice.group(self.skill) if arm == "on" else []
         data = _scoped_prompt(prompt, allowed) if scoped else prompt.encode("utf8")
         code, start, end, events = self._invoke(
             args, wd, env, log, limit, scoped=scoped, input=data
@@ -559,7 +560,8 @@ class Native:
         ev, usage, commands = parse(self.agent, arm, events, names)
         if scoped:
             require(
-                ev["names"] == allowed, "Claude could not isolate the selected Skill"
+                sorted(ev["names"]) == sorted(allowed),
+                "Claude could not isolate the selected Skill"
             )
         return ev, self._run_info(ev, usage, commands, start, end)
 

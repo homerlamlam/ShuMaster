@@ -257,3 +257,4 @@ footer {margin-top:18px;border-top:1px solid var(--line)}
   .pair-hero,.metrics td {print-color-adjust:exact}
   .toolbar,.header-tools,#exports {display:none}
 }
+.task-source {display:block;margin-top:4px;font-size:.8125rem;font-weight:400;overflow-wrap:anywhere}

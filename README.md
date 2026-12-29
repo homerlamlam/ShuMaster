@@ -37,6 +37,26 @@ The scanner writes reports and cache files locally. It needs no API key, makes n
 
 > Screens above are rendered by ShuMaster's built-in offline engines using **synthetic demo data** (report UI is currently in Simplified Chinese; zero real user paths or private runs).
 
+### Build a paper from your audit
+
+In the same chat, name a Skill, pick a domain or describe the last task you had to redo. For example, ask your agent to find tests for cutting spoken takes to a script, correcting existing captions and mixing background audio. The local report can copy a request and opens a searchable offline question browser. Neither page starts a benchmark.
+
+The [159 public tasks](method/questions.json) combine the 128 tasks in the original eight-domain suite with 31 additional video tasks. Media searches include 35 video tasks and five English transcription samples. Each entry includes a specialty, tags, a summary and a reference to the original source or ShuMaster task.
+
+1. Review the suggested Skills, pick your own subset or include the whole available catalog. Choose a light, medium or full selection from relevant tasks only. Review prompts and sources, then add, remove or replace tasks. The agent explains gaps in coverage.
+2. Save the final paper locally to repeat the same ordered tasks with a different model or Skill set. Each run requires fresh confirmation of settings, usage and risks.
+3. These examples retrieve, preview or save tasks without making a benchmark model call.
+
+```bash
+python -B -X utf8 doctor.py questions --domain med --query "口播"
+python -B -X utf8 doctor.py questions --tasks field-rough,field-captions --detail
+python -B -X utf8 doctor.py compose --tasks field-rough,field-captions,video-silence-remover,field-mix,video-duck
+python -B -X utf8 doctor.py compose --tasks field-rough,field-captions,field-mix --save --title "口播后期"
+python -B -X utf8 doctor.py saved
+```
+
+`compose` previews three tiers. Use `--tier light`, `--tier medium` or `--tier full`. Omitting the tier keeps the exact ordered list. Use `--save` for a reusable paper or `--draft` for a one-off run and recovery. Keep the files in `runs/.papers/` alongside this release. Inspect a paper with `doctor.py saved --id <id>` and use its `profile` with `run30.py --form`. Papers contain no local Skill inventory, chat history or authorization.
+
 ### Choose a task
 
 Run these scripts from the repository root with Python 3.11+ on Windows, macOS or Linux. For example, use `python -B -X utf8 doctor.py papers` to inspect suites. Zero means ShuMaster makes no model calls for that operation. The offline page prepares a prompt for your agent and cannot launch a benchmark.
@@ -78,7 +98,7 @@ Run these scripts from the repository root with Python 3.11+ on Windows, macOS o
 3. **(Optional) Measure real task impact**:
    - Say: *"I often work with spreadsheets / video / code. Suggest a benchmark suite and tell me the task count and estimated usage first—do not start running yet."*
    - Paired runs begin only after you confirm model, effort, task count, usage estimate, and local code execution risk.
-   - With `--skill <name>`, OFF disables every Skill and ON enables only the selected one. Both arms get the same prompt. An inventory mismatch stops the run. Repeat the same flag when resuming. Without it, ON keeps the usual Skill catalog.
+   - With `--skill <name>`, OFF disables every Skill and ON enables only the selected one. Repeat the flag to restrict ON to a group, e.g. `--skill editor --skill captions`. Both arms get the same prompt. An inventory mismatch stops the run. Repeat the same flag when resuming. Without it, ON keeps the usual Skill catalog.
    - Check the report for evidence that the model read or activated the Skill. Availability alone does not establish use. Antigravity reports its inventory in the probes, and ShuMaster checks workspace masks and tool calls for each answer.
    - Open the per-task results and search for a check or expand a row to compare passes, failures, errors and skips. Details appear for pass-rate scores with matching records from both arms. In the original installation, `doctor.py status --id <run-id>` can summarize changes from existing records without rerunning the suite.
    - On a two-task suite, a drop from 100 to 80 on one task and a tie on the other lower the mean by 10 points. The indexing speedup compares serial and parallel code within one arm. It cannot tell you how much a particular Skill changed performance.

@@ -28,7 +28,9 @@ def frozen_catalog(root):
         for x in entries
     ):
         raise ValueError("Skill inventory mismatch: frozen files changed")
-    target = entries[0] if len(entries) == 1 and "name" in entries[0] else None
+    target = [x for x in entries if "name" in x]
+    if target and len(target) != len(entries):
+        raise ValueError("Incomplete Codex selection")
     return paths, target
 
 
@@ -63,7 +65,10 @@ def _context(path, *, target=None):
                         header = SKILL_INJECTION.match(fragment)
                         if not header or not fragment.endswith("</skill>"):
                             raise ValueError("Malformed Skill injection")
-                        if target and header[2] and norm(header[2]) != norm(target["path"]):
+                        if target and header[2] and not any(
+                            norm(header[2]) == norm(t["path"])
+                            and header[1] in _aliases(t) for t in target
+                        ):
                             raise ValueError("Unexpected Codex Skill injection path")
                         # The body can itself teach XML via nested <name> examples.
                         injected.append(header[1])
@@ -116,6 +121,11 @@ def _catalog(context):
     return catalog
 
 
+def _aliases(item):
+    name = item["name"]
+    return {name, name.split(":", 1)[-1], Path(item["path"]).parent.name}
+
+
 def inspect_session(root, arm, events):
     if not events or not isinstance(events[0].get("thread_id"), str):
         raise ValueError("Missing session ID")
@@ -149,19 +159,23 @@ def inspect_session(root, arm, events):
         "read_paths": reads,
     }
     if target:
-        name = target["name"]
-        aliases = {name, name.split(":", 1)[-1], Path(target["path"]).parent.name}
+        aliases = set().union(*map(_aliases, target))
+        selected = {norm(t["path"]): t.get("alias", t["name"]) for t in target}
         if any(value not in aliases for value in injected):
             raise ValueError("Unexpected Codex Skill injection")
         # Check attempted and compound reads as in the control, but count
         # only standalone successful reads as evidence of actual use.
-        for path in read_paths(events, control=True):
+        def matched(path):
             if path.startswith("~/"):
                 path = Path.home() / path[2:]
-            if norm(path) != norm(target["path"]):
+            if norm(path) not in selected:
                 raise ValueError("Unexpected Codex Skill access outside selected path")
-        resolved = target.get("alias", name)
-        evidence.update(names=[resolved], confirmed=[resolved] if reads else [])
+            return selected[norm(path)]
+
+        for path in read_paths(events, control=True):
+            matched(path)
+        evidence.update(names=sorted(selected.values()),
+                        confirmed=sorted({matched(path) for path in reads}))
     return evidence
 
 

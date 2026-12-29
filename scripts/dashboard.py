@@ -6,11 +6,12 @@ import re
 from pathlib import Path
 
 if __package__:
-    from . import skill_choice
+    from . import question_page, skill_choice
     from .audit_score import codex_catalog_note, directory_info, score_audit
     from .local_io import atomic_path, read_json, record_chunks, write_json
     from .public_forms import selector
 else:
+    import question_page
     import skill_choice
     from audit_score import codex_catalog_note, directory_info, score_audit
     from local_io import atomic_path, read_json, record_chunks, write_json
@@ -134,6 +135,8 @@ def report_data(audit):
     if not current:
         data.pop("optimization", None)
     data["forms"] = list(selector())
+    data["domains"] = question_page.domains()
+    data["question_count"] = sum(d["count"] for d in data["domains"])
     return data
 
 
@@ -143,6 +146,10 @@ def build(folder, audit, filename="index.html"):
     assets = BASE / "assets"
     data = report_data(audit)
     template = (assets / "report.html").read_text("utf8")
+    if audit.get("sanitized"):
+        template = template.replace('data-benchmark="on"', 'data-benchmark="off"')
+    else:
+        question_page.build(folder / "questions.html")
     for key, file in (
         ("THEME", "theme.css"), ("STYLE", "report.css"), ("ICONS", "icons.html"),
         ("SCORE_STYLE", "score.css"), ("REPORT_JS", "report.js"),

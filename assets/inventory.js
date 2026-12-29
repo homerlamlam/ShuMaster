@@ -158,9 +158,7 @@ function skillDetail(node,r) {
     const name = r.declared_name || r.name
     const key = r.benchmark_key
     if (!key) return '请先核对目标客户端中 Skill「' + name + '」的唯一调用名，再确认定向跑分方案。'
-    const bm = r.bench_match || {}
-    const hint = bm.forms?.length ? '优先推荐卷型：' + bm.forms.join('、') + '。' : '请先判断是否适合用本机离线客观题跑分。'
-    return '我想针对 Skill「' + name + '」做薯大师定向跑分（--skill ' + key + '）。' + hint + '请先核对同名项与适配度，告诉我题数、配置和预计用量，确认后再开跑。'
+    return guidedRequest('只测试 Skill「' + key + '」（--skill ' + key + '），先核对同名项和实际用途。')
   }, '复制问 AI 测这个')
   if (r.group === '个人' || r.group === '项目') {
     copyButton(btnRow, () => {

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>薯大师 · 公开题库</title>
+<style>
+__THEME__
+.frame {max-width:1120px}
+.topbar {z-index:1}
+.page {display:grid;grid-template-columns:minmax(0,1fr) 296px;gap:24px;align-items:start}
+.sheet {padding:22px}
+h1 {font-size:1.5rem}
+h2 {font-size:1.125rem}
+#filter {display:grid;grid-template-columns:minmax(0,1fr) minmax(12em,35%);gap:10px;margin-top:18px}
+input[type=search],select,textarea {width:100%;padding:10px 12px;min-height:44px;border-radius:8px;border:1px solid var(--border);background:white;line-height:1.5}
+#hits {margin:16px 0;color:var(--muted)}
+article {border-top:1px solid var(--line);padding:18px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px 16px}
+article h2 {margin:3px 0 2px}
+article p {line-height:1.75}
+article small {font-size:.875rem;display:block}
+details {grid-column:1/-1}
+summary {display:flex;gap:6px;align-items:center;color:var(--accent);font-size:.875rem;font-weight:600;min-height:38px}
+details p {font-size:.875rem;margin:6px 0}
+pre {font:inherit;line-height:1.75;white-space:pre-wrap;word-break:break-word;background:var(--wash);padding:16px;border-radius:10px;margin:10px 0}
+article button[aria-pressed=true] {background:var(--subtle);border-color:var(--accent);color:var(--deep)}
+aside {position:sticky;top:20px}
+aside p {margin:10px 0;color:var(--muted);font-size:.9rem}
+#picked {padding:0;list-style:none;max-height:38vh;overflow:auto;scrollbar-gutter:stable}
+#picked li {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-top:1px solid var(--line);font-size:.9rem;padding:4px}
+#picked:empty {display:none}
+#save-label {display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+#save {accent-color:var(--accent);width:18px;height:18px}
+#copy {width:100%;min-height:46px}
+#message {margin-bottom:0;color:var(--accent)}
+#message:empty {display:none}
+#fallback {margin-top:8px}
+@media(max-width:860px){
+  .page {display:flex;flex-direction:column;align-items:stretch;gap:14px}
+  aside {position:static;order:-1}
+  .frame {width:calc(100% - 28px)}
+  .sheet {padding:16px}
+  .topbar {margin-bottom:14px;gap:8px}
+  #filter {grid-template-columns:1fr}
+  article {gap:8px}
+  article h2 {font-size:1.0625rem}
+  article>div>p {margin-top:12px}
+  article button {width:72px}
+}
+@media(max-width:400px){
+  .brand-sub {display:none}
+  article {display:flex;flex-direction:column;align-items:stretch}
+  article button {width:100%}
+}
+</style>
+</head>
+<body>
+<div class="frame">
+<header class="topbar"><div class="brand">薯大师<span class="brand-sub">公开题库</span></div><a class="btn" href="#paper" id="go">查看已选题目</a></header>
+<main class="page">
+<section class="sheet">
+  <h1>你想测哪项能力？</h1>
+  <div id="filter">
+    <input id="search" type="search" placeholder="搜索任务、标签、题号或来源" aria-label="搜索题库">
+    <select id="domain" aria-label="按领域筛选"><option value="">全部领域</option></select>
+  </div>
+  <p id="hits" role="status"></p>
+  <div id="items"></div>
+</section>
+<aside id="paper" class="sheet" tabindex="-1">
+  <h2 id="heading">我的试卷</h2>
+  <p id="summary"></p>
+  <ol id="picked"></ol>
+  <label id="save-label"><input type="checkbox" id="save">请 Agent 保存这份试卷</label>
+  <button class="btn primary" id="copy">复制选题给 Agent</button>
+  <p>勾选只在本页保留。把指令发给本机 Agent 后可继续换题，确认后才会跑分。</p>
+  <p id="message" role="status"></p>
+  <textarea id="fallback" aria-label="手动复制选题指令" hidden readonly rows="6"></textarea>
+</aside>
+</main>
+</div>
+<script type="application/json" id="payload">__BANK__</script>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const {domains,rows} = JSON.parse($('payload').textContent)
+const domainName = new Map(domains.map(d => [d.id,d.name]))
+const basket = new Map()
+const controls = new Map()
+function el(parent,tag,text,cls='') {
+  const node = document.createElement(tag)
+  node.textContent = text
+  if (cls) node.className = cls
+  parent.append(node)
+  return node
+}
+for (const d of domains) $('domain').add(new Option(d.name + ' · ' + d.count, d.id))
+function refresh() {
+  const n = basket.size
+  $('fallback').hidden = true
+  $('message').textContent = ''
+  $('go').textContent = '已选 ' + n + ' 题'
+  $('heading').textContent = '我的试卷 · ' + n + ' 题'
+  $('copy').disabled = !n
+  const selection = [...basket.values()]
+  const needs = []
+  if (selection.some(q => q.media)) needs.push('需要 FFmpeg')
+  if (selection.some(q => q.network)) needs.push('含联网取数题')
+  $('summary').textContent = n ? ['开关两组共 ' + n*2 + ' 次作答，另有 2 次探针', ...needs].join('。') + '。' :
+    '查看原题和来源，选出贴近日常工作的题目。'
+  $('picked').replaceChildren()
+  for (const q of selection) {
+    const li = el($('picked'),'li',q.title)
+    const b = el(li,'button','移除','link sm')
+    b.setAttribute('aria-label','移除' + q.title)
+    b.onclick = () => {
+      const index = selection.indexOf(q)
+      toggle(q)
+      const buttons = $('picked').querySelectorAll('button')
+      ;(buttons[Math.min(index,buttons.length-1)] || $('paper')).focus()
+    }
+  }
+}
+function toggle(q) {
+  const pressed = !basket.has(q.id)
+  if (pressed) basket.set(q.id,q)
+  else basket.delete(q.id)
+  const b = controls.get(q.id)
+  b.setAttribute('aria-pressed',String(pressed))
+  b.textContent = pressed ? '已选' : '选入'
+  refresh()
+}
+const list = rows.map(q => {
+  const a = el($('items'),'article','')
+  const info = el(a,'div','')
+  const category = domainName.get(q.domain)
+  el(info,'small',category + ' / ' + q.topic)
+  el(info,'h2',q.title)
+  el(info,'p',q.summary)
+  el(info,'small',q.tags.join(' · '))
+  const pick = el(a,'button','选入','btn')
+  pick.setAttribute('aria-pressed','false')
+  pick.setAttribute('aria-label','选择' + q.title)
+  pick.onclick = () => toggle(q)
+  controls.set(q.id,pick)
+  const details = el(a,'details','')
+  const label = el(details,'summary','题面与来源')
+  el(label,'i','','chevron')
+  const source = el(details,'p','来源　')
+  const ref = q.source.name + ' · ' + q.source.ref
+  if (q.source.url.startsWith('https://')) {
+    const link = el(source,'a',ref+' ↗')
+    link.href = q.source.url
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    source.append('（本地适配）')
+  } else source.append(ref)
+  el(details,'p','本地题卡　' + q.card + (q.media?'　需要 FFmpeg 和 ffprobe':'') + (q.network?'　需联网取数':''))
+  details.ontoggle = () => {
+    if (details.open && !details.querySelector('pre')) el(details,'pre',q.prompt)
+  }
+  return [a,q.domain,[q.title,category,q.topic,q.id,q.summary,...q.tags,ref].join(' ').toLowerCase()]
+})
+function filter() {
+  const terms = $('search').value.toLowerCase().trim().split(/\s+/)
+  const domain = $('domain').value
+  let visible = 0
+  for (const [a,d,text] of list) {
+    a.hidden = (domain && domain !== d) || !terms.every(term => text.includes(term))
+    if (!a.hidden) visible++
+  }
+  $('hits').textContent = visible ? '显示 ' + visible + ' / ' + rows.length + ' 题' : '没有匹配题目。试试其他关键词或领域。'
+}
+$('domain').onchange = $('search').oninput = filter
+$('save').onchange = refresh
+$('copy').onclick = async () => {
+  const text = '请按 https://github.com/homerlamlam/ShuMaster 的 AGENTS.md 接着体检。这是我选的公开题号（按顺序） ' +
+    [...basket.keys()].join(',') + '。请核对题面与来源，推荐相关 Skill 让我勾选或选择全部，允许我增删题目。' +
+    ($('save').checked ? '定稿后请用 compose --save 在本机保存试卷并给我编号。' : '') +
+    '请先报模型、用量和风险，等我明确确认本次配置再跑分。'
+  try {
+    await navigator.clipboard.writeText(text)
+    $('message').textContent = '指令已复制，回到 Agent 对话粘贴即可。'
+  } catch {
+    $('message').textContent = '请手动复制下方指令。'
+    $('fallback').hidden = false
+    $('fallback').value = text
+    $('fallback').select()
+  }
+}
+refresh()
+filter()
+</script>
+</body>
+</html>

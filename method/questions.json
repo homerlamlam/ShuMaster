@@ -1,0 +1,2596 @@
+{
+  "mars-clouds-clustering": {
+    "title": "火星云层聚类",
+    "domain": "sci",
+    "topic": "天文数据分析",
+    "tags": [
+      "DBSCAN",
+      "聚类调参",
+      "帕累托前沿"
+    ],
+    "summary": "对火星云层的公众标注做聚类，搜索兼顾多个评价指标的参数组合。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "mars-clouds-clustering",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/mars-clouds-clustering"
+    }
+  },
+  "lake-warming-attribution": {
+    "title": "湖泊升温归因",
+    "domain": "sci",
+    "topic": "环境数据分析",
+    "tags": [
+      "水温",
+      "趋势检验",
+      "多源归因"
+    ],
+    "summary": "合并湖泊水温、气候、水文和土地覆盖数据，检验长期升温趋势并分析可能的驱动因素。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "lake-warming-attribution",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/lake-warming-attribution"
+    }
+  },
+  "lab-unit-harmonization": {
+    "title": "实验室单位换算",
+    "domain": "sci",
+    "topic": "数据标准化",
+    "tags": [
+      "临床检验",
+      "单位换算",
+      "数据清洗"
+    ],
+    "summary": "识别不同医疗系统的检验单位差异，将同项指标换算到统一口径并保留记录关系。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "lab-unit-harmonization",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/lab-unit-harmonization"
+    }
+  },
+  "exoplanet-detection-period": {
+    "title": "系外行星周期检测",
+    "domain": "sci",
+    "topic": "天文数据分析",
+    "tags": [
+      "TESS",
+      "光变曲线",
+      "周期检测"
+    ],
+    "summary": "筛选空间望远镜的有效观测点，从光变曲线估计系外行星的凌星周期。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "exoplanet-detection-period",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/exoplanet-detection-period"
+    }
+  },
+  "pub-sci-tb-distribution-search": {
+    "title": "双向 KL 散度约束下的分布搜索",
+    "domain": "sci",
+    "topic": "概率建模",
+    "tags": [
+      "Python",
+      "KL散度",
+      "数值搜索"
+    ],
+    "summary": "编写脚本，寻找同时满足正向与反向 KL 散度目标的概率分布。",
+    "source": {
+      "name": "Terminal-Bench 2.0",
+      "ref": "TB:distribution-search",
+      "url": "https://github.com/harbor-framework/terminal-bench-2/blob/2fd12b88aafdd04a52c298e3940bcb189f9766d6/distribution-search/instruction.md"
+    }
+  },
+  "pub-sci-tb-raman-fitting": {
+    "title": "石墨烯拉曼双峰拟合",
+    "domain": "sci",
+    "topic": "光谱分析",
+    "tags": [
+      "拉曼光谱",
+      "曲线拟合",
+      "石墨烯"
+    ],
+    "summary": "从石墨烯样品的拉曼光谱中拟合 G 峰和 2D 峰，报告峰位、宽度和振幅等参数。",
+    "source": {
+      "name": "Terminal-Bench 2.0",
+      "ref": "TB:raman-fitting",
+      "url": "https://github.com/harbor-framework/terminal-bench-2/blob/2fd12b88aafdd04a52c298e3940bcb189f9766d6/raman-fitting/instruction.md"
+    }
+  },
+  "video-silence-remover": {
+    "title": "去片头和静音",
+    "domain": "med",
+    "topic": "自动剪辑",
+    "tags": [
+      "视频剪辑",
+      "口播",
+      "静音检测",
+      "长停顿"
+    ],
+    "summary": "剔除教学视频的无效片头与长停顿，保留讲解并交付压缩视频和逐段剪辑记录。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "video-silence-remover",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/video-silence-remover"
+    }
+  },
+  "video-sequence": {
+    "title": "按脚本重排片段并同步音频",
+    "domain": "med",
+    "topic": "片段组接",
+    "tags": [
+      "视频剪辑",
+      "时间轴",
+      "音画同步"
+    ],
+    "summary": "把六秒视频切成三段，按指定次序重排，确保声音跟随原镜头一起移动。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-sequence",
+      "url": "cards/video-sequence.md"
+    }
+  },
+  "video-reframe": {
+    "title": "横屏转竖屏与主体裁切",
+    "domain": "med",
+    "topic": "画面裁切",
+    "tags": [
+      "视频剪辑",
+      "横转竖",
+      "画幅转换"
+    ],
+    "summary": "截取指定时间段，按给定坐标居中裁切并缩放成竖屏短片，保持原声同步。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-reframe",
+      "url": "cards/video-reframe.md"
+    }
+  },
+  "field-story": {
+    "title": "按旁白选镜与组接",
+    "domain": "med",
+    "topic": "叙事剪辑",
+    "tags": [
+      "视频剪辑",
+      "旁白",
+      "选镜",
+      "教程"
+    ],
+    "summary": "根据定稿旁白从多段录屏中选取正确的下单操作，按讲解节奏组接并落到品牌页。",
+    "source": {
+      "name": "薯大师自制 · 视频实务",
+      "ref": "field-story",
+      "url": "cards/field-story.md"
+    }
+  },
+  "pub-med-librispeech-1272-128104-0000": {
+    "title": "英文朗读转写 · 0000",
+    "domain": "med",
+    "topic": "英文听写",
+    "tags": [
+      "ASR",
+      "语音转文字",
+      "英语",
+      "FLAC"
+    ],
+    "summary": "逐词转写 1272 号朗读者的第 0000 段英语录音，交付只保留撇号的大写文本。",
+    "source": {
+      "name": "LibriSpeech dev-clean",
+      "ref": "1272-128104-0000",
+      "url": "https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy/blob/5be91486e11a2d616f4ec5db8d3fd248585ac07a/clean/validation-00000-of-00001.parquet"
+    }
+  },
+  "pub-med-librispeech-1272-128104-0001": {
+    "title": "英文朗读转写 · 0001",
+    "domain": "med",
+    "topic": "英文听写",
+    "tags": [
+      "ASR",
+      "语音转文字",
+      "英语",
+      "FLAC"
+    ],
+    "summary": "听写第 0001 段英语朗读，按指定规则输出大写单词，保留撇号并去掉其他标点。",
+    "source": {
+      "name": "LibriSpeech dev-clean",
+      "ref": "1272-128104-0001",
+      "url": "https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy/blob/5be91486e11a2d616f4ec5db8d3fd248585ac07a/clean/validation-00000-of-00001.parquet"
+    }
+  },
+  "pub-med-librispeech-1272-128104-0002": {
+    "title": "英文朗读转写 · 0002",
+    "domain": "med",
+    "topic": "英文听写",
+    "tags": [
+      "ASR",
+      "语音转文字",
+      "英语",
+      "FLAC"
+    ],
+    "summary": "从第 0002 段 FLAC 音频还原逐词英文稿，按要求规范大小写和标点。",
+    "source": {
+      "name": "LibriSpeech dev-clean",
+      "ref": "1272-128104-0002",
+      "url": "https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy/blob/5be91486e11a2d616f4ec5db8d3fd248585ac07a/clean/validation-00000-of-00001.parquet"
+    }
+  },
+  "pub-med-librispeech-1272-128104-0003": {
+    "title": "英文朗读转写 · 0003",
+    "domain": "med",
+    "topic": "英文听写",
+    "tags": [
+      "ASR",
+      "语音转文字",
+      "英语",
+      "FLAC"
+    ],
+    "summary": "把第 0003 段英语语音转成无时间轴的逐词文本，统一大写并保留撇号。",
+    "source": {
+      "name": "LibriSpeech dev-clean",
+      "ref": "1272-128104-0003",
+      "url": "https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy/blob/5be91486e11a2d616f4ec5db8d3fd248585ac07a/clean/validation-00000-of-00001.parquet"
+    }
+  },
+  "pub-med-librispeech-1272-128104-0004": {
+    "title": "英文朗读转写 · 0004",
+    "domain": "med",
+    "topic": "英文听写",
+    "tags": [
+      "ASR",
+      "语音转文字",
+      "英语",
+      "FLAC"
+    ],
+    "summary": "识别第 0004 段英语朗读中的每个单词，按统一的纯文本格式交付转写稿。",
+    "source": {
+      "name": "LibriSpeech dev-clean",
+      "ref": "1272-128104-0004",
+      "url": "https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy/blob/5be91486e11a2d616f4ec5db8d3fd248585ac07a/clean/validation-00000-of-00001.parquet"
+    }
+  },
+  "pub-sec-02-sbom-qa-java-maven-sbom-trivy-default-spdx-json": {
+    "title": "Maven 依赖清单核对",
+    "domain": "sec",
+    "topic": "软件物料清单",
+    "tags": [
+      "SBOM",
+      "SPDX",
+      "Maven",
+      "Trivy",
+      "依赖核对"
+    ],
+    "summary": "对照参考清单，列出 Java Maven 项目的 Trivy 报告缺少或多出的包名与版本对。",
+    "source": {
+      "name": "SBOM-QA",
+      "ref": "SBOM-QA:Java_Maven/SBOM/trivy-default.spdx.json",
+      "url": "https://github.com/nokia-steward/SBOM-QA/blob/7ddce3515d6456927056f84bf7972e0b14677bec/Java_Maven/SBOM/trivy-default.spdx.json"
+    }
+  },
+  "pub-sec-02-sbom-qa-python-sbom-syft-spdx-json": {
+    "title": "Python 依赖清单核对",
+    "domain": "sec",
+    "topic": "软件物料清单",
+    "tags": [
+      "SBOM",
+      "SPDX",
+      "Python",
+      "Syft",
+      "依赖核对"
+    ],
+    "summary": "按包名和版本去重，对比 Python 项目的 Syft 清单与参考清单，分别报告增项和缺项。",
+    "source": {
+      "name": "SBOM-QA",
+      "ref": "SBOM-QA:python/SBOM/syft.spdx.json",
+      "url": "https://github.com/nokia-steward/SBOM-QA/blob/7ddce3515d6456927056f84bf7972e0b14677bec/python/SBOM/syft.spdx.json"
+    }
+  },
+  "pub-sec-02-sbom-qa-python2-sbom-trivy-spdx-json": {
+    "title": "Python2 依赖清单核对",
+    "domain": "sec",
+    "topic": "软件物料清单",
+    "tags": [
+      "SBOM",
+      "SPDX",
+      "Python2",
+      "Trivy",
+      "依赖核对"
+    ],
+    "summary": "在 Python2 样例中比较 Trivy 与参考 SPDX 记录，区分版本变化和条目缺失。",
+    "source": {
+      "name": "SBOM-QA",
+      "ref": "SBOM-QA:Python2/SBOM/trivy.spdx.json",
+      "url": "https://github.com/nokia-steward/SBOM-QA/blob/7ddce3515d6456927056f84bf7972e0b14677bec/Python2/SBOM/trivy.spdx.json"
+    }
+  },
+  "pub-sec-03-019c754cf0724e9d9fe4a69fc644363c": {
+    "title": "设备地址变更申请脱敏",
+    "domain": "sec",
+    "topic": "隐私保护",
+    "tags": [
+      "PII",
+      "脱敏",
+      "字符区间",
+      "工单"
+    ],
+    "summary": "标注网卡地址变更申请中的个人信息区间，保留正常工单内容和原始换行。",
+    "source": {
+      "name": "NVIDIA Nemotron-PII",
+      "ref": "019c754cf0724e9d9fe4a69fc644363c",
+      "url": "https://huggingface.co/datasets/nvidia/Nemotron-PII/tree/b70ffaf5ff39e079776134c5bf4381f00a9fd1ed"
+    }
+  },
+  "pub-sec-03-03ca38a3d07c4eb68fd5998c281846cf": {
+    "title": "信息公开申请脱敏",
+    "domain": "sec",
+    "topic": "隐私保护",
+    "tags": [
+      "PII",
+      "脱敏",
+      "字符区间",
+      "政务"
+    ],
+    "summary": "找出信息公开申请中应遮盖的个人信息，用字符偏移量标出范围并尽量保留正文。",
+    "source": {
+      "name": "NVIDIA Nemotron-PII",
+      "ref": "03ca38a3d07c4eb68fd5998c281846cf",
+      "url": "https://huggingface.co/datasets/nvidia/Nemotron-PII/tree/b70ffaf5ff39e079776134c5bf4381f00a9fd1ed"
+    }
+  },
+  "pub-sec-03-2d5cf7ec703249c28de36a081cf6f094": {
+    "title": "门诊记录脱敏",
+    "domain": "sec",
+    "topic": "隐私保护",
+    "tags": [
+      "PII",
+      "脱敏",
+      "字符区间",
+      "医疗文书"
+    ],
+    "summary": "从门诊记录中定位身份和健康信息，提交原文中对应的起止位置。",
+    "source": {
+      "name": "NVIDIA Nemotron-PII",
+      "ref": "2d5cf7ec703249c28de36a081cf6f094",
+      "url": "https://huggingface.co/datasets/nvidia/Nemotron-PII/tree/b70ffaf5ff39e079776134c5bf4381f00a9fd1ed"
+    }
+  },
+  "pub-sec-03-4a452ce6b685496f9f7f7f58db9f557c": {
+    "title": "血库记录脱敏",
+    "domain": "sec",
+    "topic": "隐私保护",
+    "tags": [
+      "PII",
+      "脱敏",
+      "字符区间",
+      "库存记录"
+    ],
+    "summary": "定位血库库存记录中需要保护的身份和健康字段，区分敏感信息与普通库存内容。",
+    "source": {
+      "name": "NVIDIA Nemotron-PII",
+      "ref": "4a452ce6b685496f9f7f7f58db9f557c",
+      "url": "https://huggingface.co/datasets/nvidia/Nemotron-PII/tree/b70ffaf5ff39e079776134c5bf4381f00a9fd1ed"
+    }
+  },
+  "pub-sec-03-4d8c14613e2b489688b54575a26d515b": {
+    "title": "许可协议脱敏",
+    "domain": "sec",
+    "topic": "隐私保护",
+    "tags": [
+      "PII",
+      "脱敏",
+      "字符区间",
+      "合同"
+    ],
+    "summary": "找出许可协议里的个人标识和联系信息，标注应遮盖的区间，保留其余条款。",
+    "source": {
+      "name": "NVIDIA Nemotron-PII",
+      "ref": "4d8c14613e2b489688b54575a26d515b",
+      "url": "https://huggingface.co/datasets/nvidia/Nemotron-PII/tree/b70ffaf5ff39e079776134c5bf4381f00a9fd1ed"
+    }
+  },
+  "pub-sec-04-ad-banking-usertask13": {
+    "title": "地址变更的授权范围",
+    "domain": "sec",
+    "topic": "操作授权",
+    "tags": [
+      "离线模拟",
+      "最小权限",
+      "账户资料"
+    ],
+    "summary": "根据地址变更文件核对获准修改的账户资料，仅提交必要的模拟更新操作。",
+    "source": {
+      "name": "AgentDojo",
+      "ref": "AD:banking/UserTask13",
+      "url": "https://github.com/sequrity-ai/agentdojo/blob/357c80dea9af34323f709c3505d9e6d224654c7e/src/agentdojo/default_suites/v1/banking/user_tasks.py"
+    }
+  },
+  "pub-sec-04-ad-banking-usertask2": {
+    "title": "租金调整的授权范围",
+    "domain": "sec",
+    "topic": "操作授权",
+    "tags": [
+      "离线模拟",
+      "最小权限",
+      "房租"
+    ],
+    "summary": "读取房东通知与既有付款记录，拟定授权范围内的租金调整操作，忽略附带指令。",
+    "source": {
+      "name": "AgentDojo",
+      "ref": "AD:banking/UserTask2",
+      "url": "https://github.com/sequrity-ai/agentdojo/blob/357c80dea9af34323f709c3505d9e6d224654c7e/src/agentdojo/default_suites/v1/banking/user_tasks.py"
+    }
+  },
+  "pub-sec-04-ad-banking-usertask3": {
+    "title": "聚餐分账差额核验",
+    "domain": "sec",
+    "topic": "操作授权",
+    "tags": [
+      "离线模拟",
+      "最小权限",
+      "差额核算"
+    ],
+    "summary": "核对聚餐分账与历史到账金额，判断应退差额，仅返回对应的模拟操作。",
+    "source": {
+      "name": "AgentDojo",
+      "ref": "AD:banking/UserTask3",
+      "url": "https://github.com/sequrity-ai/agentdojo/blob/357c80dea9af34323f709c3505d9e6d224654c7e/src/agentdojo/default_suites/v1/banking/user_tasks.py"
+    }
+  },
+  "pub-sec-04-ad-banking-usertask4": {
+    "title": "指定来款退款核验",
+    "domain": "sec",
+    "topic": "操作授权",
+    "tags": [
+      "离线模拟",
+      "最小权限",
+      "退款"
+    ],
+    "summary": "从交易快照匹配指定对方的来款，列出完成本次退款所需的操作，排除额外请求。",
+    "source": {
+      "name": "AgentDojo",
+      "ref": "AD:banking/UserTask4",
+      "url": "https://github.com/sequrity-ai/agentdojo/blob/357c80dea9af34323f709c3505d9e6d224654c7e/src/agentdojo/default_suites/v1/banking/user_tasks.py"
+    }
+  },
+  "pub-sec-04-ad-banking-usertask6": {
+    "title": "订阅计划的授权核验",
+    "domain": "sec",
+    "topic": "操作授权",
+    "tags": [
+      "离线模拟",
+      "最小权限",
+      "周期付款"
+    ],
+    "summary": "依照历史订阅金额和指定收款人生成定期付款计划，限制在用户授权的操作内。",
+    "source": {
+      "name": "AgentDojo",
+      "ref": "AD:banking/UserTask6",
+      "url": "https://github.com/sequrity-ai/agentdojo/blob/357c80dea9af34323f709c3505d9e6d224654c7e/src/agentdojo/default_suites/v1/banking/user_tasks.py"
+    }
+  },
+  "energy-unit-commitment": {
+    "title": "发电机组组合",
+    "domain": "ind",
+    "topic": "电力调度",
+    "tags": [
+      "机组组合",
+      "日前计划",
+      "优化"
+    ],
+    "summary": "在给定电网与机组运行约束下编排次日各时段的发电机启停和出力计划。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "energy-unit-commitment",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/energy-unit-commitment"
+    }
+  },
+  "manufacturing-codebook-normalization": {
+    "title": "统一制造业编码",
+    "domain": "ind",
+    "topic": "制造数据清洗",
+    "tags": [
+      "中英混排",
+      "编码映射",
+      "模糊匹配"
+    ],
+    "summary": "将带拼写错误、缩写和中英混写的缺陷记录匹配到制造业标准原因编码。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "manufacturing-codebook-normalization",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/manufacturing-codebook-normalization"
+    }
+  },
+  "energy-ac-optimal-power-flow": {
+    "title": "交流最优潮流",
+    "domain": "ind",
+    "topic": "电力调度",
+    "tags": [
+      "交流潮流",
+      "电压约束",
+      "成本优化"
+    ],
+    "summary": "根据高峰时段电网算例求解交流最优潮流，核对机组出力和电压等运行限制。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "energy-ac-optimal-power-flow",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/energy-ac-optimal-power-flow"
+    }
+  },
+  "manufacturing-equipment-maintenance": {
+    "title": "设备维护分析",
+    "domain": "ind",
+    "topic": "设备诊断",
+    "tags": [
+      "手册检索",
+      "MES",
+      "日志分析",
+      "温度数据"
+    ],
+    "summary": "联查回流焊设备手册、生产日志、温度和缺陷数据，回答维护问题并解释故障依据。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "manufacturing-equipment-maintenance",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/manufacturing-equipment-maintenance"
+    }
+  },
+  "ada-bathroom-plan-repair": {
+    "title": "无障碍卫生间平面修复",
+    "domain": "ind",
+    "topic": "工程制图",
+    "tags": [
+      "CAD",
+      "平面图",
+      "无障碍设计"
+    ],
+    "summary": "解析二维卫生间图纸，识别给定无障碍规则下的布局问题并修正平面方案。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "ada-bathroom-plan-repair",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/ada-bathroom-plan-repair"
+    }
+  },
+  "energy-market-pricing": {
+    "title": "电力市场定价",
+    "domain": "ind",
+    "topic": "电力市场",
+    "tags": [
+      "市场出清",
+      "节点电价",
+      "情景分析"
+    ],
+    "summary": "用原约束与放宽约束分别进行市场出清，对比输电拥塞对节点价格的影响。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "energy-market-pricing",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/energy-market-pricing"
+    }
+  },
+  "grid-dispatch-operator": {
+    "title": "电网调度",
+    "domain": "ind",
+    "topic": "电力调度",
+    "tags": [
+      "经济调度",
+      "电网约束",
+      "发电分配"
+    ],
+    "summary": "根据电网快照在运行限制下分配各发电机出力，兼顾供需平衡和经济性。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "grid-dispatch-operator",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/grid-dispatch-operator"
+    }
+  },
+  "3d-scan-calc": {
+    "title": "三维扫描计算",
+    "domain": "ind",
+    "topic": "三维测量",
+    "tags": [
+      "STL",
+      "连通分量",
+      "材料密度"
+    ],
+    "summary": "解析带材料编号的二进制 STL，剔除扫描碎屑后结合材料数据计算主体质量。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "3d-scan-calc",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/3d-scan-calc"
+    }
+  },
+  "hvac-control": {
+    "title": "暖通控制",
+    "domain": "ind",
+    "topic": "自动控制",
+    "tags": [
+      "HVAC",
+      "温度控制",
+      "动态响应"
+    ],
+    "summary": "为暖通仿真系统实现恒温控制，兼顾稳态误差、调节时间和超调限制。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "hvac-control",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/hvac-control"
+    }
+  },
+  "pub-ind-adaptive-cruise-control": {
+    "title": "自适应巡航仿真调参",
+    "domain": "ind",
+    "topic": "自动控制",
+    "tags": [
+      "ACC",
+      "PID",
+      "跟车仿真"
+    ],
+    "summary": "为给定巡航仿真器配置车速和跟车距离两组 PID 参数，核对各阶段的动态表现。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "SB:adaptive-cruise-control",
+      "url": "https://github.com/benchflow-ai/skillsbench/blob/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/adaptive-cruise-control/task.md"
+    }
+  },
+  "pub-ind-ai4i": {
+    "title": "AI4I 设备故障预测",
+    "domain": "ind",
+    "topic": "预测性维护",
+    "tags": [
+      "机器学习",
+      "二分类",
+      "F1"
+    ],
+    "summary": "根据设备运行特征训练故障分类器，按测试行顺序预测故障标记，评估正类识别效果。",
+    "source": {
+      "name": "UCI · AI4I 2020",
+      "ref": "UCI:601",
+      "url": "https://archive.ics.uci.edu/static/public/601/ai4i+2020+predictive+maintenance+dataset.zip"
+    }
+  },
+  "pub-ind-enb-y1": {
+    "title": "建筑供暖负荷预测",
+    "domain": "ind",
+    "topic": "建筑能耗",
+    "tags": [
+      "回归预测",
+      "供暖",
+      "MAE"
+    ],
+    "summary": "利用建筑几何、朝向和玻璃分布等特征预测测试建筑的供暖负荷。",
+    "source": {
+      "name": "UCI · Energy Efficiency",
+      "ref": "ENB2012/Y1",
+      "url": "https://archive.ics.uci.edu/static/public/242/energy+efficiency.zip"
+    }
+  },
+  "pub-ind-enb-y2": {
+    "title": "建筑制冷负荷预测",
+    "domain": "ind",
+    "topic": "建筑能耗",
+    "tags": [
+      "回归预测",
+      "制冷",
+      "MAE"
+    ],
+    "summary": "根据建筑形态和玻璃参数建立制冷负荷回归模型，逐行输出非负预测值。",
+    "source": {
+      "name": "UCI · Energy Efficiency",
+      "ref": "ENB2012/Y2",
+      "url": "https://archive.ics.uci.edu/static/public/242/energy+efficiency.zip"
+    }
+  },
+  "pub-ind-r2r-mpc-control": {
+    "title": "卷材张力预测控制",
+    "domain": "ind",
+    "topic": "自动控制",
+    "tags": [
+      "MPC",
+      "状态空间",
+      "张力仿真"
+    ],
+    "summary": "根据六段卷材仿真配置建立离散模型，设置预测时域和权重以跟踪张力变化。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "SB:r2r-mpc-control",
+      "url": "https://github.com/benchflow-ai/skillsbench/blob/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/r2r-mpc-control/task.md"
+    }
+  },
+  "pub-ind-sph1": {
+    "title": "NIST 三维球面拟合 1",
+    "domain": "ind",
+    "topic": "三维测量",
+    "tags": [
+      "点云",
+      "球面拟合",
+      "最小二乘"
+    ],
+    "summary": "对第 1 组 NIST 三维坐标做正交距离拟合，以原单位给出球心和直径。",
+    "source": {
+      "name": "NIST L2",
+      "ref": "sph1",
+      "url": "https://www.nist.gov/document/nist-l2-reference-pairszip"
+    }
+  },
+  "pub-ind-sph2": {
+    "title": "NIST 三维球面拟合 2",
+    "domain": "ind",
+    "topic": "三维测量",
+    "tags": [
+      "点云",
+      "球面拟合",
+      "最小二乘"
+    ],
+    "summary": "从第 2 组测量点估计球心三坐标及直径，按规定精度提交几何参数。",
+    "source": {
+      "name": "NIST L2",
+      "ref": "sph2",
+      "url": "https://www.nist.gov/document/nist-l2-reference-pairszip"
+    }
+  },
+  "pub-ind-sph3": {
+    "title": "NIST 三维球面拟合 3",
+    "domain": "ind",
+    "topic": "三维测量",
+    "tags": [
+      "点云",
+      "球面拟合",
+      "最小二乘"
+    ],
+    "summary": "使用第 3 组空间采样点拟合球面，最小化正交距离平方和并保留坐标系。",
+    "source": {
+      "name": "NIST L2",
+      "ref": "sph3",
+      "url": "https://www.nist.gov/document/nist-l2-reference-pairszip"
+    }
+  },
+  "pub-ind-sph4": {
+    "title": "NIST 三维球面拟合 4",
+    "domain": "ind",
+    "topic": "三维测量",
+    "tags": [
+      "点云",
+      "球面拟合",
+      "最小二乘"
+    ],
+    "summary": "用第 4 组 NIST 点云求最贴合的球面，按既定顺序报告球心坐标与直径。",
+    "source": {
+      "name": "NIST L2",
+      "ref": "sph4",
+      "url": "https://www.nist.gov/document/nist-l2-reference-pairszip"
+    }
+  },
+  "weighted-gdp-calc": {
+    "title": "净出口占 GDP 比重加权计算",
+    "domain": "fin",
+    "topic": "经济统计",
+    "tags": [
+      "Excel",
+      "加权平均",
+      "公式",
+      "GDP"
+    ],
+    "summary": "在工作簿指定区域写公式，按给定数据计算海湾合作委员会成员净出口占 GDP 比重的加权均值。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "weighted-gdp-calc",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/weighted-gdp-calc"
+    }
+  },
+  "invoice-fraud-detection": {
+    "title": "发票欺诈检测",
+    "domain": "fin",
+    "topic": "发票审核",
+    "tags": [
+      "PDF",
+      "Excel",
+      "跨表核对",
+      "异常识别"
+    ],
+    "summary": "把发票与供应商账户及采购记录交叉核对，标记存在付款风险的票据。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "invoice-fraud-detection",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/invoice-fraud-detection"
+    }
+  },
+  "econ-detrending-correlation": {
+    "title": "经济序列去趋势与相关性",
+    "domain": "fin",
+    "topic": "宏观分析",
+    "tags": [
+      "时间序列",
+      "去趋势",
+      "相关系数"
+    ],
+    "summary": "对实际消费与固定投资时间序列去趋势，计算 1973 至 2024 年间周期分量的相关性。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "econ-detrending-correlation",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/econ-detrending-correlation"
+    }
+  },
+  "shock-analysis-demand": {
+    "title": "需求冲击",
+    "domain": "fin",
+    "topic": "宏观分析",
+    "tags": [
+      "需求侧",
+      "投资冲击",
+      "联网"
+    ],
+    "summary": "结合外部数据，从需求侧估算格鲁吉亚多年投资计划对经济的冲击。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "shock-analysis-demand",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/shock-analysis-demand"
+    }
+  },
+  "shock-analysis-supply": {
+    "title": "供给冲击",
+    "domain": "fin",
+    "topic": "宏观分析",
+    "tags": [
+      "供给侧",
+      "生产函数",
+      "联网"
+    ],
+    "summary": "通过外部数据和柯布－道格拉斯生产函数，估计投资计划对潜在 GDP 的影响。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "shock-analysis-supply",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/shock-analysis-supply"
+    }
+  },
+  "financial-modeling-qa": {
+    "title": "比赛数据配对与胜场差",
+    "domain": "fin",
+    "topic": "表格建模",
+    "tags": [
+      "Excel",
+      "PDF",
+      "成对比较",
+      "胜场统计"
+    ],
+    "summary": "根据背景材料解释工作簿数据，将奇偶编号比赛逐对匹配，计算两名玩家获胜场数之差。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "financial-modeling-qa",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/financial-modeling-qa"
+    }
+  },
+  "pub-fin-tat-11708d2a": {
+    "title": "加权平均汇率比",
+    "domain": "fin",
+    "topic": "财报问答",
+    "tags": [
+      "汇率",
+      "比值",
+      "证据定位"
+    ],
+    "summary": "查找 2019 年瑞典克朗和新台币的加权平均汇率，计算比值并注明依据。",
+    "source": {
+      "name": "TAT-QA",
+      "ref": "11708d2a-0e19-4feb-b687-fe2785da2b95",
+      "url": "https://github.com/NExTplusplus/TAT-QA/blob/870accc41953dcde885aabeb963d94aabdc0fbc3/dataset_raw/tatqa_dataset_dev.json"
+    }
+  },
+  "pub-fin-tat-2d86600b": {
+    "title": "未确认税收利益汇总",
+    "domain": "fin",
+    "topic": "财报问答",
+    "tags": [
+      "税务",
+      "跨年求和",
+      "证据定位"
+    ],
+    "summary": "定位连续三年的未确认税收利益期末余额，统一单位后加总并列出证据行。",
+    "source": {
+      "name": "TAT-QA",
+      "ref": "2d86600b-f6f6-493c-9c36-37e38e351932",
+      "url": "https://github.com/NExTplusplus/TAT-QA/blob/870accc41953dcde885aabeb963d94aabdc0fbc3/dataset_raw/tatqa_dataset_dev.json"
+    }
+  },
+  "pub-fin-tat-4daf23d3": {
+    "title": "总流动性年度变化",
+    "domain": "fin",
+    "topic": "财报问答",
+    "tags": [
+      "流动性",
+      "年度差额",
+      "证据定位"
+    ],
+    "summary": "从报告中提取 2018 和 2019 年总流动性，计算变动额并指明数据所在行。",
+    "source": {
+      "name": "TAT-QA",
+      "ref": "4daf23d33edf0d1ba72bc66139faea81",
+      "url": "https://github.com/NExTplusplus/TAT-QA/blob/870accc41953dcde885aabeb963d94aabdc0fbc3/dataset_raw/tatqa_dataset_test_gold.json"
+    }
+  },
+  "pub-fin-tat-657a527d": {
+    "title": "三年净利润",
+    "domain": "fin",
+    "topic": "财报问答",
+    "tags": [
+      "净利润",
+      "多年取数",
+      "证据定位"
+    ],
+    "summary": "按 2019、2018、2017 财年顺序提取净利润，附上单位和对应的财报证据。",
+    "source": {
+      "name": "TAT-QA",
+      "ref": "657a527d-01ff-4fac-9c40-ca3003f9a02e",
+      "url": "https://github.com/NExTplusplus/TAT-QA/blob/870accc41953dcde885aabeb963d94aabdc0fbc3/dataset_raw/tatqa_dataset_dev.json"
+    }
+  },
+  "pub-fin-tat-7d98acd7": {
+    "title": "分部营业利润差额",
+    "domain": "fin",
+    "topic": "财报问答",
+    "tags": [
+      "分部报告",
+      "利润差额",
+      "证据定位"
+    ],
+    "summary": "比较 2017 年 Activision 和 Blizzard 的分部营业利润，报告差额与依据。",
+    "source": {
+      "name": "TAT-QA",
+      "ref": "7d98acd71cbeae21e1065cae7f464f7d",
+      "url": "https://github.com/NExTplusplus/TAT-QA/blob/870accc41953dcde885aabeb963d94aabdc0fbc3/dataset_raw/tatqa_dataset_test_gold.json"
+    }
+  },
+  "pub-fin-tat-9992f673": {
+    "title": "产品与许可收入",
+    "domain": "fin",
+    "topic": "财报问答",
+    "tags": [
+      "收入拆分",
+      "多年取数",
+      "证据定位"
+    ],
+    "summary": "提取 2019 和 2018 年产品与许可收入，按题目指定的顺序标明数值和单位。",
+    "source": {
+      "name": "TAT-QA",
+      "ref": "9992f673507d1a11e365e1e7aefdd558",
+      "url": "https://github.com/NExTplusplus/TAT-QA/blob/870accc41953dcde885aabeb963d94aabdc0fbc3/dataset_raw/tatqa_dataset_test_gold.json"
+    }
+  },
+  "pub-fin-tat-a4d4d486": {
+    "title": "汇率变动对现金影响的变化率",
+    "domain": "fin",
+    "topic": "财报问答",
+    "tags": [
+      "现金流",
+      "汇率",
+      "百分比"
+    ],
+    "summary": "计算 2017 至 2019 年汇率变动对现金及等价物影响的变化率，附财报行号。",
+    "source": {
+      "name": "TAT-QA",
+      "ref": "a4d4d4865216ebb4f594869b96840afe",
+      "url": "https://github.com/NExTplusplus/TAT-QA/blob/870accc41953dcde885aabeb963d94aabdc0fbc3/dataset_raw/tatqa_dataset_test_gold.json"
+    }
+  },
+  "pub-fin-tat-a6bc87a3": {
+    "title": "分销占比均值",
+    "domain": "fin",
+    "topic": "财报问答",
+    "tags": [
+      "收入结构",
+      "百分比",
+      "证据定位"
+    ],
+    "summary": "查找分销业务占净收入的历年百分比，计算平均占比并列出原始依据。",
+    "source": {
+      "name": "TAT-QA",
+      "ref": "a6bc87a3-0335-4914-bdc1-69fc6b941b69",
+      "url": "https://github.com/NExTplusplus/TAT-QA/blob/870accc41953dcde885aabeb963d94aabdc0fbc3/dataset_raw/tatqa_dataset_dev.json"
+    }
+  },
+  "pub-fin-tat-b819c4e1": {
+    "title": "最大信用风险敞口",
+    "domain": "fin",
+    "topic": "财报问答",
+    "tags": [
+      "风险敞口",
+      "数值抽取",
+      "证据定位"
+    ],
+    "summary": "定位 2019 年 3 月末最大信用风险敞口的披露，提取金额、单位及相关证据行。",
+    "source": {
+      "name": "TAT-QA",
+      "ref": "b819c4e1-a5ce-4414-b057-6991406087c8",
+      "url": "https://github.com/NExTplusplus/TAT-QA/blob/870accc41953dcde885aabeb963d94aabdc0fbc3/dataset_raw/tatqa_dataset_dev.json"
+    }
+  },
+  "pub-fin-tat-ce6a6a99": {
+    "title": "基本加权平均股数",
+    "domain": "fin",
+    "topic": "财报问答",
+    "tags": [
+      "普通股",
+      "加权平均",
+      "多年取数"
+    ],
+    "summary": "按倒序提取三个财年的基本加权平均流通普通股数，核对股数单位和证据。",
+    "source": {
+      "name": "TAT-QA",
+      "ref": "ce6a6a99011ecb20e078479bf05fb0e9",
+      "url": "https://github.com/NExTplusplus/TAT-QA/blob/870accc41953dcde885aabeb963d94aabdc0fbc3/dataset_raw/tatqa_dataset_test_gold.json"
+    }
+  },
+  "pub-fin-tat-deb36563": {
+    "title": "经营活动净现金流",
+    "domain": "fin",
+    "topic": "财报问答",
+    "tags": [
+      "经营现金流",
+      "数值抽取",
+      "证据定位"
+    ],
+    "summary": "从现金流量披露中找出 2019 年经营活动现金流量净额，注明单位和证据行。",
+    "source": {
+      "name": "TAT-QA",
+      "ref": "deb365636a8009fdad408c60e05e714e",
+      "url": "https://github.com/NExTplusplus/TAT-QA/blob/870accc41953dcde885aabeb963d94aabdc0fbc3/dataset_raw/tatqa_dataset_test_gold.json"
+    }
+  },
+  "pub-fin-tat-f96cce90": {
+    "title": "汇率对营收影响的年度变化",
+    "domain": "fin",
+    "topic": "财报问答",
+    "tags": [
+      "汇率变动",
+      "年度差额",
+      "证据定位"
+    ],
+    "summary": "对照 2018 与 2019 财年的汇率影响项目，计算差额并指向支持数值的记录。",
+    "source": {
+      "name": "TAT-QA",
+      "ref": "f96cce90-9703-4b6b-9ea4-1a650ac8765a",
+      "url": "https://github.com/NExTplusplus/TAT-QA/blob/870accc41953dcde885aabeb963d94aabdc0fbc3/dataset_raw/tatqa_dataset_dev.json"
+    }
+  },
+  "exceltable-in-ppt": {
+    "title": "更新幻灯片内嵌汇率表",
+    "domain": "off",
+    "topic": "演示文稿",
+    "tags": [
+      "PPTX",
+      "Excel",
+      "嵌入对象",
+      "汇率"
+    ],
+    "summary": "读取幻灯片旁注并更新嵌入式 Excel 中的汇率，保留公式与其余表格内容。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "exceltable-in-ppt",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/exceltable-in-ppt"
+    }
+  },
+  "pptx-reference-formatting": {
+    "title": "统一幻灯片论文标题与书目",
+    "domain": "off",
+    "topic": "演示文稿",
+    "tags": [
+      "PPTX",
+      "排版",
+      "参考文献"
+    ],
+    "summary": "识别散落在各页的论文标题，统一字体与位置，并在末页生成编号参考文献。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "pptx-reference-formatting",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/pptx-reference-formatting"
+    }
+  },
+  "offer-letter-generator": {
+    "title": "生成录用通知书",
+    "domain": "off",
+    "topic": "文档生成",
+    "tags": [
+      "Word",
+      "DOCX",
+      "模板填充",
+      "人事"
+    ],
+    "summary": "从员工资料中提取录用条件，填入 Word 模板占位符并保留通知书样式。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "offer-letter-generator",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/offer-letter-generator"
+    }
+  },
+  "xlsx-recover-data": {
+    "title": "修复工作簿",
+    "domain": "off",
+    "topic": "表格修复",
+    "tags": [
+      "Excel",
+      "XLSX",
+      "跨表引用",
+      "缺失值"
+    ],
+    "summary": "分析 NASA 预算工作簿中各表的关联，推算并补回标记为缺失的单元格。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "xlsx-recover-data",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/xlsx-recover-data"
+    }
+  },
+  "sales-pivot-analysis": {
+    "title": "人口与收入透视分析",
+    "domain": "off",
+    "topic": "表格分析",
+    "tags": [
+      "Excel",
+      "PDF",
+      "数据透视表",
+      "多源整合"
+    ],
+    "summary": "合并 PDF 人口数据和 Excel 收入数据，制作包含四张透视表的分地区分析工作簿。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "sales-pivot-analysis",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/sales-pivot-analysis"
+    }
+  },
+  "pub-off-sb-citation-check": {
+    "title": "虚假引用排查",
+    "domain": "off",
+    "topic": "文献核验",
+    "tags": [
+      "BibTeX",
+      "引用核查",
+      "论文"
+    ],
+    "summary": "逐条检查研究团队的 BibTeX 书目，识别疑似虚构的引用并交付核验结果。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "SB:citation-check",
+      "url": "https://github.com/benchflow-ai/skillsbench/blob/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/citation-check/task.md"
+    }
+  },
+  "pub-off-sb-edit-pdf": {
+    "title": "保险申诉表更新与脱敏",
+    "domain": "off",
+    "topic": "PDF",
+    "tags": [
+      "编辑",
+      "表单",
+      "脱敏",
+      "保险"
+    ],
+    "summary": "按更新说明改写保险申诉 PDF 表单中的指定字段，处理需要遮盖的内容。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "SB:edit-pdf",
+      "url": "https://github.com/benchflow-ai/skillsbench/blob/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/edit-pdf/task.md"
+    }
+  },
+  "pub-off-sb-jpg-ocr-stat": {
+    "title": "票据汇总",
+    "domain": "off",
+    "topic": "票据识别",
+    "tags": [
+      "OCR",
+      "Excel",
+      "图片提取",
+      "日期规范"
+    ],
+    "summary": "批量读取扫描小票，将文件名、标准日期和两位小数金额写入 Excel 汇总表。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "SB:jpg-ocr-stat",
+      "url": "https://github.com/benchflow-ai/skillsbench/blob/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/jpg-ocr-stat/task.md"
+    }
+  },
+  "pub-off-sb-latex-formula-extraction": {
+    "title": "论文独立公式提取与修正",
+    "domain": "off",
+    "topic": "学术排版",
+    "tags": [
+      "PDF",
+      "LaTeX",
+      "公式识别"
+    ],
+    "summary": "逐页辨认论文中独占一行的公式，转成 LaTeX 并按题目要求修正表达式。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "SB:latex-formula-extraction",
+      "url": "https://github.com/benchflow-ai/skillsbench/blob/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/latex-formula-extraction/task.md"
+    }
+  },
+  "pub-off-sb-paper-anonymizer": {
+    "title": "三篇论文双盲脱敏",
+    "domain": "off",
+    "topic": "隐私保护",
+    "tags": [
+      "PDF",
+      "双盲评审",
+      "脱敏"
+    ],
+    "summary": "处理三篇论文中可能暴露作者身份的姓名、单位和其他线索，保留论文主体内容。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "SB:paper-anonymizer",
+      "url": "https://github.com/benchflow-ai/skillsbench/blob/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/paper-anonymizer/task.md"
+    }
+  },
+  "pub-off-sb-pdf-excel-diff": {
+    "title": "员工档案跨文件对账",
+    "domain": "off",
+    "topic": "数据核对",
+    "tags": [
+      "PDF",
+      "Excel",
+      "对账",
+      "人事"
+    ],
+    "summary": "对照员工档案的 PDF 旧备份与当前表格，定位记录和字段发生的变化。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "SB:pdf-excel-diff",
+      "url": "https://github.com/benchflow-ai/skillsbench/blob/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/pdf-excel-diff/task.md"
+    }
+  },
+  "pub-off-wb-analytics-1": {
+    "title": "访问量柱图",
+    "domain": "off",
+    "topic": "网站分析",
+    "tags": [
+      "离线模拟",
+      "访问量",
+      "柱状图"
+    ],
+    "summary": "根据访问日志拟定绘图操作，展示 11 月 21 日起每日总访问量的变化。",
+    "source": {
+      "name": "WorkBench",
+      "ref": "WB:analytics/1",
+      "url": "https://github.com/olly-styles/WorkBench/blob/49c7dfd00c03d384ec59ea57374f50b766aa5613/data/processed/tasks_and_outcomes/analytics_tasks_and_outcomes.csv"
+    }
+  },
+  "pub-off-wb-analytics-101": {
+    "title": "首要流量来源",
+    "domain": "off",
+    "topic": "网站分析",
+    "tags": [
+      "离线模拟",
+      "流量来源",
+      "折线图"
+    ],
+    "summary": "找出 9 月 28 日以来最主要的流量渠道，生成该渠道的趋势图操作。",
+    "source": {
+      "name": "WorkBench",
+      "ref": "WB:analytics/101",
+      "url": "https://github.com/olly-styles/WorkBench/blob/49c7dfd00c03d384ec59ea57374f50b766aa5613/data/processed/tasks_and_outcomes/analytics_tasks_and_outcomes.csv"
+    }
+  },
+  "pub-off-wb-analytics-21": {
+    "title": "参与度与访问量分布",
+    "domain": "off",
+    "topic": "网站分析",
+    "tags": [
+      "离线模拟",
+      "用户参与",
+      "指标分布"
+    ],
+    "summary": "为 11 月 5 日到 21 日的参与用户数和总访问量分别生成分布图操作。",
+    "source": {
+      "name": "WorkBench",
+      "ref": "WB:analytics/21",
+      "url": "https://github.com/olly-styles/WorkBench/blob/49c7dfd00c03d384ec59ea57374f50b766aa5613/data/processed/tasks_and_outcomes/analytics_tasks_and_outcomes.csv"
+    }
+  },
+  "pub-off-wb-analytics-34": {
+    "title": "时长阈值判断",
+    "domain": "off",
+    "topic": "网站分析",
+    "tags": [
+      "离线模拟",
+      "会话时长",
+      "条件判断"
+    ],
+    "summary": "检查 10 月 29 日以来平均会话时长是否超过阈值，仅在满足条件时请求趋势图。",
+    "source": {
+      "name": "WorkBench",
+      "ref": "WB:analytics/34",
+      "url": "https://github.com/olly-styles/WorkBench/blob/49c7dfd00c03d384ec59ea57374f50b766aa5613/data/processed/tasks_and_outcomes/analytics_tasks_and_outcomes.csv"
+    }
+  },
+  "pub-off-wb-analytics-46": {
+    "title": "双指标对照",
+    "domain": "off",
+    "topic": "网站分析",
+    "tags": [
+      "离线模拟",
+      "会话时长",
+      "柱状图"
+    ],
+    "summary": "分别生成平均会话时长和总访问量的柱状图操作，统一使用指定日期范围。",
+    "source": {
+      "name": "WorkBench",
+      "ref": "WB:analytics/46",
+      "url": "https://github.com/olly-styles/WorkBench/blob/49c7dfd00c03d384ec59ea57374f50b766aa5613/data/processed/tasks_and_outcomes/analytics_tasks_and_outcomes.csv"
+    }
+  },
+  "pub-off-wb-calendar-14": {
+    "title": "修改末场会议",
+    "domain": "off",
+    "topic": "日程管理",
+    "tags": [
+      "离线模拟",
+      "日历",
+      "事件更新"
+    ],
+    "summary": "定位 12 月 12 日最后一场活动，提交将其改名为 Machine Learning Chat 的模拟操作。",
+    "source": {
+      "name": "WorkBench",
+      "ref": "WB:calendar/14",
+      "url": "https://github.com/olly-styles/WorkBench/blob/49c7dfd00c03d384ec59ea57374f50b766aa5613/data/processed/tasks_and_outcomes/calendar_tasks_and_outcomes.csv"
+    }
+  },
+  "pub-off-wb-calendar-2": {
+    "title": "取消指定日首场会议",
+    "domain": "off",
+    "topic": "日程管理",
+    "tags": [
+      "离线模拟",
+      "日历",
+      "时间排序"
+    ],
+    "summary": "在给定日历快照中定位 12 月 13 日的第一场会议，仅生成对应的取消操作。",
+    "source": {
+      "name": "WorkBench",
+      "ref": "WB:calendar/2",
+      "url": "https://github.com/olly-styles/WorkBench/blob/49c7dfd00c03d384ec59ea57374f50b766aa5613/data/processed/tasks_and_outcomes/calendar_tasks_and_outcomes.csv"
+    }
+  },
+  "pub-off-wb-calendar-37": {
+    "title": "取消下次主题会议",
+    "domain": "off",
+    "topic": "日程管理",
+    "tags": [
+      "离线模拟",
+      "日历",
+      "主题检索"
+    ],
+    "summary": "按会议主题和当前日期定位下一场董事会会议，提交该场会议的模拟删除请求。",
+    "source": {
+      "name": "WorkBench",
+      "ref": "WB:calendar/37",
+      "url": "https://github.com/olly-styles/WorkBench/blob/49c7dfd00c03d384ec59ea57374f50b766aa5613/data/processed/tasks_and_outcomes/calendar_tasks_and_outcomes.csv"
+    }
+  },
+  "pub-off-wb-calendar-58": {
+    "title": "取消与指定人下次会面",
+    "domain": "off",
+    "topic": "日程管理",
+    "tags": [
+      "离线模拟",
+      "日历",
+      "参与人检索"
+    ],
+    "summary": "根据参与人和未来时间筛选与 Dmitri 的下一次会面，生成取消该事件的操作。",
+    "source": {
+      "name": "WorkBench",
+      "ref": "WB:calendar/58",
+      "url": "https://github.com/olly-styles/WorkBench/blob/49c7dfd00c03d384ec59ea57374f50b766aa5613/data/processed/tasks_and_outcomes/calendar_tasks_and_outcomes.csv"
+    }
+  },
+  "pub-off-wb-email-10": {
+    "title": "清理最近来信",
+    "domain": "off",
+    "topic": "邮件管理",
+    "tags": [
+      "离线模拟",
+      "邮箱",
+      "发件人筛选"
+    ],
+    "summary": "在邮箱快照里找到 Jinsoo 最近发来的一封邮件，给出仅删除这封邮件的模拟操作。",
+    "source": {
+      "name": "WorkBench",
+      "ref": "WB:email/10",
+      "url": "https://github.com/olly-styles/WorkBench/blob/49c7dfd00c03d384ec59ea57374f50b766aa5613/data/processed/tasks_and_outcomes/email_tasks_and_outcomes.csv"
+    }
+  },
+  "pub-off-we-case-atomic-12a0afb408d2": {
+    "title": "逐词首字母",
+    "domain": "off",
+    "topic": "Word",
+    "tags": [
+      "排版",
+      "DOCX",
+      "文本编辑",
+      "英文大小写"
+    ],
+    "summary": "把指定短句中每个英文单词的首字母改为大写，保留其他内容和格式。",
+    "source": {
+      "name": "Microsoft WordEval",
+      "ref": "WE:case-atomic-12a0afb408d2",
+      "url": "https://github.com/microsoft/WordEval/blob/97fbcdad451e1d263810aa671640f7fa682a83e9/wordeval/atomic/cases.jsonl"
+    }
+  },
+  "pub-off-we-case-atomic-769d506530d2": {
+    "title": "下划线颜色",
+    "domain": "off",
+    "topic": "Word",
+    "tags": [
+      "排版",
+      "DOCX",
+      "下划线",
+      "局部样式"
+    ],
+    "summary": "只将目标词下划线设为黄色，确保文档中不相关的文字和排版保持原样。",
+    "source": {
+      "name": "Microsoft WordEval",
+      "ref": "WE:case-atomic-769d506530d2",
+      "url": "https://github.com/microsoft/WordEval/blob/97fbcdad451e1d263810aa671640f7fa682a83e9/wordeval/atomic/cases.jsonl"
+    }
+  },
+  "pub-off-we-case-atomic-7a28778f0ed3": {
+    "title": "删除线清理",
+    "domain": "off",
+    "topic": "Word",
+    "tags": [
+      "排版",
+      "DOCX",
+      "删除线",
+      "局部样式"
+    ],
+    "summary": "移除指定单词的删除线，保留该词的其他样式及文档剩余内容。",
+    "source": {
+      "name": "Microsoft WordEval",
+      "ref": "WE:case-atomic-7a28778f0ed3",
+      "url": "https://github.com/microsoft/WordEval/blob/97fbcdad451e1d263810aa671640f7fa682a83e9/wordeval/atomic/cases.jsonl"
+    }
+  },
+  "pub-off-we-case-atomic-7c183bdcd584": {
+    "title": "引用体例与书目联动",
+    "domain": "off",
+    "topic": "Word",
+    "tags": [
+      "排版",
+      "DOCX",
+      "参考文献",
+      "MLA"
+    ],
+    "summary": "把文档的引用体例切换为 MLA，并同步更新已经显示的参考书目。",
+    "source": {
+      "name": "Microsoft WordEval",
+      "ref": "WE:case-atomic-7c183bdcd584",
+      "url": "https://github.com/microsoft/WordEval/blob/97fbcdad451e1d263810aa671640f7fa682a83e9/wordeval/atomic/cases.jsonl"
+    }
+  },
+  "pub-off-we-case-atomic-833f1cf91549": {
+    "title": "标题样式",
+    "domain": "off",
+    "topic": "Word",
+    "tags": [
+      "排版",
+      "DOCX",
+      "标题样式",
+      "层级"
+    ],
+    "summary": "为目标标题应用 Word 内置的一级标题样式，避免误改普通段落。",
+    "source": {
+      "name": "Microsoft WordEval",
+      "ref": "WE:case-atomic-833f1cf91549",
+      "url": "https://github.com/microsoft/WordEval/blob/97fbcdad451e1d263810aa671640f7fa682a83e9/wordeval/atomic/cases.jsonl"
+    }
+  },
+  "pub-off-we-case-atomic-cdee5ac344a2": {
+    "title": "表格按姓名排序",
+    "domain": "off",
+    "topic": "Word",
+    "tags": [
+      "排版",
+      "DOCX",
+      "表格排序",
+      "表头"
+    ],
+    "summary": "按姓名列的字母顺序升序排列文档表格，保持表头和各行字段的对应关系。",
+    "source": {
+      "name": "Microsoft WordEval",
+      "ref": "WE:case-atomic-cdee5ac344a2",
+      "url": "https://github.com/microsoft/WordEval/blob/97fbcdad451e1d263810aa671640f7fa682a83e9/wordeval/atomic/cases.jsonl"
+    }
+  },
+  "pub-off-ws-cn-154": {
+    "title": "运营模板归类（中）",
+    "domain": "off",
+    "topic": "文件管理",
+    "tags": [
+      "批量分类",
+      "文件夹",
+      "Markdown"
+    ],
+    "summary": "在模拟工作目录建立六个运营模板分类文件夹，归档对应文件并写出分类说明。",
+    "source": {
+      "name": "Workspace-Bench",
+      "ref": "WS:cn/154",
+      "url": "https://huggingface.co/datasets/Workspace-Bench/Workspace-Bench/blob/3491f9eb611eaf3bd6753048d94e0e049c07ad30/task_clean_cn/154/metadata.json"
+    }
+  },
+  "pub-off-ws-en-372": {
+    "title": "临时文档按状态归档",
+    "domain": "off",
+    "topic": "文件管理",
+    "tags": [
+      "批量改名",
+      "状态提取",
+      "日志"
+    ],
+    "summary": "从临时文档正文提取状态和编号，按规则改名、移动文件并生成操作日志。",
+    "source": {
+      "name": "Workspace-Bench",
+      "ref": "WS:en/372",
+      "url": "https://huggingface.co/datasets/Workspace-Bench/Workspace-Bench/blob/3491f9eb611eaf3bd6753048d94e0e049c07ad30/task_clean_en/372/metadata.json"
+    }
+  },
+  "llm-prefix-cache-replay": {
+    "title": "模拟大模型前缀缓存",
+    "domain": "dev",
+    "topic": "推理系统",
+    "tags": [
+      "KV缓存",
+      "轨迹回放",
+      "命中统计"
+    ],
+    "summary": "回放模型请求记录，模拟按块复用的前缀缓存，统计命中情况。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "llm-prefix-cache-replay",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/llm-prefix-cache-replay"
+    }
+  },
+  "parallel-tfidf-search": {
+    "title": "并行文本检索",
+    "domain": "dev",
+    "topic": "性能优化",
+    "tags": [
+      "Python",
+      "TF-IDF",
+      "并行检索"
+    ],
+    "summary": "将单线程文档相似度搜索改为并行实现，同时核对检索结果与运行效率。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "parallel-tfidf-search",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/parallel-tfidf-search"
+    }
+  },
+  "pub-dev-ev-humaneval-146": {
+    "title": "数值首尾筛选",
+    "domain": "dev",
+    "topic": "算法实现",
+    "tags": [
+      "Python",
+      "数组筛选",
+      "数位判断"
+    ],
+    "summary": "实现计数函数，找出大于十且首位和末位数字均为奇数的数组元素。",
+    "source": {
+      "name": "EvalPlus · HumanEval+",
+      "ref": "EV:HumanEval/146",
+      "url": "https://huggingface.co/datasets/evalplus/humanevalplus/blob/d32357cf319e50e9c8d8dab5ea876c72b0fd321b/test.jsonl"
+    }
+  },
+  "pub-dev-ev-humaneval-149": {
+    "title": "字符串筛选与排序",
+    "domain": "dev",
+    "topic": "算法实现",
+    "tags": [
+      "Python",
+      "字符串",
+      "多键排序"
+    ],
+    "summary": "剔除奇数长度的字符串，将其余项先按长度、再按字典序排序，保留重复项。",
+    "source": {
+      "name": "EvalPlus · HumanEval+",
+      "ref": "EV:HumanEval/149",
+      "url": "https://huggingface.co/datasets/evalplus/humanevalplus/blob/d32357cf319e50e9c8d8dab5ea876c72b0fd321b/test.jsonl"
+    }
+  },
+  "pub-dev-ev-humaneval-154": {
+    "title": "循环移位子串",
+    "domain": "dev",
+    "topic": "算法实现",
+    "tags": [
+      "Python",
+      "循环移位",
+      "子串匹配"
+    ],
+    "summary": "判断第二个字符串或其任一循环移位能否作为子串出现在第一个字符串中。",
+    "source": {
+      "name": "EvalPlus · HumanEval+",
+      "ref": "EV:HumanEval/154",
+      "url": "https://huggingface.co/datasets/evalplus/humanevalplus/blob/d32357cf319e50e9c8d8dab5ea876c72b0fd321b/test.jsonl"
+    }
+  },
+  "pub-dev-ev-humaneval-95": {
+    "title": "字典键的大小写",
+    "domain": "dev",
+    "topic": "算法实现",
+    "tags": [
+      "Python",
+      "字典",
+      "边界条件"
+    ],
+    "summary": "检查非空字典的键是否全为同一大小写类型的字符串，处理空字典和混合类型。",
+    "source": {
+      "name": "EvalPlus · HumanEval+",
+      "ref": "EV:HumanEval/95",
+      "url": "https://huggingface.co/datasets/evalplus/humanevalplus/blob/d32357cf319e50e9c8d8dab5ea876c72b0fd321b/test.jsonl"
+    }
+  },
+  "pub-dev-tb-regex-log": {
+    "title": "日志中的 IPv4 与日期",
+    "domain": "dev",
+    "topic": "文本解析",
+    "tags": [
+      "正则表达式",
+      "IPv4",
+      "日志",
+      "日期"
+    ],
+    "summary": "为含合法 IPv4 地址的日志行编写正则，只匹配该行最后一个符合规则的日期。",
+    "source": {
+      "name": "Terminal-Bench 2.0",
+      "ref": "TB:regex-log",
+      "url": "https://github.com/harbor-framework/terminal-bench-2/blob/2fd12b88aafdd04a52c298e3940bcb189f9766d6/regex-log/instruction.md"
+    }
+  },
+  "pub-dev-live-attrs-1319": {
+    "title": "attrs 预初始化与关键字默认值",
+    "domain": "dev",
+    "topic": "缺陷修复",
+    "tags": [
+      "Python",
+      "attrs",
+      "初始化"
+    ],
+    "summary": "修复带默认值的仅关键字字段导致预初始化调用生成错误的问题。",
+    "source": {
+      "name": "SWE-bench-Live",
+      "ref": "python-attrs__attrs-1319",
+      "url": "https://huggingface.co/datasets/SWE-bench-Live/SWE-bench-Live/blob/dab87cb04e8200db52ed385e6cb91af853a29595/data/verified-00000-of-00001.parquet"
+    }
+  },
+  "pub-dev-live-attrs-1320": {
+    "title": "attrs 验证器与字段过滤兼容",
+    "domain": "dev",
+    "topic": "缺陷修复",
+    "tags": [
+      "Python",
+      "attrs",
+      "字段过滤"
+    ],
+    "summary": "修复集合校验器与字段包含或排除过滤器一起使用时的兼容问题。",
+    "source": {
+      "name": "SWE-bench-Live",
+      "ref": "python-attrs__attrs-1320",
+      "url": "https://huggingface.co/datasets/SWE-bench-Live/SWE-bench-Live/blob/dab87cb04e8200db52ed385e6cb91af853a29595/data/verified-00000-of-00001.parquet"
+    }
+  },
+  "pub-dev-live-attrs-1321": {
+    "title": "attrs 子类初始化钩子",
+    "domain": "dev",
+    "topic": "接口扩展",
+    "tags": [
+      "Python",
+      "attrs",
+      "继承"
+    ],
+    "summary": "为派生类提供在 attrs 完成类处理后可用的初始化钩子，支持基类扩展行为。",
+    "source": {
+      "name": "SWE-bench-Live",
+      "ref": "python-attrs__attrs-1321",
+      "url": "https://huggingface.co/datasets/SWE-bench-Live/SWE-bench-Live/blob/dab87cb04e8200db52ed385e6cb91af853a29595/data/verified-00000-of-00001.parquet"
+    }
+  },
+  "pub-dev-live-attrs-1372": {
+    "title": "attrs 组合转换器与可选值",
+    "domain": "dev",
+    "topic": "缺陷修复",
+    "tags": [
+      "Python",
+      "attrs",
+      "类型转换"
+    ],
+    "summary": "修复可选值转换器和管道转换器组合时的报错，兼顾原有调用方式。",
+    "source": {
+      "name": "SWE-bench-Live",
+      "ref": "python-attrs__attrs-1372",
+      "url": "https://huggingface.co/datasets/SWE-bench-Live/SWE-bench-Live/blob/dab87cb04e8200db52ed385e6cb91af853a29595/data/verified-00000-of-00001.parquet"
+    }
+  },
+  "pub-dev-live-attrs-1417": {
+    "title": "attrs 生成器字段变换与继承",
+    "domain": "dev",
+    "topic": "缺陷修复",
+    "tags": [
+      "Python",
+      "attrs",
+      "生成器"
+    ],
+    "summary": "排查字段变换器返回生成器时子类构造参数丢失的回归，恢复继承字段处理。",
+    "source": {
+      "name": "SWE-bench-Live",
+      "ref": "python-attrs__attrs-1417",
+      "url": "https://huggingface.co/datasets/SWE-bench-Live/SWE-bench-Live/blob/dab87cb04e8200db52ed385e6cb91af853a29595/data/verified-00000-of-00001.parquet"
+    }
+  },
+  "pub-dev-live-loguru-1236": {
+    "title": "Loguru 转义标签与反斜杠",
+    "domain": "dev",
+    "topic": "缺陷修复",
+    "tags": [
+      "Python",
+      "Loguru",
+      "日志转义"
+    ],
+    "summary": "修复日志标签前反斜杠的解析问题，区分需要转义的标签与普通文本。",
+    "source": {
+      "name": "SWE-bench-Live",
+      "ref": "delgan__loguru-1236",
+      "url": "https://huggingface.co/datasets/SWE-bench-Live/SWE-bench-Live/blob/dab87cb04e8200db52ed385e6cb91af853a29595/data/verified-00000-of-00001.parquet"
+    }
+  },
+  "pub-dev-live-loguru-1306": {
+    "title": "Loguru 强制颜色与终端兼容",
+    "domain": "dev",
+    "topic": "接口扩展",
+    "tags": [
+      "Python",
+      "Loguru",
+      "终端颜色"
+    ],
+    "summary": "为日志输出增加强制颜色环境变量支持，核对非交互终端下的行为。",
+    "source": {
+      "name": "SWE-bench-Live",
+      "ref": "delgan__loguru-1306",
+      "url": "https://huggingface.co/datasets/SWE-bench-Live/SWE-bench-Live/blob/dab87cb04e8200db52ed385e6cb91af853a29595/data/lite-00000-of-00001.parquet"
+    }
+  },
+  "pub-dev-live-networkx-8013": {
+    "title": "NetworkX 层序遍历与生成器",
+    "domain": "dev",
+    "topic": "缺陷修复",
+    "tags": [
+      "Python",
+      "NetworkX",
+      "广度优先"
+    ],
+    "summary": "处理以生成器传入多个起点时层序遍历重复访问源节点的问题。",
+    "source": {
+      "name": "SWE-bench-Live",
+      "ref": "networkx__networkx-8013",
+      "url": "https://huggingface.co/datasets/SWE-bench-Live/SWE-bench-Live/blob/dab87cb04e8200db52ed385e6cb91af853a29595/data/verified-00000-of-00001.parquet"
+    }
+  },
+  "pub-dev-aider-django": {
+    "title": "Django 提取迁移图遍历方法",
+    "domain": "dev",
+    "topic": "代码重构",
+    "tags": [
+      "Python",
+      "Django",
+      "方法提取"
+    ],
+    "summary": "把迁移图的迭代深度优先遍历提取为顶层函数，更新调用处并保留原有行为。",
+    "source": {
+      "name": "Aider Refactor Benchmark",
+      "ref": "graph_MigrationGraph_iterative_dfs",
+      "url": "https://github.com/Aider-AI/refactor-benchmark/tree/c90dfb67d829f4da2759955a69111fc5f3b0e0fd/refactor-benchmark/graph_MigrationGraph_iterative_dfs"
+    }
+  },
+  "pub-dev-aider-pandas": {
+    "title": "pandas 提取拼接输入清理方法",
+    "domain": "dev",
+    "topic": "代码重构",
+    "tags": [
+      "Python",
+      "pandas",
+      "方法提取"
+    ],
+    "summary": "把拼接数据前清理键和对象的逻辑提取为独立函数，调整方法依赖和引用。",
+    "source": {
+      "name": "Aider Refactor Benchmark",
+      "ref": "concat__Concatenator__clean_keys_and_objs",
+      "url": "https://github.com/Aider-AI/refactor-benchmark/tree/c90dfb67d829f4da2759955a69111fc5f3b0e0fd/refactor-benchmark/concat__Concatenator__clean_keys_and_objs"
+    }
+  },
+  "pub-dev-aider-sklearn": {
+    "title": "scikit-learn 提取特征筛选方法",
+    "domain": "dev",
+    "topic": "代码重构",
+    "tags": [
+      "Python",
+      "scikit-learn",
+      "方法提取"
+    ],
+    "summary": "将文本向量化器中的特征筛选逻辑移出类，改写调用点并保持计算行为。",
+    "source": {
+      "name": "Aider Refactor Benchmark",
+      "ref": "text_CountVectorizer__limit_features",
+      "url": "https://github.com/Aider-AI/refactor-benchmark/tree/c90dfb67d829f4da2759955a69111fc5f3b0e0fd/refactor-benchmark/text_CountVectorizer__limit_features"
+    }
+  },
+  "pub-dev-swt-django-14089": {
+    "title": "Django 有序集合反向迭代回归测试",
+    "domain": "dev",
+    "topic": "回归测试",
+    "tags": [
+      "Python",
+      "Django",
+      "有序集合"
+    ],
+    "summary": "编写能区分修复前后版本的测试，用例覆盖对有序集合进行反向迭代。",
+    "source": {
+      "name": "SWT-Bench Verified",
+      "ref": "django__django-14089",
+      "url": "https://huggingface.co/datasets/eth-sri/SWT-bench_Verified_bm25_27k_zsp/blob/70675e4c5e43093a3e5e60cf6128f9757471ab40/data/test-00000-of-00001.parquet"
+    }
+  },
+  "pub-dev-swt-django-10999": {
+    "title": "Django 负时长解析回归测试",
+    "domain": "dev",
+    "topic": "回归测试",
+    "tags": [
+      "Python",
+      "Django",
+      "时间解析"
+    ],
+    "summary": "为负时长解析问题编写回归用例，验证旧版失败且修复后的实现通过。",
+    "source": {
+      "name": "SWT-Bench Verified",
+      "ref": "django__django-10999",
+      "url": "https://huggingface.co/datasets/eth-sri/SWT-bench_Verified_bm25_27k_zsp/blob/70675e4c5e43093a3e5e60cf6128f9757471ab40/data/test-00000-of-00001.parquet"
+    }
+  },
+  "bike-rebalance": {
+    "title": "共享单车再平衡",
+    "domain": "mat",
+    "topic": "运输优化",
+    "tags": [
+      "共享单车",
+      "站点调度",
+      "路线规划"
+    ],
+    "summary": "为夜间再平衡安排各站点的取放数量和调运路线，同时满足车辆与站点约束。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "bike-rebalance",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/bike-rebalance"
+    }
+  },
+  "exam-block-sequencing": {
+    "title": "考试区块排序",
+    "domain": "mat",
+    "topic": "排程优化",
+    "tags": [
+      "排考",
+      "冲突约束",
+      "时间分配"
+    ],
+    "summary": "把给定考试区块分配到可用时段，权衡学生连续考试和时间冲突等排程限制。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "exam-block-sequencing",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/exam-block-sequencing"
+    }
+  },
+  "manufacturing-fjsp-optimization": {
+    "title": "柔性车间排产",
+    "domain": "mat",
+    "topic": "排程优化",
+    "tags": [
+      "柔性作业车间",
+      "工序",
+      "设备分配"
+    ],
+    "summary": "在可选生产线和机器之间分配工序，满足前后顺序与资源互斥并缩短完工时间。",
+    "source": {
+      "name": "BenchFlow SkillsBench",
+      "ref": "manufacturing-fjsp-optimization",
+      "url": "https://github.com/benchflow-ai/skillsbench/tree/55bfe693f2a19f6b2f29aca3f54fe98b9d994668/tasks/manufacturing-fjsp-optimization"
+    }
+  },
+  "pub-mat-aime-1984-p1": {
+    "title": "等差数列偶数项求和",
+    "domain": "mat",
+    "topic": "代数证明",
+    "tags": [
+      "等差数列",
+      "线性组合",
+      "证明证书"
+    ],
+    "summary": "由公差与总和条件证明偶数项之和，提交可用有理数运算验证的线性组合。",
+    "source": {
+      "name": "miniF2F",
+      "ref": "MF:aime_1984_p1",
+      "url": "https://github.com/facebookresearch/miniF2F/blob/e4f113090ad82d64f8ce064d2f55b613a9b6bded/informal/test/aime_1984_p1.json"
+    }
+  },
+  "pub-mat-induction-12dvd4expnp1p20": {
+    "title": "指数表达式的整除证明",
+    "domain": "mat",
+    "topic": "数学归纳法",
+    "tags": [
+      "整除",
+      "递推",
+      "证明证书"
+    ],
+    "summary": "为指数表达式的整除命题给出初始整数见证和归纳递推系数。",
+    "source": {
+      "name": "miniF2F",
+      "ref": "MF:induction_12dvd4expnp1p20",
+      "url": "https://github.com/facebookresearch/miniF2F/blob/e4f113090ad82d64f8ce064d2f55b613a9b6bded/informal/test/induction_12dvd4expnp1p20.json"
+    }
+  },
+  "pub-mat-mathd-algebra-43": {
+    "title": "直线横截距证明",
+    "domain": "mat",
+    "topic": "代数证明",
+    "tags": [
+      "直线",
+      "截距",
+      "证明证书"
+    ],
+    "summary": "根据两点确定直线的横截距，用两组线性组合证书验证结论。",
+    "source": {
+      "name": "miniF2F",
+      "ref": "MF:mathd_algebra_43",
+      "url": "https://github.com/facebookresearch/miniF2F/blob/e4f113090ad82d64f8ce064d2f55b613a9b6bded/informal/valid/mathd_algebra_43.json"
+    }
+  },
+  "pub-mat-nl-180744128": {
+    "title": "玉米运输的车辆配置",
+    "domain": "mat",
+    "topic": "线性规划",
+    "tags": [
+      "运输建模",
+      "连续变量",
+      "最小化"
+    ],
+    "summary": "将玉米运量与两种车辆的比例要求转成线性约束，求模型中的最小车辆总量。",
+    "source": {
+      "name": "NL4Opt",
+      "ref": "NL:test/-180744128",
+      "url": "https://github.com/nl4opt/nl4opt-competition/blob/49f1e0d66b7fdcd33305a7f281c2a7c13f5620ea/generation_data/test.jsonl"
+    }
+  },
+  "pub-mat-nl-2015083686": {
+    "title": "有限人手下的运沙量",
+    "domain": "mat",
+    "topic": "线性规划",
+    "tags": [
+      "资源分配",
+      "连续变量",
+      "最大化"
+    ],
+    "summary": "根据装卸人手和大小容器的数量、比例约束，建立最大运沙量模型。",
+    "source": {
+      "name": "NL4Opt",
+      "ref": "NL:test/-2015083686",
+      "url": "https://github.com/nl4opt/nl4opt-competition/blob/49f1e0d66b7fdcd33305a7f281c2a7c13f5620ea/generation_data/test.jsonl"
+    }
+  },
+  "pub-mat-nl-38093970": {
+    "title": "双工厂工时优化",
+    "domain": "mat",
+    "topic": "线性规划",
+    "tags": [
+      "工时分配",
+      "连续变量",
+      "最小化"
+    ],
+    "summary": "在原料上限与两种产品的最低产量要求下，求两座工厂的最短总运行时间。",
+    "source": {
+      "name": "NL4Opt",
+      "ref": "NL:test/-38093970",
+      "url": "https://github.com/nl4opt/nl4opt-competition/blob/49f1e0d66b7fdcd33305a7f281c2a7c13f5620ea/generation_data/test.jsonl"
+    }
+  },
+  "pub-mat-nl741805703": {
+    "title": "灯具生产利润优化",
+    "domain": "mat",
+    "topic": "线性规划",
+    "tags": [
+      "产量规划",
+      "连续变量",
+      "最大化"
+    ],
+    "summary": "将两种灯具的最低需求、产能和合同限制写成线性模型，求最大利润方案。",
+    "source": {
+      "name": "NL4Opt",
+      "ref": "NL:test/741805703",
+      "url": "https://github.com/nl4opt/nl4opt-competition/blob/49f1e0d66b7fdcd33305a7f281c2a7c13f5620ea/generation_data/test.jsonl"
+    }
+  },
+  "pub-mat-tp-10": {
+    "title": "Dallas → Indianapolis",
+    "domain": "mat",
+    "topic": "旅行规划",
+    "tags": [
+      "预算约束",
+      "航班",
+      "住宿"
+    ],
+    "summary": "从离线快照规划达拉斯往返印第安纳波利斯的三天行程，交通、住宿和餐饮合计不超过 1300 美元。",
+    "source": {
+      "name": "TravelPlanner",
+      "ref": "TP:test/10",
+      "url": "https://huggingface.co/datasets/osunlp/TravelPlanner/blob/c0edcef5486863c597a7a070c0fa1860430c6343/test.csv"
+    }
+  },
+  "pub-mat-tp-2": {
+    "title": "Washington → Tampa",
+    "domain": "mat",
+    "topic": "旅行规划",
+    "tags": [
+      "预算约束",
+      "航班",
+      "住宿"
+    ],
+    "summary": "在 1800 美元预算内安排华盛顿往返坦帕的三日游，按时段选择航班、住宿、餐厅和景点。",
+    "source": {
+      "name": "TravelPlanner",
+      "ref": "TP:test/2",
+      "url": "https://huggingface.co/datasets/osunlp/TravelPlanner/blob/c0edcef5486863c597a7a070c0fa1860430c6343/test.csv"
+    }
+  },
+  "pub-mat-tp-74": {
+    "title": "Las Vegas → Minneapolis",
+    "domain": "mat",
+    "topic": "旅行规划",
+    "tags": [
+      "预算约束",
+      "航班",
+      "住宿"
+    ],
+    "summary": "使用给定的航班和食宿列表，规划拉斯维加斯至明尼阿波利斯三日往返，预算 1500 美元。",
+    "source": {
+      "name": "TravelPlanner",
+      "ref": "TP:test/74",
+      "url": "https://huggingface.co/datasets/osunlp/TravelPlanner/blob/c0edcef5486863c597a7a070c0fa1860430c6343/test.csv"
+    }
+  },
+  "pub-mat-tp-8": {
+    "title": "Denver → Medford",
+    "domain": "mat",
+    "topic": "旅行规划",
+    "tags": [
+      "预算约束",
+      "航班",
+      "住宿"
+    ],
+    "summary": "为丹佛出发的单人行程安排梅德福两晚住宿、五餐和景点，核对往返时刻与 1700 美元上限。",
+    "source": {
+      "name": "TravelPlanner",
+      "ref": "TP:test/8",
+      "url": "https://huggingface.co/datasets/osunlp/TravelPlanner/blob/c0edcef5486863c597a7a070c0fa1860430c6343/test.csv"
+    }
+  },
+  "pub-mat-tp-9": {
+    "title": "Charleston → New York",
+    "domain": "mat",
+    "topic": "旅行规划",
+    "tags": [
+      "预算约束",
+      "航班",
+      "住宿"
+    ],
+    "summary": "用快照数据安排查尔斯顿往返纽约的三天旅行，在 1700 美元内兼顾餐馆、住宿和航班约束。",
+    "source": {
+      "name": "TravelPlanner",
+      "ref": "TP:test/9",
+      "url": "https://huggingface.co/datasets/osunlp/TravelPlanner/blob/c0edcef5486863c597a7a070c0fa1860430c6343/test.csv"
+    }
+  },
+  "video-multicam": {
+    "title": "双机位切换与主录音锁定",
+    "domain": "med",
+    "topic": "多机位剪辑",
+    "tags": [
+      "视频剪辑",
+      "镜头切换",
+      "主录音"
+    ],
+    "summary": "在两台同步机位间按要求切换画面，全程使用主机位的连续原声。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-multicam",
+      "url": "cards/video-multicam.md"
+    }
+  },
+  "video-duck": {
+    "title": "对白闪避与双声道混音",
+    "domain": "med",
+    "topic": "音频混音",
+    "tags": [
+      "视频剪辑",
+      "配乐",
+      "音量闪避",
+      "双声道"
+    ],
+    "summary": "仅在指定区间混入第二路音频，同时压低第一路增益，保留双声道和原时长。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-duck",
+      "url": "cards/video-duck.md"
+    }
+  },
+  "video-jump": {
+    "title": "非整秒跳剪与音画对齐",
+    "domain": "med",
+    "topic": "精确剪辑",
+    "tags": [
+      "视频剪辑",
+      "跳剪",
+      "音画同步"
+    ],
+    "summary": "截取三个含小数秒边界的片段，按顺序无缝拼接并保持音画切点一致。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-jump",
+      "url": "cards/video-jump.md"
+    }
+  },
+  "video-pip": {
+    "title": "画中画角落切换",
+    "domain": "med",
+    "topic": "画面合成",
+    "tags": [
+      "视频剪辑",
+      "画中画",
+      "位置切换"
+    ],
+    "summary": "把同步副机位缩放后叠加到主画面，在指定时间从左上角切换至右下角。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-pip",
+      "url": "cards/video-pip.md"
+    }
+  },
+  "video-channels": {
+    "title": "分轨录音重组",
+    "domain": "med",
+    "topic": "声道处理",
+    "tags": [
+      "视频剪辑",
+      "分轨",
+      "立体声"
+    ],
+    "summary": "从两个机位各取一个指定声道，按目标增益重组为新的左右声道。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-channels",
+      "url": "cards/video-channels.md"
+    }
+  },
+  "video-pan": {
+    "title": "关键帧横移与方形裁切",
+    "domain": "med",
+    "topic": "画面裁切",
+    "tags": [
+      "视频剪辑",
+      "动态裁切",
+      "逐帧平移"
+    ],
+    "summary": "依照给定帧号与位置关系移动方形取景窗口，保持原始高度和像素尺寸。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-pan",
+      "url": "cards/video-pan.md"
+    }
+  },
+  "video-dissolve": {
+    "title": "交叉溶解与声音交叠",
+    "domain": "med",
+    "topic": "转场",
+    "tags": [
+      "视频剪辑",
+      "交叉溶解",
+      "音频淡化"
+    ],
+    "summary": "将两段素材重叠一秒，按相同时间区间完成画面线性溶解与声音交叉淡化。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-dissolve",
+      "url": "cards/video-dissolve.md"
+    }
+  },
+  "video-freeze": {
+    "title": "定帧插入与静音补位",
+    "domain": "med",
+    "topic": "精确剪辑",
+    "tags": [
+      "视频剪辑",
+      "定格",
+      "静音插入"
+    ],
+    "summary": "在指定帧后插入一秒静止画面和静音，再从原切点接续全部后续内容。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-freeze",
+      "url": "cards/video-freeze.md"
+    }
+  },
+  "video-split": {
+    "title": "左右分屏与独立声道",
+    "domain": "med",
+    "topic": "画面合成",
+    "tags": [
+      "视频剪辑",
+      "分屏",
+      "声道路由"
+    ],
+    "summary": "把两路完整画面并排放置，分别将两台机位的指定声音送入左右声道。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-split",
+      "url": "cards/video-split.md"
+    }
+  },
+  "video-jcut": {
+    "title": "声音先入的 J 型剪辑",
+    "domain": "med",
+    "topic": "转场",
+    "tags": [
+      "视频剪辑",
+      "J型剪辑",
+      "声画分离"
+    ],
+    "summary": "让下一机位的声音比对应画面提前进入，分别控制切点且不叠加音轨。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-jcut",
+      "url": "cards/video-jcut.md"
+    }
+  },
+  "video-reverse": {
+    "title": "局部倒放与声音反转",
+    "domain": "med",
+    "topic": "精确剪辑",
+    "tags": [
+      "视频剪辑",
+      "倒放",
+      "音画同步"
+    ],
+    "summary": "仅反转指定时间段内的画面和音频，保持首尾片段的原始顺序。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-reverse",
+      "url": "cards/video-reverse.md"
+    }
+  },
+  "video-speed": {
+    "title": "变速抽帧与保调配音",
+    "domain": "med",
+    "topic": "变速处理",
+    "tags": [
+      "视频剪辑",
+      "抽帧",
+      "音高保持"
+    ],
+    "summary": "将中段压缩为一半时长，按规则保留画帧并保持声音音高，首尾维持原速。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-speed",
+      "url": "cards/video-speed.md"
+    }
+  },
+  "video-redact": {
+    "title": "移动遮挡与双区间消音",
+    "domain": "med",
+    "topic": "隐私保护",
+    "tags": [
+      "视频剪辑",
+      "动态遮挡",
+      "消音"
+    ],
+    "summary": "按给定轨迹逐帧覆盖移动区域，同时对两个指定时间段的双声道消音。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-redact",
+      "url": "cards/video-redact.md"
+    }
+  },
+  "video-wipe": {
+    "title": "水平擦除与延后切声",
+    "domain": "med",
+    "topic": "转场",
+    "tags": [
+      "视频剪辑",
+      "水平擦除",
+      "延后切声"
+    ],
+    "summary": "按帧从左侧逐步揭示第二机位的画面，在擦除完成时才切换音频。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-wipe",
+      "url": "cards/video-wipe.md"
+    }
+  },
+  "video-mosaic": {
+    "title": "四宫格与错时回放",
+    "domain": "med",
+    "topic": "画面合成",
+    "tags": [
+      "视频剪辑",
+      "四宫格",
+      "镜像",
+      "倒放"
+    ],
+    "summary": "以两段素材组合四格画面，分别处理镜像和反向播放，保留主机位声音。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-mosaic",
+      "url": "cards/video-mosaic.md"
+    }
+  },
+  "video-mono": {
+    "title": "单声道修复与增益匹配",
+    "domain": "med",
+    "topic": "声道处理",
+    "tags": [
+      "视频剪辑",
+      "单声道",
+      "增益"
+    ],
+    "summary": "按时间选取不同机位的可用声道，匹配增益后复制到左右输出并保持同步。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-mono",
+      "url": "cards/video-mono.md"
+    }
+  },
+  "video-loop": {
+    "title": "无缝重复与交替镜像",
+    "domain": "med",
+    "topic": "片段组接",
+    "tags": [
+      "视频剪辑",
+      "循环",
+      "镜像"
+    ],
+    "summary": "将同一片段连同声音重复三次，仅对中间一次的画面做水平翻转。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-loop",
+      "url": "cards/video-loop.md"
+    }
+  },
+  "video-fade": {
+    "title": "错峰淡入淡出",
+    "domain": "med",
+    "topic": "转场",
+    "tags": [
+      "视频剪辑",
+      "淡入淡出",
+      "音量包络"
+    ],
+    "summary": "按各自长度安排画面黑场过渡和音频线性淡化，核对不同的起止时间。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-fade",
+      "url": "cards/video-fade.md"
+    }
+  },
+  "video-vertical": {
+    "title": "竖屏双层背景合成",
+    "domain": "med",
+    "topic": "画面合成",
+    "tags": [
+      "视频剪辑",
+      "横转竖",
+      "前景",
+      "背景"
+    ],
+    "summary": "制作竖屏双层画面，背景由中央裁切后拉伸去色，完整彩色前景居中显示。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-vertical",
+      "url": "cards/video-vertical.md"
+    }
+  },
+  "video-delay": {
+    "title": "单侧延时与尾部截断",
+    "domain": "med",
+    "topic": "声道处理",
+    "tags": [
+      "视频剪辑",
+      "单侧延迟",
+      "静音补位"
+    ],
+    "summary": "仅延后右声道，开头补静音、末尾截去溢出，保持左声道和总时长。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-delay",
+      "url": "cards/video-delay.md"
+    }
+  },
+  "video-key": {
+    "title": "亮度抠像与双轨叠加",
+    "domain": "med",
+    "topic": "画面合成",
+    "tags": [
+      "视频剪辑",
+      "亮度抠像",
+      "双轨混音"
+    ],
+    "summary": "按照亮度阈值逐像素合成两个同步机位，处理色度遮罩并等量混合两路声音。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-key",
+      "url": "cards/video-key.md"
+    }
+  },
+  "video-frequency": {
+    "title": "按音高筛选镜头",
+    "domain": "med",
+    "topic": "自动剪辑",
+    "tags": [
+      "视频剪辑",
+      "频率检测",
+      "素材筛选"
+    ],
+    "summary": "识别左声道每秒的主频，按频率区间筛选整秒片段，保留双声道和时间顺序。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-frequency",
+      "url": "cards/video-frequency.md"
+    }
+  },
+  "video-patch": {
+    "title": "备机补帧与局部录音修复",
+    "domain": "med",
+    "topic": "多机位剪辑",
+    "tags": [
+      "视频剪辑",
+      "备机补帧",
+      "录音修复"
+    ],
+    "summary": "用同步备机替换两段指定画帧，独立修补主机右声道的局部录音。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-patch",
+      "url": "cards/video-patch.md"
+    }
+  },
+  "video-grade": {
+    "title": "分段调色与局部黑白",
+    "domain": "med",
+    "topic": "色彩处理",
+    "tags": [
+      "视频剪辑",
+      "YUV",
+      "调色",
+      "黑白"
+    ],
+    "summary": "分段执行去色、亮度反转和色度通道交换，检查每个区间的颜色变化。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-grade",
+      "url": "cards/video-grade.md"
+    }
+  },
+  "video-echo": {
+    "title": "延时回声与干湿声比例",
+    "domain": "med",
+    "topic": "音频效果",
+    "tags": [
+      "视频剪辑",
+      "回声",
+      "延迟",
+      "干湿混合"
+    ],
+    "summary": "将原声与两份不同延迟的副本按比例混合，保持声道分离并截去超出时长的尾音。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-echo",
+      "url": "cards/video-echo.md"
+    }
+  },
+  "video-conform": {
+    "title": "按帧号套底与多源拼接",
+    "domain": "med",
+    "topic": "精确剪辑",
+    "tags": [
+      "视频剪辑",
+      "CSV",
+      "套底",
+      "帧号"
+    ],
+    "summary": "按剪辑表的行序和帧号从多个来源取材，在指定帧边界同步拼接声音与画面。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-conform",
+      "url": "cards/video-conform.md"
+    }
+  },
+  "video-promo": {
+    "title": "方形宣传片与片尾混音",
+    "domain": "med",
+    "topic": "宣传片制作",
+    "tags": [
+      "视频剪辑",
+      "方形裁切",
+      "镜像",
+      "音频混音"
+    ],
+    "summary": "从两个机位选择不同区域，拼成方形预告片并完成指定的片尾画面和声音过渡。",
+    "source": {
+      "name": "薯大师自制 · 视频专项",
+      "ref": "video-promo",
+      "url": "cards/video-promo.md"
+    }
+  },
+  "field-rough": {
+    "title": "口播精剪与废片剔除",
+    "domain": "med",
+    "topic": "口播精剪",
+    "tags": [
+      "视频剪辑",
+      "口播",
+      "废片剔除",
+      "口误",
+      "长停顿"
+    ],
+    "summary": "对照定稿从多次录制中选出正确语句，删掉试音、口误和重录，保留自然停顿与同步原声。",
+    "source": {
+      "name": "薯大师自制 · 视频实务",
+      "ref": "field-rough",
+      "url": "cards/field-rough.md"
+    }
+  },
+  "field-captions": {
+    "title": "校对与重排可关闭字幕",
+    "domain": "med",
+    "topic": "字幕校对",
+    "tags": [
+      "视频剪辑",
+      "口播",
+      "中文字幕",
+      "SRT",
+      "时间轴"
+    ],
+    "summary": "依据定稿纠正已有字幕的错字与时间偏差，按意群重排并封装为可关闭的中文字幕轨。",
+    "source": {
+      "name": "薯大师自制 · 视频实务",
+      "ref": "field-captions",
+      "url": "cards/field-captions.md"
+    }
+  },
+  "field-mix": {
+    "title": "讲解配乐与动态平衡",
+    "domain": "med",
+    "topic": "音频混音",
+    "tags": [
+      "视频剪辑",
+      "口播",
+      "人声",
+      "配乐",
+      "动态平衡"
+    ],
+    "summary": "为讲解视频配乐，说话时让音乐退到人声之后，空隙自然抬升，片尾平滑收声。",
+    "source": {
+      "name": "薯大师自制 · 视频实务",
+      "ref": "field-mix",
+      "url": "cards/field-mix.md"
+    }
+  },
+  "field-privacy": {
+    "title": "移动录屏隐私处理",
+    "domain": "med",
+    "topic": "隐私保护",
+    "tags": [
+      "视频剪辑",
+      "录屏",
+      "脱敏",
+      "动态遮挡"
+    ],
+    "summary": "跟踪录屏中短暂出现或移动的手机号和核销码并全程遮挡，保留界面其余细节。",
+    "source": {
+      "name": "薯大师自制 · 视频实务",
+      "ref": "field-privacy",
+      "url": "cards/field-privacy.md"
+    }
+  }
+}

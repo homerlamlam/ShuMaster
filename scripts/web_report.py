@@ -150,6 +150,8 @@ def summary(folder, audit=None):
         agent_metrics=audit.get("agent_metrics", {}),
         report=str(folder / "index.html"),
         benchmark_started=False,
+        question_bank=str(folder / "questions.html"),
+        public_questions=len(papers.question_bank.ITEMS),
         next_steps=[
             "【回复末尾必带】说明已核实的问题和估算局限"
             "（optimization_summary.value_summary），"
@@ -158,7 +160,9 @@ def summary(folder, audit=None):
             "可逆停用重复/闲置个人 Skill（随时可 restore 还原）",
             "【回复末尾必带】自然告知用户："
             "如需验证实际干活效果，可继续进行开关 Skill 的详细配对跑分"
-            "（开跑前会先说明卷型、题数与预计用量并确认）",
+            "（指定 Skill、领域或直接描述实际任务，也可复测保存的试卷）。"
+            "按 AGENTS.md 从 doctor.py questions 检索，先展示题面与来源，"
+            "允许换题、保存和停止。开跑前说明题数、用量和风险并单独确认。",
             "【回复末尾必带】自然告知用户："
             "也可以针对某一个具体 Skill 进行针对性跑分"
             "（使用 --skill <名称> 指定，"

@@ -111,14 +111,16 @@ def check_skill_arm(cfg, arm, names, count, evidence=None):
     )
     if not cfg.get("skill"):
         return
-    require(count == 1, "Could not isolate --skill: expected exactly one enabled Skill")
-    target = skill_choice.resolve(cfg["skill"], names)
+    selected = skill_choice.group(cfg["skill"])
+    require(count == len(selected), "Could not isolate the selected Skill set")
+    targets = skill_choice.group(skill_choice.resolve_group(cfg["skill"], names))
+    require(sorted(targets) == sorted(names), "Unexpected Skill inventory")
     # Codex verifies exact file paths and injection aliases against catalog.json.
     if evidence and cfg["provider"] != "codex":
         for key in ("injected", "confirmed"):
-            allowed = {target}
+            allowed = set(targets)
             if key == "confirmed":
-                allowed.add(target.split(":", 1)[-1])
+                allowed.update(n.split(":", 1)[-1] for n in targets)
             require(
                 all(name in allowed for name in evidence.get(key, [])),
                 "Unexpected Skill access outside --skill",

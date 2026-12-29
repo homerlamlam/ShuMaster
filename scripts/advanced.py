@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 import bench
 import platform_utils
+import skill_choice
 from local_io import read_json as read
 from local_io import write_json as save
 from skill_evidence import (
@@ -47,7 +48,7 @@ def stage(root, skill="", *, resume=False):
     # Never accept a smaller shared fallback after seeing a fuller inventory.
     seen = Counter()
     reason = ""
-    target = None
+    targets = {}
     for delay in (0, 1, 3):
         if delay:
             print(
@@ -76,9 +77,13 @@ def stage(root, skill="", *, resume=False):
             )
             continue
         if skill:
-            target = bench.select_skill(skills, skill)
+            requested = skill_choice.group(skill)
+            chosen = [bench.select_skill(skills, n) for n in requested]
+            targets = {Path(t["path"]): t for t in chosen}
+            if len(targets) != len(requested):
+                raise ValueError("Repeated Codex Skill through different aliases")
             flags["on"] = common + bench.override(
-                s for s in skills if s["name"] != target["name"]
+                s for s in skills if Path(s["path"]) not in targets
             )
             try:
                 skills = bench.list_skills(root / "on", flags["on"])
@@ -87,7 +92,7 @@ def stage(root, skill="", *, resume=False):
                 continue
             filtered = Counter((s["path"], s["name"]) for s in skills)
             seen |= filtered
-            if filtered != expected or not bench.only_target(skills, target):
+            if filtered != expected or not bench.only_target(skills, chosen):
                 reason = "Codex did not isolate the selected skill"
                 continue
         wanted = bench.visible_paths(skills)
@@ -95,8 +100,8 @@ def stage(root, skill="", *, resume=False):
     else:
         raise ValueError(f"{reason} after 3 attempts")
     catalog = [{"path": str(f), "sha256": file_hash(f)} for f in sorted(wanted)]
-    if target:
-        catalog[0].update(target)
+    for row in catalog:
+        row.update(targets.get(Path(row["path"]), {}))
     if resume:
         if read(root / "flags.json") != flags or read(root / "catalog.json") != catalog:
             raise ValueError("Codex skills or flags changed. Use a new id.")
