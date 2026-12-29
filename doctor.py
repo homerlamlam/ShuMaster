@@ -359,12 +359,17 @@ def _run_status(parser, args, progress):
 def _library(args):
     import papers
     import question_bank as bank
+    import web_report
 
     if args.action == "saved":
         if not args.id:
             return dict(papers=list(bank.saved()))
         spec = bank.load(args.id)
-        return dict(paper=spec, preview=papers.preview(spec["chosen"]))
+        chosen = spec["chosen"]
+        return dict(
+            paper=spec, preview=papers.preview(chosen),
+            **web_report.paper_review(chosen, profile=spec["profile"]),
+        )
     keys = None
     if args.tasks is not None:
         keys = bank.checked([t.strip() for t in args.tasks.split(",")])
@@ -380,13 +385,18 @@ def _library(args):
         return dict(count=len(rows), total=len(bank.ITEMS), questions=rows)
     groups = bank.tiers(keys)
     chosen = groups[args.tier or "full"]
-    result = dict(tiers={k: papers.preview(v) for k, v in groups.items()},
-                  preview=papers.preview(chosen),
-                  questions=[bank.question(k) for k in chosen])
+    result = dict(
+        tiers={k: papers.preview(v) for k, v in groups.items()},
+        preview=papers.preview(chosen),
+    )
     if args.save or args.draft:
         spec = bank.store(chosen, args.title or "自选试卷", saved=args.save)
-        result.update(profile=spec["profile"], title=spec["title"], saved=args.save,
-                      path=str(bank.path(spec["profile"])))
+        result.update(profile=spec["profile"], title=spec["title"])
+    result.update(
+        web_report.paper_review(
+            chosen, groups=None if args.tier else groups, profile=result.get("profile")
+        )
+    )
     return result
 
 

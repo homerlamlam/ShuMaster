@@ -85,6 +85,77 @@ class QuestionBankTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 papers.path("saved-../../foo")
 
+    def test_process_skill_does_not_imply_a_coding_benchmark(self):
+        import skill_match
+
+        for name in ("using-superpowers", "suite:using-superpowers", "brainstorming"):
+            match = skill_match.match_skill(dict(name=name, group="个人"))
+            self.assertEqual((match["fit"], match["forms"]), ("低", []))
+        unrelated = skill_match.match_skill(dict(name="helper", plugin="superpowers"))
+        self.assertNotIn("dev", unrelated["forms"])
+        coding = skill_match.match_skill(dict(name="debugging", plugin="superpowers"))
+        self.assertIn("dev", coding["forms"])
+
+    def test_office_review_distinguishes_candidates_tiers_and_one_time_paper(self):
+        import doctor
+
+        def library(*args):
+            return doctor._library(doctor._parse_args(list(args))[1])
+
+        ids = (
+            "xlsx-recover-data,sales-pivot-analysis,pub-off-sb-pdf-excel-diff,"
+            "offer-letter-generator,exceltable-in-ppt"
+        )
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(bank, "STORE", Path(tmp)),
+        ):
+            review = library("compose", "--tasks", ids)
+            self.assertEqual(review["domain_counts"], {"off": 29})
+            self.assertEqual(review["preview"]["answers"], 10)
+            self.assertEqual(review["preview"]["probes"], 2)
+            self.assertEqual(
+                review["tier_choices"],
+                [
+                    dict(tiers=["light"], numbers=[1, 2, 3]),
+                    dict(tiers=["medium", "full"], numbers=[1, 2, 3, 4, 5]),
+                ],
+            )
+            rows = review["questions"]
+            self.assertEqual([r["number"] for r in rows], [1, 2, 3, 4, 5])
+            self.assertEqual([r["id"] for r in rows], ids.split(","))
+            self.assertEqual(rows[2]["source"]["ref"], "SB:pdf-excel-diff")
+            for row in rows:
+                self.assertEqual(row["domain_title"], papers.title("off"))
+                self.assertTrue(row["topic"] and row["tags"] and row["summary"])
+                self.assertTrue((papers.BASE / row["card"]).is_file())
+            self.assertIn("全部可用 Skill", "".join(review["next_steps"]))
+            self.assertFalse(list(Path(tmp).iterdir()))
+            draft = library("compose", "--tasks", ids, "--draft")
+            self.assertNotIn("tier_choices", draft)
+            self.assertIn("暂不运行", "".join(draft["next_steps"]))
+            self.assertFalse(draft["saved"])
+            self.assertEqual(library("saved")["papers"], [])
+            reopened = library("saved", "--id", draft["profile"])
+            self.assertEqual(reopened["questions"], rows)
+            self.assertEqual(reopened["path"], draft["path"])
+            self.assertNotIn("tier_choices", reopened)
+            self.assertFalse(reopened["saved"])
+            reduced = library("compose", "--tasks", ids, "--tier", "light")
+            self.assertEqual(reduced["questions"], rows[:3])
+            self.assertNotIn("tier_choices", reduced)
+            repeated = library(
+                "compose", "--tasks",
+                "exceltable-in-ppt,pptx-reference-formatting,offer-letter-generator",
+            )
+            self.assertEqual(
+                repeated["tier_choices"],
+                [
+                    dict(tiers=["light", "medium"], numbers=[1, 3]),
+                    dict(tiers=["full"], numbers=[1, 2, 3]),
+                ],
+            )
+
     def test_group_is_enforced(self):
         args = run30.parse_args(["check", "--skill", "a", "--skill", "b"])
         self.assertEqual(args.skill, "a,b")

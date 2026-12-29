@@ -18,6 +18,8 @@ https://github.com/homerlamlam/ShuMaster Please run a static Skill audit on my m
 
 The scanner writes reports and cache files locally. It needs no API key, makes no model calls, uploads no sessions and leaves your Skills untouched. It uses a sparse clone by default.
 
+After the audit, reply ① to review cleanup suggestions, ② to choose benchmark tasks or ③ to stop. You can also describe what you need in your own words.
+
 **Paired benchmarks consume model credits.** Before starting, your agent will ask you to confirm the model, reasoning effort, task suite, estimated usage and local execution risks.
 
 <details>
@@ -43,9 +45,9 @@ In the same chat, name a Skill, pick a domain or describe the last task you had 
 
 The [159 public tasks](method/questions.json) combine the 128 tasks in the original eight-domain suite with 31 additional video tasks. Media searches include 35 video tasks and five English transcription samples. Each entry includes a specialty, tags, a summary and a reference to the original source or ShuMaster task.
 
-1. Review the suggested Skills, pick your own subset or include the whole available catalog. Choose a light, medium or full selection from relevant tasks only. Review prompts and sources, then add, remove or replace tasks. The agent explains gaps in coverage.
+1. Review the suggested Skills, pick your own subset or include the whole available catalog. Choose a light, medium or full selection from relevant tasks only. Identical task lists appear together. Choosing the full paper leaves your Skill selection unchanged. Review numbered prompts, sources and selection reasons, then add, remove or replace tasks. The agent explains gaps in coverage.
 2. Save the final paper locally to repeat the same ordered tasks with a different model or Skill set. Each run requires fresh confirmation of settings, usage and risks.
-3. These examples retrieve, preview or save tasks without making a benchmark model call.
+3. If you defer a one-time run, keep the checkout and draft ID. Use `doctor.py saved --id <draft-id>` in that checkout to review the paper again. These examples retrieve, preview or save tasks without making a benchmark model call.
 
 ```bash
 python -B -X utf8 doctor.py questions --domain med --query "口播"

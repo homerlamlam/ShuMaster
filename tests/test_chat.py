@@ -274,9 +274,22 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(result["visibility"], fake["visibility"])
         self.assertFalse(result["benchmark_started"])
         self.assertEqual(result["installed_clients"],["codex"])
-        steps_text = "\n".join(result["next_steps"])
-        self.assertIn("详细配对跑分", steps_text)
-        self.assertIn("--skill", steps_text)
+        self.assertIn("closing_menu", "\n".join(result["next_steps"]))
+        self.assertNotIn("回复末尾必带", "\n".join(result["next_steps"]))
+        menu = result["closing_menu"]
+        self.assertEqual(
+            menu.split("\n\n"),
+            [
+                "### 接下来，你想做什么？",
+                "**① 优化整理**\\\n检查重复安装、冗余简介和可能闲置的 Skill。",
+                "**② 效果跑分**\\\n通过开启和关闭 Skill 的对照实验，"
+                "看看它们是否真的提高了交付质量。",
+                "**③ 暂时结束**",
+                "回复编号，或者直接告诉我你的需求就行。",
+            ],
+        )
+        protocol = (doctor.BASE / "AGENTS.md").read_text(encoding="utf8")
+        self.assertIn(menu, protocol)
 
     def test_doctor_papers_default_vs_all(self):
         with patch.object(doctor, "verify"):

@@ -36,7 +36,7 @@ DOMAIN_RULES = (
 )
 
 GENERAL_DEV_RE = re.compile(
-    r"(?i)\b(?:coding|code[\s-]?review|refactor\w*|debug\w*|tdd|unit[\s-]?test\w*|typescript|javascript|react|nextjs|vue|git|pr|branch|software|karpathy|superpowers|lint\w*)\b|重构|调试|代码|测试驱动|开发规范|分支"
+    r"(?i)\b(?:coding|code[\s-]?review|refactor\w*|debug\w*|tdd|unit[\s-]?test\w*|typescript|javascript|react|nextjs|vue|git|pr|branch|software|karpathy|lint\w*)\b|重构|调试|代码|测试驱动|开发规范|分支"
 )
 
 LOW_FIT_EXTERNAL_RE = re.compile(
@@ -44,7 +44,11 @@ LOW_FIT_EXTERNAL_RE = re.compile(
 )
 
 LOW_FIT_META_RE = re.compile(
-    r"(?i)\b(?:brainstorm\w*|writing[\s-]?skills|skill[\s-]?creator|skill[\s-]?installer|plugin|theme|swarm|orchestrat\w*|conversation|automation|migrate[\s-]?(?:agent|workflow)|mcp[\s-]?app|frontend[\s-]?design|ui[\s-]?design|ux|beautify)\b|头脑风暴|写技能|插件管理|主题配色|UI 设计|视觉设计|口播稿|封面设计"
+    r"(?i)\b(?:using[\s_-]?superpowers|brainstorm\w*|writing[\s-]?skills|"
+    r"skill[\s-]?creator|skill[\s-]?installer|plugin|theme|swarm|orchestrat\w*|"
+    r"conversation|automation|migrate[\s-]?(?:agent|workflow)|mcp[\s-]?app|"
+    r"frontend[\s-]?design|ui[\s-]?design|ux|beautify)\b|"
+    r"头脑风暴|写技能|插件管理|主题配色|UI 设计|视觉设计|口播稿|封面设计"
 )
 
 FORM_TO_PUBLIC = {
@@ -73,7 +77,8 @@ def match_skill(row: dict) -> dict:
         return {
             "fit": "低",
             "forms": [],
-            "note": "客户端内置系统 Skill，通常不建议单独跑分；关注其是否占用目录预算即可。",
+            "note": "客户端内置系统 Skill，通常不建议单独跑分；"
+                    "关注其是否占用目录预算即可。",
         }
 
     matched_forms = []
@@ -87,7 +92,7 @@ def match_skill(row: dict) -> dict:
                     matched_forms.append(candidate)
             matched_labels.append(label)
 
-    # Pure UI/external SaaS/meta-process skills rarely map cleanly to offline task verifiers.
+    # Process and external tools rarely map directly to offline verifiers.
     is_external = bool(LOW_FIT_EXTERNAL_RE.search(haystack))
     is_meta = bool(LOW_FIT_META_RE.search(name_text))
 
@@ -95,14 +100,15 @@ def match_skill(row: dict) -> dict:
         return {
             "fit": "低",
             "forms": [],
-            "note": "属于流程/元技能或设计类 Skill，本机离线客观题难以衡量其真实价值，建议优先做静态精简。",
+            "note": "流程或设计能力难以直接判分，请先明确要检验的具体交付物。",
         }
 
     if is_external and not matched_forms:
         return {
             "fit": "低",
             "forms": [],
-            "note": "依赖外部服务/浏览器/MCP 环境，离线无网题库无法验证效果，不建议盲目花额度跑分。",
+            "note": "依赖外部服务/浏览器/MCP 环境，离线无网题库无法验证效果，"
+                    "不建议盲目花额度跑分。",
         }
 
     if matched_forms:
@@ -110,23 +116,27 @@ def match_skill(row: dict) -> dict:
             return {
                 "fit": "中",
                 "forms": matched_forms[:2],
-                "note": f"部分匹配「{'、'.join(matched_labels[:2])}」，但依赖外部环境时离线得分可能偏低。",
+                "note": f"部分匹配「{'、'.join(matched_labels[:2])}」，"
+                        "但依赖外部环境时离线得分可能偏低。",
             }
         return {
             "fit": "高",
             "forms": matched_forms[:2],
-            "note": f"可直接用「{'、'.join(matched_labels[:2])}」公开卷做客观配对验证。",
+            "note": f"可直接用「{'、'.join(matched_labels[:2])}」"
+                    "公开卷做客观配对验证。",
         }
 
     if GENERAL_DEV_RE.search(haystack):
         return {
             "fit": "中",
             "forms": ["code", "dev"],
-            "note": "工程维护、重构和回归测试可用 dev 卷，算法与性能优化可用 code 卷。留意开启组是否实际读取。",
+            "note": "工程维护、重构和回归测试可用 dev 卷，算法与性能优化可用 code 卷。"
+                    "留意开启组是否实际读取。",
         }
 
     return {
         "fit": "低",
         "forms": ["screen"],
-        "note": "未命中明确离线题库领域，建议先看静态体检结果，或仅在确需验证通用增益时用 screen（3 题）小规模试测。",
+        "note": "未命中明确离线题库领域，建议先看静态体检结果，"
+                "或仅在确需验证通用增益时用 screen（3 题）小规模试测。",
     }

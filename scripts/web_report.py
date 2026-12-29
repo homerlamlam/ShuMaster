@@ -1,11 +1,24 @@
 """Local report data for agent replies. No HTTP endpoints or process launcher."""
 import subprocess
+from collections import Counter
 
 import papers
 import platform_utils
 import run_history
 
 AGENTS = tuple(sorted(platform_utils.BENCHMARK_CLIENTS))
+
+AUDIT_MENU = r"""### 接下来，你想做什么？
+
+**① 优化整理**\
+检查重复安装、冗余简介和可能闲置的 Skill。
+
+**② 效果跑分**\
+通过开启和关闭 Skill 的对照实验，看看它们是否真的提高了交付质量。
+
+**③ 暂时结束**
+
+回复编号，或者直接告诉我你的需求就行。"""
 
 
 def detect(agents=AGENTS):
@@ -153,25 +166,55 @@ def summary(folder, audit=None):
         question_bank=str(folder / "questions.html"),
         public_questions=len(papers.question_bank.ITEMS),
         next_steps=[
-            "【回复末尾必带】说明已核实的问题和估算局限"
-            "（optimization_summary.value_summary），"
-            "并告知用户可先用 doctor.py optimize 查看方案，"
-            "确认后可用 doctor.py disable --apply "
-            "可逆停用重复/闲置个人 Skill（随时可 restore 还原）",
-            "【回复末尾必带】自然告知用户："
-            "如需验证实际干活效果，可继续进行开关 Skill 的详细配对跑分"
-            "（指定 Skill、领域或直接描述实际任务，也可复测保存的试卷）。"
-            "按 AGENTS.md 从 doctor.py questions 检索，先展示题面与来源，"
-            "允许换题、保存和停止。开跑前说明题数、用量和风险并单独确认。",
-            "【回复末尾必带】自然告知用户："
-            "也可以针对某一个具体 Skill 进行针对性跑分"
-            "（使用 --skill <名称> 指定，"
-            "先核对 bench_match 适配度避免白花额度）",
-            "如需外发体检报告，可运行 doctor.py export-safe "
-            "导出脱敏版 index-safe.html；"
-            "调整 Skill 后可用 doctor.py diff 对比变化",
+            "仅要求体检时，先解读结果并给出报告链接，末尾原样展示 closing_menu，"
+            "到此停下。收到编号或需求后按 AGENTS.md 第 1.5 节继续。",
         ],
+        closing_menu=AUDIT_MENU,
     )
+
+
+def paper_review(chosen, *, groups=None, profile=None):
+    """Number the actual paper. Keep question coverage independent of Skill scope."""
+    bank = papers.question_bank
+    totals = Counter(q["domain"] for q in bank.ITEMS.values())
+    rows = []
+    counts = {}
+    for n, key in enumerate(chosen, 1):
+        row = bank.question(key)
+        domain = row["domain"]
+        row.update(number=n, domain_title=papers.title(domain))
+        rows.append(row)
+        counts[domain] = totals[domain]
+    result = dict(questions=rows, domain_counts=counts)
+    if profile:
+        saved = profile.startswith("saved-")
+        result.update(saved=saved, path=str(bank.path(profile)))
+        result["next_steps"] = [
+            (
+                "已收藏。只要求保存时，给出标题、编号和路径后结束。"
+                if saved
+                else "一次性卷未收藏。暂不运行时给出编号和路径，未开跑不能用 resume。"
+            ),
+            "复用时在原目录用 saved --id 核对。每次开跑须另行确认配置、用量与风险。",
+        ]
+        return result
+
+    if groups:
+        numbers = {row["id"]: row["number"] for row in rows}
+        options = {}
+        for tier, keys in groups.items():
+            options.setdefault(tuple(keys), []).append(tier)
+        result["tier_choices"] = [
+            dict(tiers=tiers, numbers=[numbers[key] for key in keys])
+            for keys, tiers in options.items()
+        ]
+    result["next_steps"] = [
+        "领域总数与本次匹配题数分开说。完全版只覆盖本次匹配题。相同题单合并展示。",
+        "开启组未定时让用户选推荐、自己勾选或全部可用 Skill。选卷不改变开启组。",
+        "在对话正文逐题列出编号、题名、领域、专项、标签、摘要、入选理由、原题卡和来源链接。"
+        "允许增删换题，确认题单后再问是否保存。选题和保存均不授权开跑。",
+    ]
+    return result
 
 
 def diff(health_dir=None, old_id=None, new_id=None):
